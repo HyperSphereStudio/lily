@@ -83,15 +83,62 @@ Whole numbers stop the program when they overflow. Wrapping around is there by n
 
 **Cost:** such a function takes about a tenth of a microsecond longer than that of the system.
 
-## A program can be made for another machine
+## Contexts: where code runs
 
-**Decided:** everything that differs between machines, such as the size of `Int` or of an address, is in one small description, and the whole compiler asks it. `lily run FILE --for=gpu` acts as if it were there, and `lily check FILE --for=gpu,msp430,windows-x64` tries several. On computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32. Who needs a size everywhere writes it: `i64`, `f32`.
+**Decided:** a program is read once and stays a syntax tree that knows of no machine: `Int` is a word in it, not a number of bits. Only when something is to run does a **context** turn it into functions. A context is a place to run in, complete in itself: what `Int` and an address are there; its names; and for every function its own table of definitions to choose from.
 
-**Why:** a number that does not fit on the chip should be found at the desk. And a program that is worked out partly while compiling has to be worked out with the numbers of the machine it is for.
+| | A module | A context |
+|---|---|---|
+| is | a file of definitions, `linear.lil` | the same, `gpu.lil`, and its definitions say what the place is like |
+| depends on a machine | no | it describes one |
+| comes in with | `use linear`, and joins the context that is there | `in context gpu:`, or `--for=gpu` for the whole program |
+| may replace functions of others | no, only add ways for its own types | those marked `open`, in the contexts it stands on |
 
-**Memory:** a program is read once. The machines then take turns, each makes only the functions it really uses, and lets go of them before the next begins. So ten machines need about as much memory as two.
+**Contexts stand on each other.** `linux-x64` stands on `linux`, that on `system`, which is what every computer with an operating system has, and that on `computer`. All of them stand on the base library. What you run is a module in the context `here`, which is found out when Lily starts. Nothing in the compiler lists them, so one for your own chip is as good as those that came with Lily.
 
-**Not yet:** one program whose parts run on different machines at the same time, and machine code for them. Acting as another machine covers its numbers and layouts, not its speed, its memory or its libraries.
+**A context is an ordinary module.** There is no second language for describing machines. What makes it a context is that it says what one concept asks for:
+
+```
+concept Context:
+    type Int                 # whole numbers, if nobody says how wide
+    type Real                # numbers with a dot
+    type Pointer             # a whole number that can hold any address
+    type Long                # what C calls long there
+    system: Text             # the operating system, or "bare"
+    alignment: Int
+    highfirst: Bool
+    about: Text = "a context"
+```
+
+Most of that comes from the context it stands on, so a chip of yours says only what differs:
+
+```
+# mychip.lil
+use chip
+type Pointer = u32
+public lanes = 8
+extend sqrt(x: Real) -> Real = ...       # its better way for a function that is open
+```
+
+`in context mychip:` finds that file beside your program, as `use` would. The other direction works the same way: a module that needs an operating system says `use system`, and then it is refused on a chip, with the reason.
+
+**Going there is a block:** `soft = in context gpu: blur(image)`. Nothing else in Lily begins with `in`, and `context` is a word that no program can use as a name, so neither a reader nor the compiler can take it for something else. Values are copied there and back. A number that does not fit there stops the program at that line. What the block uses is compiled there when it is first needed.
+
+**`context` is where this code is running.** It reads like the name of a module: `context.name`, `context.system`, `sizeof(context.Pointer)`, and whatever else is public there, as in `context.lanes`. Plain values are known while compiling, so an `if` about them leaves only the branch for this context. In a `where` they decide which definitions exist: `dot(a, b) where context.name == "gpu" = ...` is there for the GPU alone, and is chosen before one that says nothing.
+
+**What a context replaces is replaced only there,** also for library code that runs there. So no context can change what another one does. A function that is not `open` cannot be replaced at all.
+
+**Why not let a module replace things:** then the meaning of `sqrt` in your file would depend on a line in someone else's. **Why must a module say `use gpu`** before it uses names that only the GPU has? Because without that line it is known to work everywhere.
+
+**A program can open contexts itself,** with the module `contexts`: give it a text, and it is compiled and run in as many as you like, each with definitions of its own.
+
+**Memory:** syntax trees, names and the library are there once for all contexts. Each makes only the functions it really uses. Forty that are open together take about half a megabyte each.
+
+**Cost:** copying a long list there and back takes time. Adding definitions to an open context compiles it again.
+
+**Not yet:** every context has the same interpreter underneath. `gpu` has the numbers, sizes and functions of a GPU, but runs on your processor, and not faster. A context that makes machine code for its device is the next step. Functions cannot be handed from one context to another, and contexts of a program's own cannot stand on others that are already open, only on files.
+
+**Why `Int` is not the same everywhere:** on computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32, because 64 are slow there or missing. Who needs a size everywhere writes it: `i64`, `f32`. `lily check FILE --for=gpu,msp430,windows-x64` finds a number that does not fit while you are still at the desk.
 
 ## Code that writes code
 

@@ -7,7 +7,7 @@ static void check_general(G *g, L *l) {
         const Node *w = d->node->kid[3];
         enter(g, d->from);
         l->types = NULL;
-        if (d->node->kid[4]->kind == N_NONE || marked(d->node->kid[0], "proven")) continue;
+        if (d->absent || d->node->kid[4]->kind == N_NONE || marked(d->node->kid[0], "proven")) continue;
         for (int k = 0; k < w->n; k++) {
             const Node *b = w->kid[k];
             if (b->kind == N_BINARY && is_same(b->kid[0]->text, "and") && b->kid[1]->kind == N_INDEX &&
@@ -86,29 +86,29 @@ static void check_general(G *g, L *l) {
 static void lower(Core *m, Unit **unit, int count, bool only_general);
 void core_lower(Core *m, Unit **unit, int count) {
     bool general = false;
-    for (int u = 0; u < count; u++)
+    for (int u = 0; u < count && !m->waits; u++)
         for (int i = 0; i < unit[u]->tree->kid[0]->n; i++) general |= unit[u]->tree->kid[0]->kid[i]->kind == N_CONCEPT;
     if (general) { /* first a separate pass, of which nothing is kept */
-        int kept = core_types_aside();
-        static Core m2;
-        m2 = (Core){.ly = m->ly, .runner = m->runner, .forget = true};
         Arena *was = m->ly->arena;
         m->ly->arena = m->ly->trial = arena_new();
-        m->ly->tried = &m2;
-        lower(&m2, unit, count, true);
-        for (int i = 0; i < m2.nfn; i++) core_forget(m2.fn[i]);
+        Core *m2 = m->ly->tried = arena_get(m->ly->trial, sizeof *m2);
+        *m2 = (Core){.ly = m->ly, .context = arena_get(m->ly->trial, sizeof(Context)), .runner = m->runner, .forget = true};
+        context_begin(m2->context, m->context->target);
+        Context *mine = context_enter(m2->context);
+        lower(m2, unit, count, true);
+        for (int i = 0; i < m2->nfn; i++) core_forget(m2->fn[i]);
         m->ly->tried = NULL;
         arena_free(m->ly->trial);
         m->ly->trial = NULL;
         m->ly->arena = was;
-        core_types_back(kept);
+        context_enter(mine);
         m->ly->making = NULL;
         m->ly->depth = 0;
     }
     lower(m, unit, count, false);
 }
 static bool wants_early(const Node *n) {
-    if (n->kind == N_COMPILE_TIME) return true;
+    if (n->kind == N_COMPILE_TIME || n->kind == N_ON) return true;
     for (int i = 0; i < n->n; i++)
         if (n->kid[i] && wants_early(n->kid[i])) return true;
     return false;
@@ -132,6 +132,39 @@ static Function *trying(G *g, L *l, const char *own, const char *name, int line,
     finish(g, f);
     return f;
 }
+/* the lines of a program, as one function */
+static Function *script_of(G *g, L *l, const Node *program) {
+    Ly *ly = g->ly;
+    Core *m = g->m;
+    Function *f = new_function(g, "main", 0, 1);
+    f->arena = arena_new();
+    ly->arena = f->arena;
+    l->fn = f;
+    l->out = f->body = new_block(l);
+    for (int i = 0; i < program->kid[0]->n; i++) {
+        const Node *n = program->kid[0]->kid[i];
+        if (n->kind != N_DEFINE && n->kind != N_TYPE && n->kind != N_USE && n->kind != N_CONCEPT &&
+            n->kind != N_LIBRARY && n->kind != N_CLAIM)
+            stmt(l, n, DROP, NULL);
+    }
+    if (!l->dead && m->names) { /* somebody wants to go on from here */
+        for (Bind *b = l->env; b; b = b->next) {
+            bool seen = *b->name == '_';
+            for (int i = 0; i < m->nnamed && !seen; i++) seen = is_same(m->named[i].name, b->name);
+            struct Named k = {b->name, b->v ? of(b->v) : b->lit, b->v && !b->fixed && b->v->var};
+            if (!seen && k.at.type) PUSH(g->keep, m->named, m->nnamed, m->capnamed, k);
+        }
+        Instr *x = emit(l, program, I_NAMES);
+        x->arg = arena_get(ly->arena, ((size_t)m->nnamed + 1) * sizeof(Atom));
+        x->narg = m->nnamed;
+        for (int i = 0; i < m->nnamed; i++) x->arg[i] = m->named[i].at;
+    }
+    if (!l->dead) emit(l, program, I_RETURN);
+    unshare(l);
+    ly->arena = g->keep;
+    finish(g, f);
+    return f;
+}
 static void lower(Core *m, Unit **unit, int count, bool only_general) {
     for (int i = 0; i < count && m->forget; i++)
         if (wants_early(unit[i]->tree))
@@ -141,8 +174,8 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
     g->m = m;
     g->keep = m->ly->arena;
     Ly *ly = m->ly;
+    if (!only_general) m->lowering = g; /* another context may already want something from this one */
     Node *program = unit[0]->tree;
-    const Node *xs = program->kid[0];
     Space *all = arena_get(g->keep, (size_t)count * sizeof *all);
     for (int i = 0; i < count; i++) {
         all[i].unit = unit[i];
@@ -152,8 +185,8 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
                 if (unit[j] == unit[i]->use[k]) all[i].use[k] = &all[j];
     }
     static Unit everyone = {.name = ""};
-    static Space every = {.unit = &everyone};
-    g->every = &every;
+    g->every = arena_get(g->keep, sizeof *g->every);
+    g->every->unit = &everyone;
     g->space = all;
     g->nspace = count;
     g->base = &all[count - 1];
@@ -162,8 +195,10 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
     const int written = g->norder;
     for (int i = 0; i < count; i++)
         for (Concept *c = all[i].concepts; c; c = c->next) open_concept(g, c);
-    for (int i = 0; i < g->norder; i++) open_params(g, g->order[i]);
-    for (int i = 0; i < g->norder; i++) settle_open(g, g->order[i]);
+    for (int i = 0; i < g->norder; i++) settle_where(g, g->order[i]);
+    for (int i = 0; i < g->norder; i++)
+        if (!g->order[i]->absent) open_params(g, g->order[i]);
+    for (int i = 0; i < g->norder; i++) if (!g->order[i]->absent) settle_open(g, g->order[i]);
     g->last_claim = &g->claims;
     for (int u = count - 1; u >= 0; u--)
         for (int i = 0; i < unit[u]->tree->kid[0]->n; i++) {
@@ -220,6 +255,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
     enter(g, &all[0]);
     ly->depth = 0;
     L top = {.g = g, .ly = ly, .script = true, .whole = program}, *l = &top;
+    if (m->waits) return; /* all names have their meaning. What is made of them is decided by whoever comes and asks */
     if (only_general) {
         l->script = false;
         Function nobody = {.name = "", .ret = NOTHING, .file = ""};
@@ -243,6 +279,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
             if (n->kind != N_DEFINE) continue;
             {
                 Def *d = g->order[k0++];
+                if (d->absent) continue;
                 if (g->now->unit->std) continue; /* the library is large, so only what is used is made */
                 Type **arg = arena_get(g->keep, ((size_t)d->nparam + 1) * sizeof *arg);
                 bool known = true;
@@ -277,34 +314,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
     bool testing = m->testing;
     m->testing = false;
     if (script) {
-        Function *f = new_function(g, "main", 0, 1);
-        m->entry = f;
-        f->arena = arena_new();
-        ly->arena = f->arena;
-        l->fn = f;
-        l->out = f->body = new_block(l);
-        for (int i = 0; i < xs->n; i++) {
-            const Node *n = xs->kid[i];
-            if (n->kind != N_DEFINE && n->kind != N_TYPE && n->kind != N_USE && n->kind != N_CONCEPT &&
-                n->kind != N_LIBRARY && n->kind != N_CLAIM)
-                stmt(l, n, DROP, NULL);
-        }
-        if (!l->dead && m->names) { /* somebody wants to go on from here */
-            for (Bind *b = l->env; b; b = b->next) {
-                bool seen = *b->name == '_';
-                for (int i = 0; i < m->nnamed && !seen; i++) seen = is_same(m->named[i].name, b->name);
-                struct Named k = {b->name, b->v ? of(b->v) : b->lit, b->v && !b->fixed && b->v->var};
-                if (!seen && k.at.type) PUSH(g->keep, m->named, m->nnamed, m->capnamed, k);
-            }
-            Instr *x = emit(l, program, I_NAMES);
-            x->arg = arena_get(ly->arena, ((size_t)m->nnamed + 1) * sizeof(Atom));
-            x->narg = m->nnamed;
-            for (int i = 0; i < m->nnamed; i++) x->arg[i] = m->named[i].at;
-        }
-        if (!l->dead) emit(l, program, I_RETURN);
-        unshare(l);
-        ly->arena = g->keep;
-        finish(g, f);
+        m->entry = script_of(g, l, program);
     } else if (m->entry &&
                m->entry->ret->kind != T_NOTHING) { /* main can fail: start with `try main()`, which reports it */
         if (!can_fail(m->entry->ret) || m->entry->ret->ftype[0]->kind != T_NOTHING)
@@ -330,4 +340,40 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
         write_tests(g, program);
         write_callers(g, true);
     }
+    m->lowering = m->forget ? NULL : g;
+}
+/* What other contexts asked for since the last time. false if that was nothing */
+bool core_catch_up(Core *m) {
+    G *g = m->lowering;
+    bool any = false;
+    for (int q = 0; g && q < g->nq && !any; q++) any = g->queue[q]->state == 0;
+    for (const Arrow *a = g ? g->arrows : NULL; a; a = a->next) any |= a->fn && a->built != a->type->nfield;
+    if (!any) return false;
+    m->ly->arena = g->keep;
+    m->ly->depth = 0;
+    m->ly->making = NULL;
+    for (int i = 0; i < m->nfn; i++) m->fn[i]->plan = NULL;
+    write_callers(g, false);
+    g->nq = 0;
+    return true;
+}
+/* More lines for a program that is there already. All the tables are as they were: what a name means, which functions there are and for
+   which types. So only what these lines need for the first time is made. */
+Function *core_more(Core *m, const Node *lines) {
+    G *g = m->lowering;
+    Ly *ly = m->ly;
+    ly->arena = g->keep;
+    ly->depth = 0;
+    ly->making = NULL;
+    m->names = NULL;
+    g->nq = g->instances = g->retries = 0;
+    g->early_left = EARLY_STEPS;
+    enter(g, &g->space[0]);
+    L top = {.g = g, .ly = ly, .script = true, .whole = lines};
+    Function *f = script_of(g, &top, lines);
+    for (const Arrow *a = g->arrows; a; a = a->next)
+        if (a->built != a->type->nfield) /* such a value may take more room now, so where everything lies is worked out again */
+            for (int i = 0; i < m->nfn; i++) m->fn[i]->plan = NULL;
+    write_callers(g, false);
+    return f;
 }

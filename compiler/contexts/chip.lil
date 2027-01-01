@@ -1,0 +1,9 @@
+# What chips without an operating system have in common. Numbers of 64 bits are slow there, or missing, so Int and Real have 32.
+# A program that needs 64 everywhere says i64 and f64
+type Int = i32
+type Real = f32
+type Pointer = u32
+type Long = i32
+system = "bare"
+alignment = 8
+highfirst = false

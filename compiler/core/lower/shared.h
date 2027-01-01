@@ -37,6 +37,9 @@ struct Def {
         *each; /* this one only looks at what its values really are, and goes to the definition of `each` for that */
     const Space *each_home;
     int each_at;
+    bool absent; int sure; /* conditions that the context decides: one does not hold, so this is not there; or so many do */
+    bool over; /* the lines after `in context gpu:` */
+    bool replaces; /* in the file of a context: a better way for types that are not its own */
     bool signature, open_end; /* a line in a library; open_end: with ... at its end */
     Def *fuller;              /* the same with values for the ... */
     const char *filled;
@@ -123,6 +126,7 @@ typedef struct {
     int retries;     /* calls that were read a second time */
     Claim *families; /* claims with unknown types: claim Monoid[Pair[A, B], *] where ... */
     const char *clash;
+    struct Crossing *crossings; /* what others asked this context to do: see elsewhere.c */
     Names fn_names, type_names;
     Instance **queue;
     int nq, cq;
@@ -150,6 +154,7 @@ typedef struct {
     const char *newest;
     int temps;
     const Space *via;
+    const Def *self; /* the one being made */
     const Def *only; /* of all definitions of the function that is called next, this one */
     const Node *ask; /* of this call: would a function of Lily's own fit as well? */
     struct Settled {
@@ -168,6 +173,7 @@ typedef struct {
         trusted; /* handed: the values of a call as they were written. within: the type this copy of sameas or writeout is for. whole: all of the function, to see what is done with a name later */
                  /* law: the claim being tested. loose: real numbers may differ by rounding */
     bool dead, open_ret, script;
+    bool elsewhere; /* dead only because the machine decided an `if`: the next lines are for other machines */
     struct Exit *exits;
     struct Region *region; /* the try blocks around this place */
     int trying, peeled, calls, finals;
@@ -249,4 +255,5 @@ _Noreturn static void not_promised(L *, const Node *, const char *, const Atom *
 static Atom made_up(L *, const Node *, Type *);
 static Atom hash_of(L *, const Node *, Atom);
 static Atom ordered(L *, const Node *, Atom, Atom, bool sorting);
+static Atom on_place(L *, const Node *, Mode);
 static bool asked(L *, const Node *, const char *, Atom *, int, Type *, Atom *);

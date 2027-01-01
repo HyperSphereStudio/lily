@@ -10,7 +10,7 @@ static bool is_order(const char *s) {
 /* A number that is written down takes the type around it. A type of somebody's own takes part if it says how a number becomes one:
    extend convert(as: Type[Money], x: Int) = ... */
 static void as_number(L *l, const Node *at, Atom *a, Type *t) {
-    if (a->type || !a->text || !t || (t->kind != T_STRUCT && t->kind != T_CHOICE) || t->stands || t == ly_text ||
+    if (a->type || !a->text || !t || (t->kind != T_STRUCT && t->kind != T_CHOICE) || t->stands || is_text(t) ||
         !l->g->base)
         return;
     for (int real = a->kind == A_FLOAT; real < 2; real++) { /* 2 as an Int, or else as a Real */
@@ -31,9 +31,9 @@ static void as_number(L *l, const Node *at, Atom *a, Type *t) {
     }
 }
 static Atom arithmetic(L *l, const Node *n, const char *o, Atom a, Atom b, Type *want) {
-    if (*o == '+' && n->kind == N_BINARY && (a.type == ly_text) != (b.type == ly_text))
+    if (*o == '+' && n->kind == N_BINARY && (is_text(a.type)) != (is_text(b.type)))
         AT(l, n, "text grows only by more text; to put '%s' into it, write \"{%s}\"",
-           show(l, n->kid[a.type == ly_text ? 2 : 1]), show(l, n->kid[a.type == ly_text ? 2 : 1]));
+           show(l, n->kid[is_text(a.type) ? 2 : 1]), show(l, n->kid[is_text(a.type) ? 2 : 1]));
     if (n->kind == N_BINARY) {
         sure(l, n->kid[1], a);
         sure(l, n->kid[2], b);
@@ -153,7 +153,7 @@ static Atom same(L *l, const Node *n, Atom a, Atom b) {
         return op2(l, n, O_LE, t, FLAG, gap,
                    op2(l, n, O_MUL, t, t, op2(l, n, O_MAX, t, t, big, coerce(l, n, one, t)), coerce(l, n, bit, t)));
     }
-    if (is_num(t) || t == FLAG || t == ly_text) return op2(l, n, O_EQ, t, FLAG, a, b);
+    if (is_num(t) || t == FLAG || is_text(t)) return op2(l, n, O_EQ, t, FLAG, a, b);
     if (t->kind == T_ARRAY) {
         Atom z = op1(l, n, O_SIZE, INT, INT, a),
              r = of(
@@ -215,7 +215,7 @@ static Atom ordered(L *l, const Node *n, Atom a, Atom b, bool sorting) {
     if (is_float(t) && sorting)
         return either_way(l, n, op2(l, n, O_LT, t, FLAG, a, b),
                           op2(l, n, O_AND, FLAG, FLAG, op2(l, n, O_NE, t, FLAG, b, b), op2(l, n, O_EQ, t, FLAG, a, a)));
-    if (is_num(t) || t == ly_text) return op2(l, n, O_LT, t, FLAG, a, b);
+    if (is_num(t) || is_text(t)) return op2(l, n, O_LT, t, FLAG, a, b);
     if (t == FLAG) return op2(l, n, O_AND, FLAG, FLAG, op1(l, n, O_NOT, FLAG, FLAG, a), b);
     Atom v[2] = {a, b}, out;
     if (asked(l, n, "before", v, 2, FLAG, &out) || by_itself(l, n, "beforeas", v, 2, FLAG, &out)) return out;
@@ -252,7 +252,7 @@ static void stir_one(L *l, void *p) {
 static Atom hash_of(L *l, const Node *n, Atom a) {
     Type *t = a.type, *u = &ly_type[T_U64];
     Atom out, start = coerce(l, n, whole(l, t->nfield + 7), u);
-    if (is_num(t) || t == FLAG || t == ly_text) return op1(l, n, O_HASH, t, u, a);
+    if (is_num(t) || t == FLAG || is_text(t)) return op1(l, n, O_HASH, t, u, a);
     if (asked(l, n, "hash", &a, 1, u, &out) || by_itself(l, n, "hashas", &a, 1, u, &out)) return out;
     if (t->kind == T_ARRAY) {
         Atom size = op1(l, n, O_SIZE, INT, INT, a),
@@ -414,8 +414,8 @@ static Atom compare(L *l, const Node *n) {
             if (typed.type && typed.type != v[i].type &&
                 !(v[i].type->kind == T_CHOICE && accepts(v[i].type, typed.type)))
                 AT(l, n,
-                   typed.type->kind >= T_STRUCT && v[i].type->kind >= T_STRUCT && typed.type != ly_text &&
-                           v[i].type != ly_text
+                   typed.type->kind >= T_STRUCT && v[i].type->kind >= T_STRUCT && !is_text(typed.type) &&
+                           !is_text(v[i].type)
                        ? "'%s' compares %s with %s, which are two different types; if both belong to one choice, say "
                          "so where the first gets its name, as in d: Door = ..."
                        : "'%s' mixes %s and %s; convert one of them, so everyone can see it",
@@ -442,9 +442,9 @@ static Atom compare(L *l, const Node *n) {
             continue;
         }
         bool turned = op == O_GT || op == O_LE;
-        Atom c = is_num(t) || t == ly_text ? op2(l, n, op, t, FLAG, v[i], v[i + 1])
+        Atom c = is_num(t) || is_text(t) ? op2(l, n, op, t, FLAG, v[i], v[i + 1])
                                            : ordered(l, n, turned ? v[i + 1] : v[i], turned ? v[i] : v[i + 1], false);
-        if (!is_num(t) && t != ly_text && (op == O_LE || op == O_GE)) c = op1(l, n, O_NOT, FLAG, FLAG, c);
+        if (!is_num(t) && !is_text(t) && (op == O_LE || op == O_GE)) c = op1(l, n, O_NOT, FLAG, FLAG, c);
         r = i ? op2(l, n, O_AND, FLAG, FLAG, r, c) : c;
     }
     return r;

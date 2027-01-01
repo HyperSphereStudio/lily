@@ -1,0 +1,4 @@
+use chip
+about = "a 16-bit chip"
+type Pointer = u16
+alignment = 2

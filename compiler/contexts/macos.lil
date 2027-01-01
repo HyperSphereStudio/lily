@@ -1,0 +1,3 @@
+# macOS
+use system
+system = "macos"

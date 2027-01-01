@@ -61,14 +61,14 @@ your program      files      terminal
 
 ### Adding a system
 
-1. Write its definitions, say `freebsd.lil`, with what differs from `posix.lil`.
+1. Write its definitions, say `freebsd.lil`, with `use system` and what differs from `posix.lil`.
 2. In `os.lil`, add `public type FreeBSD`, put it into `Posix` and `Known`, and write `claim System[FreeBSD]`.
 3. Compile. Lily names every function that is still missing.
-4. Let `here()` return it. The name of the system comes from `sys_name` in `compiler/core/system.c`.
+4. Add `compiler/contexts/freebsd.lil` with `use system` and `system = "freebsd"`, and let `here()` return your type for it. Only the branch for the system at hand is compiled. What a running Lily finds comes from `sys_name` in `compiler/core/system.c`.
 
 ### The larger picture
 
-An operating system is one kind of surrounding that a program can have. A microchip has none, and a GPU has another. They get contracts of their own beside `System`, built in the same three layers. Code that only computes needs none of them and runs in every one.
+An operating system is one kind of surrounding that a program can have. A microchip has none, and a GPU has another. Each is a [context](design.md#contexts-where-code-runs), and they get contracts of their own beside `System`, built in the same three layers. A module that needs an operating system says `use system`, so `use files` on a chip is refused with the reason. Code that only computes needs none of them and runs in every one.
 
 ## Taking the definitions to other languages
 

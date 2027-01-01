@@ -1,0 +1,3 @@
+# Linux, whatever the chip
+use system
+system = "linux"

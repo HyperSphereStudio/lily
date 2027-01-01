@@ -1,0 +1,28 @@
+# One program, several machines. `in context gpu:` runs a part of it as a GPU would: with its numbers, and its choice of functions.
+
+blur(image: Array[Real]) -> Array[Real] = for i in indices(image):
+    from = max(i - 1, 0)
+    to = min(i + 1, size(image) - 1)
+    mean(part(image, from, to + 1))
+mean(xs: Array[Real]) -> Real = sum(xs) / Real(size(xs))
+
+image = [0.0, 0.0, 1.0, 0.0, 0.0]
+print(blur(image))
+print(in context gpu: blur(image))             # Real has 32 bits there, so the last digits differ
+
+# context asks where this code is running
+about() = "{context.name}: Int has {8 * sizeof(Int)} bits, an address {8 * sizeof(context.Pointer)}"
+print(in context gpu: about())
+print(in context msp430: about())
+
+# and with where, a context has a version of its own
+add8(a: Array[Int]) -> Text = "one after another: {sum(a)}"
+add8(a: Array[Int]) -> Text where context.name == "gpu" = "side by side: {sum(a)}"
+print(in context msp430: add8([1, 2, 3]))
+print(in context gpu: add8([1, 2, 3]))
+
+# several lines work too, and so does a loop. Values are copied there, and the last line comes back
+best = in context gpu:
+    tries = for k in 1..4: k * k - 5 * k
+    min(tries)
+print(best)

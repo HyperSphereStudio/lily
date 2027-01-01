@@ -4,7 +4,7 @@ Throwaway code for testing the grammar, not the compiler's real front end."""
 import re, sys
 
 KEYWORDS = set("""type concept claim use where if else match for in while return break continue
-public open extend proven var try catch finally and or not quote""".split())
+public open extend proven var try catch finally and or not quote context""".split())
 TOKEN = re.compile(
     r"""(?P<ws>[ \t]+)|(?P<comment>\#[^\n]*)|(?P<nl>\r?\n)|(?P<num>0x[0-9a-fA-F_]+|0b[01_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)
 |(?P<str>"(\\.|[^"\\\n])*")|(?P<name>[^\W\d]\w*)
@@ -449,6 +449,13 @@ class Parser:
                 if not s.take(","):
                     break
             return ("with", b, s.block())
+        if s.at("in") and s.peek().val == "context":
+            s.i += 2
+            there = ("name", s.name())
+            return ("in_context", there, s.block())
+        if s.at("context") and s.peek().val == ".":
+            s.i += 1
+            return ("name", "context")
         if s.soft("trusted") and s.peek().kind == "str":
             s.i += 1
             r = s.kind("str")
@@ -705,6 +712,8 @@ class Printer:
             return "match " + s.e(x[1], d, True) + s.lines(x[2], s.arm, d, inl)
         if k == "with":
             return "with " + ", ".join(f"{n} = {s.e(v, d, True)}" for n, v in x[1]) + s.block(x[2], d, inl)
+        if k == "in_context":
+            return "in context " + s.e(x[1], d, True) + s.block(x[2], d, inl)
         if k == "trusted":
             return f"trusted {x[1]}" + s.block(x[2], d, inl)
         if k == "quote":

@@ -367,7 +367,7 @@ static Atom as_core(L *l, const Node *at, Data *d) { /* a value that is known, i
         snprintf(s, sizeof s, "%.17g", d->f);
         return (Atom){.kind = A_FLOAT, .type = t, .f = d->f, .text = arena_fmt(a, strpbrk(s, ".e") ? "%s" : "%s.0", s)};
     }
-    if (t == ly_text) {
+    if (is_text(t)) {
         Buf b = {0};
         core_quoted(&b, d->text, (size_t)d->n);
         Atom k = {.kind = A_TEXT, .type = t, .text = arena_text(a, b.data, b.len)};

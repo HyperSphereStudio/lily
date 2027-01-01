@@ -1,6 +1,7 @@
 /* Packages. Code from others is used only if its exact bytes were approved, by SHA-256, in lily.lock.
    Loading a package runs nothing, asks nothing of the network, and gives it no powers. */
 #include "packages.h"
+#include "target.h"
 #include "system.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -117,7 +118,7 @@ static int power(const char *s) {
     return -1;
 }
 static int needed(const char *s) { /* what using a part of the library needs. Who can start programs can do anything */
-    static const char *const as_foreign[] = {"os", "libc", "posix", "linux", "macos", "windows"};
+    static const char *const as_foreign[] = {"os", "libc", "posix", "linux", "macos", "windows", "contexts"};
     for (size_t i = 0; i < sizeof as_foreign / sizeof *as_foreign; i++)
         if (!strcmp(as_foreign[i], s)) return FOREIGN;
     return power(s);
@@ -266,11 +267,79 @@ static const Script *on_shelf(const Script *xs, size_t n, const char *name) {
     return NULL;
 }
 static Unit *loaded(P *p, const Node *at, const char *file);
+/* ---- the library is the same for every program, so it is read once and stays. Nobody changes it afterwards, and it has names of its
+   own, so programs in several threads can use it at the same time. Only reading goes one after the other. */
+static Unit *ready[sizeof shelf / sizeof *shelf];
+static char reading_library;
+static Unit *read_shelf(Ly *ly, const Script *s) {
+    Unit **const at = &ready[s - shelf];
+    if (*at) return *at;
+    Arena *a = ly->arena;
+    Unit *u = arena_get(a, sizeof *u);
+    u->name = s->name;
+    u->file = ly->file = s->file;
+    u->src = ly->src = s->text;
+    u->len = ly->len = strlen(u->src);
+    u->print = u->std = true;
+    u->base = !strcmp(s->name, "base");
+    u->tree = ly_parse(ly, u->src, u->len);
+    const Node *xs = u->tree->kid[0];
+    for (int i = 0; i < xs->n; i++)
+        for (int k = 0; xs->kid[i]->kind == N_USE && k < xs->kid[i]->kid[0]->n; k++) {
+            const Node *n = xs->kid[i]->kid[0]->kid[k];
+            const Script *other = on_shelf(shelf, sizeof shelf / sizeof *shelf, n->kid[0]->text);
+            if (!other && target_is_name(n->kid[0]->text)) {
+                u->needs = n->kid[0]->text;
+                continue;
+            }
+            if (!other || other == s) ly_fail(ly, n->line, n->col, "the library has no '%s'", n->kid[0]->text);
+            PUSH(a, u->use, u->nuse, u->capuse, read_shelf(ly, other));
+        }
+    __atomic_store_n(at, u, __ATOMIC_RELEASE);
+    return u;
+}
+const Unit *library_unit(const char *name) {
+    const Script *s = on_shelf(shelf, sizeof shelf / sizeof *shelf, name);
+    if (!s) return NULL;
+    Unit *u = __atomic_load_n(&ready[s - shelf], __ATOMIC_ACQUIRE);
+    if (u) return u;
+    while (__atomic_test_and_set(&reading_library, __ATOMIC_ACQUIRE)) {}
+    static Ly *ly;
+    void (*const asked)(void) = ly_no_memory; /* what is half read here would be half read for everybody, so without memory all ends */
+    const size_t most = arena_most;
+    ly_no_memory = NULL;
+    arena_most = 0;
+    if (!ly) {
+        Arena *keep = arena_new();
+        ly = arena_get(keep, sizeof *ly);
+        ly->arena = keep;
+        ly_know_words(ly);
+    }
+    if (setjmp(ly->escape)) {
+        ly_report(ly, stderr);
+        exit(2);
+    }
+    u = read_shelf(ly, s);
+    ly_no_memory = asked;
+    arena_most = most;
+    __atomic_clear(&reading_library, __ATOMIC_RELEASE);
+    return u;
+}
+static void take_library(P *p, const Unit *u) {
+    for (int i = 0; i < p->n; i++)
+        if (p->unit[i] == u) return;
+    PUSH(p->ly->arena, p->unit, p->n, p->cap, (Unit *)u);
+    for (int i = 0; i < u->nuse; i++) take_library(p, u->use[i]);
+}
 static Unit *library(P *p, const Node *at, const char *name) {
     Ly *ly = p->ly;
     Arena *a = ly->arena;
-    const Script *s = on_shelf(shelf, sizeof shelf / sizeof *shelf, name);
-    if (!s) s = on_shelf(hers, nhers, name);
+    const Unit *known = library_unit(name);
+    if (known) {
+        take_library(p, known);
+        return (Unit *)known;
+    }
+    const Script *s = on_shelf(hers, nhers, name);
     if (!s) return NULL;
     Unit *u = loaded(p, at, s->file);
     if (u) return u;
@@ -372,6 +441,18 @@ static Unit *load(P *p, const Unit *from, const Node *at, const char *name) {
     u->busy = false;
     return u;
 }
+/* use gpu: the names of a context. Which context this program is for is not known yet, so here it is only a place to put it, until then.
+   A file of yours or a module of the library goes first, if it has that name. */
+static Unit *place_named(P *p, const Unit *u, const char *name) {
+    Arena *a = p->ly->arena;
+    size_t n;
+    const char *why;
+    if (u->std || !target_is_name(name) || library_unit(name) || locked(p, name)) return NULL;
+    if (!u->package && sys_slurp(a, arena_fmt(a, "%s/%s.lil", p->folder, name), &n, &why)) return NULL;
+    Unit *v = arena_get(a, sizeof *v);
+    *v = (Unit){.name = arena_text(a, name, strlen(name)), .context = true};
+    return v;
+}
 static void uses(P *p, Unit *u) {
     const Node *xs = u->tree->kid[0];
     Ly *ly = p->ly;
@@ -395,7 +476,8 @@ static void uses(P *p, Unit *u) {
                             *u->name ? u->name : "in this file", meaning[w], powers[w]);
                 if (ly->depth++ > 100)
                     ly_fail(ly, n->line, n->col, "these packages use each other deeper than I can follow");
-                Unit *v = load(p, u, n, n->kid[0]->text);
+                Unit *v = place_named(p, u, name);
+                if (!v) v = load(p, u, n, name);
                 ly->depth--;
                 for (int j = 0; j < u->nuse; j++)
                     if (u->use[j] == v) ly_fail(ly, n->line, n->col, "'%s' is used twice; once is enough", v->name);
@@ -470,8 +552,9 @@ Unit **units_load(Ly *ly, Node *program, int *count) {
     PUSH(a, p.unit, p.n, p.cap, u);
     ly->depth = 0;
     uses(&p, u);
-    Unit *b = library(&p, program, "base");
-    b->base = true;
+    p.unit[p.n - 1]->busy = false;
+    const Unit *b = library_unit("base"); /* always the last */
+    PUSH(a, p.unit, p.n, p.cap, (Unit *)b);
     *count = p.n;
     return p.unit;
 }

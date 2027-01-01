@@ -41,6 +41,7 @@ typedef struct Run {
     Cell *top, *end, *base, **used;                              /* the list stack */
     const char *floor;                                    /* the stack must not go below this address; NULL if nobody knows where it ends */
     const struct Run *before;                             /* the program that waits for this one */
+    Context *context_before;                              /* types and machine are those of the program that runs */
     void (*asked_before)(void);                           /* who would have been told that there is no memory */
     Arena *borrowed;                                      /* memory for one call to C. It is let go even if the program stops in the middle */
     const char *file; int line;                           /* the last line of the program's own file */
@@ -53,7 +54,7 @@ _Noreturn void run_stop(Run *, const char *fmt, ...) __attribute__((format(print
 _Noreturn void run_stop_in(Run *, const Function *, const char *fmt, ...) __attribute__((format(printf, 3, 4)));      /* and from where it was called */
 _Noreturn void run_too_deep(Run *, const char *file, int line);
 static inline bool run_low(const Run *r) { return r && r->floor && (const char *)__builtin_frame_address(0) < r->floor; }      /* hardly any stack left */
-extern Run *run_now;                                      /* the one that is running, for those who cannot be told */
+extern PER_THREAD Run *run_now;                                      /* the one that is running, for those who cannot be told */
 _Noreturn void run_trap(Run *, const Function *, const Instr *, bool zero);      /* a check in this instruction does not hold */
 void run_called(Run *, const Function *);
 Arena *run_borrow(Run *);
@@ -63,7 +64,7 @@ int run_cells(const Type *);
 void run_place(Plan *, const Value *);
 Plan *run_plan(Run *, Function *);
 /* lists.c */
-extern long long *run_meter;                              /* while compiling: the steps that are left, which lists cost too */
+extern PER_THREAD long long *run_meter;                              /* while compiling: the steps that are left, which lists cost too */
 long long run_lists_size(const Type *, const Cell *);     /* how many cells all the lists in a value take */
 Cell *run_memory(Cell *had, long long n);                 /* a list with memory of its own: cell 0 says how much fits, then n cells */
 void run_memory_free(Cell *);
@@ -86,11 +87,12 @@ long long run_as_text(const unsigned char *, long long n, Cell *to);      /* and
 /* operations.c, output.c, run.c, to_c.c */
 void run_operation(Frame *, const Instr *, Cell *out);
 void run_say(Run *, const char *, size_t n);
+void run_elsewhere(Frame *, const Instr *, Cell *out);     /* elsewhere.c */
 void run_write(Frame *, const Instr *);
 void run_names(Frame *, const Instr *);
 void run_invoke(Run *, Function *, const Instr *, Frame *from, Cell *result);
 void run_foreign(Run *, Function *, const Instr *, Frame *from, Cell *result);
-extern int64_t run_last_error;                            /* what the system said after the last call of another library */
+extern PER_THREAD int64_t run_last_error;                            /* what the system said after the last call of another library */
 Run *run_begin(Core *, Buf *into, Buf *failure, long long steps);      /* NULL, and why, if there is no memory */
 void run_end(Run *);
 void run_let_go(Run *);                                   /* after a stop: what every open call still has */

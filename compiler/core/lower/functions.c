@@ -124,6 +124,7 @@ static bool one_body(G *g, Instance *in, bool open) { /* false: the result type 
             .ly = ly,
             .fn = f,
             .types = in->types,
+            .self = in->def,
             .open_ret = open,
             .generic = in->types != NULL,
             .whole = n->kid[4],
@@ -261,10 +262,10 @@ static const char *cannot_cross(L *l, const Type *t, bool var, bool result) { /*
     int size, align;
     const char *wrong = NULL;
     if (has_small(t)) return "C has no number of fewer than 8 bits; use i8 or u8";
-    if (is_num(in) || (in == ly_text && !var)) return NULL;
+    if (is_num(in) || (is_text(in) && !var)) return NULL;
     if (t->stands) return NULL;
     if (t == FLAG) return "C has no one way to hand over a Bool; use i32, and compare it with 0";
-    if (in == ly_text) return "a Text never changes; let C write into an Array[u8]";
+    if (is_text(in)) return "a Text never changes; let C write into an Array[u8]";
     if (is_list(t) && result)
         return "C gives back only where a list is; use Address, and read(Array[u8], address, n) for what is there";
     const Type *w = is_list(t) ? t->elem : is_list(in) && !(t->layout && t->layout->count[0] >= 0) ? in->elem : t;
@@ -295,7 +296,7 @@ static void elsewhere(L *l, const Def *d, Function *f) {
             while (o && (o->home != d->home || o->nparam)) o = o->next;
             if (!o) AT(l, x, "I need a function here that takes nothing and says where the library is");
             f->finder = instance(l->g, o, NULL, NULL, x, l);
-            if (f->finder->ret != ly_text)
+            if (!is_text(f->finder->ret))
                 AT(l, x, "where a library is, is a Text, and this gives %s", type_text(l, f->finder->ret));
             s[0] = d->home->unit->name;
             continue;
@@ -325,7 +326,7 @@ static void elsewhere(L *l, const Def *d, Function *f) {
         if (wrong) AT(l, n, "I can't hand over '%s' to another library: %s", f->param[i].v->name, wrong);
     }
     const Type *t = f->ret;
-    if (t->kind == T_CHOICE && t->nfield == 2 && t->ftype[0] == ly_text && t->ftype[1] == &ly_none) t = ly_text;
+    if (t->kind == T_CHOICE && t->nfield == 2 && is_text(t->ftype[0]) && t->ftype[1] == &ly_none) t = ly_text;
     const char *wrong = t->kind == T_NOTHING ? NULL : cannot_cross(l, t, false, true);
     if (wrong) AT(l, n, "another library can't give back %s: %s", type_text(l, f->ret), wrong);
     if (n->kid[2]->kind == N_NONE)
@@ -419,7 +420,7 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
             if (f->proven && arg[k]->kind != T_ARRAY)
                 AT(from, p, "only arrays can be handed over to be changed in proven code");
             q->v->grows = arg[k]->kind == T_ARRAY && !f->proven &&
-                          (arg[k] == ly_text || core_holds(arg[k]->elem) || resized(from, n->kid[4], q->v->name, 0));
+                          (is_text(arg[k]) || core_holds(arg[k]->elem) || resized(from, n->kid[4], q->v->name, 0));
             q->v->lent = arg[k]->kind != T_ARRAY || q->v->grows;
         }
         for (int j = 0; j < k; j++)
@@ -529,9 +530,10 @@ static void settle_open(G *g, Def *d) { /* once all names are known: which funct
                 home = o->home;
             }
         if (!home) ly_fail(ly, n->line, n->col, "no package used here has an open function '%s' to extend", d->name);
-        if (!mine && !g->now->unit->base)
+        if (!mine && !g->now->unit->base && !g->now->unit->context) /* a context may have a better way, and it counts only there */
             ly_fail(ly, n->line, n->col,
                     "this must name a type made in this file; otherwise it could change what already works for others");
+        d->replaces = !mine && g->now->unit->context;
         d->home = (Space *)home;
     }
     if (n->kid[4]->kind == N_NONE && !marked(n->kid[0], "open"))
@@ -541,6 +543,30 @@ static void settle_open(G *g, Def *d) { /* once all names are known: which funct
             if (marked(o->node->kid[0], "open")) d->open = true;
             if (o->shared) d->shared = true;
         }
+}
+/* dot(a, b) where context.name == "gpu" = ... The context is known, so each such condition is settled for good: either the definition is
+   not there at all, or the condition is gone and the definition goes before one that asks for less. */
+static void settle_where(G *g, Def *d) {
+    const Node *n = d->node, *w = n->kid[3];
+    L l0 = {.g = g, .ly = g->ly}, *l = &l0;
+    enter(g, d->from);
+    for (int i = 0; i < w->n; i++) {
+        const int is = w->kid[i]->kind == N_INDEX ? -1 : decided(l, w->kid[i]);
+        if (is < 0) continue;
+        d->sure++;
+        d->absent |= !is;
+    }
+    if (d->absent) {
+        Def **at = place_of_defs(g, d->name);
+        while (*at && *at != d) at = &(*at)->next;
+        if (*at) *at = d->next;
+        return;
+    }
+    if (!d->sure) return;
+    Node *rest = node_new(g->ly, N_LIST, w->line, w->col, 0);
+    for (int i = 0; i < w->n; i++)
+        if (w->kid[i]->kind == N_INDEX || decided(l, w->kid[i]) < 0) node_add(g->ly, rest, w->kid[i]);
+    d->node = node_new(g->ly, N_DEFINE, n->line, n->col, 5, n->kid[0], n->kid[1], n->kid[2], rest, n->kid[4]);
 }
 static void add_def(G *g, Node *n) {
     const Node *h = n->kid[1];

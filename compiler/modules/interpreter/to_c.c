@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-int64_t run_last_error;
+PER_THREAD int64_t run_last_error;
 
 /* ---- what never changes from one call to the next, so it is worked out once for each function */
 enum { AS_NUMBER, AS_STRUCT, AS_TEXT, AS_LIST, AS_ADDRESS }; /* AS_ADDRESS: a var, so C gets to know where it is */
@@ -35,7 +35,7 @@ static const Type *number_in(const Type *t) {
 static Crossing crossing(Arena *a, const Type *t, bool var) {
     Crossing c = {.as = AS_NUMBER, .type = t};
     const Type *n = number_in(t);
-    if (n == ly_text) c.as = AS_TEXT, c.type = n;
+    if (is_text(n)) c.as = AS_TEXT, c.type = n;
     else if (is_list(t)) c.as = AS_LIST, c.type = t->elem;
     else if (is_list(n) && !is_num(t))
         c.as = t->layout && t->layout->count[0] >= 0 ? AS_STRUCT : AS_LIST, c.type = c.as == AS_LIST ? n->elem : t;

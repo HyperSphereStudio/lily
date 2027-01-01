@@ -19,7 +19,7 @@ RUN = $(CORE) $(wildcard modules/interpreter/*.c)
 ALL = $(CORE) $(wildcard command/*.c) $(foreach m,$(MODULES),$(wildcard modules/$(m)/*.c))
 HEADERS = $(wildcard core/*.h core/lower/* modules/*/*.h modules/*/*.inc)
 SCRIPTS = $(wildcard command/*.lil) $(foreach m,$(MODULES),$(wildcard modules/$(m)/*.lil))
-LISTS = build/library.inc build/scripts.inc build/modules.inc
+LISTS = build/library.inc build/contexts.inc build/scripts.inc build/modules.inc
 
 lily: $(ALL) $(HEADERS) $(LISTS)
 	$(CC) $(FLAGS) $(CFLAGS) $(ALL) -o $@ -lm $(DL)
@@ -30,15 +30,19 @@ lily-checked: $(ALL) $(HEADERS) $(LISTS)
 lily.exe: $(ALL) $(HEADERS) $(LISTS) ../assets/lily.ico
 	echo '1 ICON "../assets/lily.ico"' | x86_64-w64-mingw32-windres -O coff -o build/icon.o
 	x86_64-w64-mingw32-gcc $(FLAGS) -D__USE_MINGW_ANSI_STDIO=1 $(CFLAGS) $(ALL) build/icon.o -o $@ -static -lm
-liblily.a: $(RUN) $(HEADERS) build/library.inc
+liblily.a: $(RUN) $(HEADERS) build/library.inc build/contexts.inc
 	rm -rf build/o && mkdir -p build/o && cd build/o && $(CC) $(FLAGS) -I.. $(CFLAGS) -fPIC -c $(RUN:%=../../%)
 	rm -f $@ && $(AR) rcs $@ build/o/*.o
-liblily.so: $(RUN) $(HEADERS) build/library.inc
+liblily.so: $(RUN) $(HEADERS) build/library.inc build/contexts.inc
 	$(CC) $(FLAGS) $(CFLAGS) -fPIC -shared $(RUN) -o $@ -lm $(DL)
 
-# What is written in Lily travels inside as text: the library, and the programs of the command and its modules.
+# What is written in Lily travels inside as text: the library, what each context is, and the programs of the
+# command and its modules.
 AS_TEXT = for f in $(1); do echo "{\"$$(basename $$f .lil)\", \"$$f\","; sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^/"/' -e 's/$$/\\n"/' $$f; echo '},'; done > $@
 build/library.inc: $(wildcard library/*.lil)
+	@mkdir -p build
+	@$(call AS_TEXT,$^)
+build/contexts.inc: $(wildcard contexts/*.lil)
 	@mkdir -p build
 	@$(call AS_TEXT,$^)
 build/scripts.inc: $(SCRIPTS) build/modules.inc

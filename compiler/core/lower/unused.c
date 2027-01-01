@@ -41,7 +41,7 @@ static bool means_something(L *l, const Known *k, const char *s) {
     static const char *const own[] = {"true",     "false",   "none",    "pi",     "last",        "nothing",
                                       "_",        "...",     "foreign", "gather", "either",      "leave",
                                       "trail",    "divert",  "stop",    "host",   "writewords", "frombytes",
-                                      "tobytes", "shorten", "load",    "store",  "room"};
+                                      "tobytes", "shorten", "load",    "store",  "room",   "context"};
     for (; k; k = k->next)
         if (is_same(k->name, s)) return true;
     for (size_t i = 0; i < sizeof own / sizeof *own; i++)
@@ -65,6 +65,7 @@ static void names_in(L *l, const Known *k, const Node *n) {
             AT(l, n, "I don't know '%s' here%s", str(n), mean(l, str(n), true, true, true));
         }
         return;
+    case N_ON: names_in(l, k, n->kid[1]); return;
     case N_FIELD: names_in(l, k, n->kid[0]); return;
     case N_NAMED: names_in(l, k, n->kid[1]); return;
     case N_DECLARE: names_in(l, k, n->kid[4]); return;
@@ -82,6 +83,17 @@ static void names_in(L *l, const Known *k, const Node *n) {
         for (int i = 0; i < n->n; i++)
             if (n->kid[i]->kind != N_STR) names_in(l, k, n->kid[i]);
     }
+}
+/* lines for another machine are not made here, but a spelling mistake in them should not wait until somebody has that machine */
+static void names_here(L *l, const Node *n) {
+    if (n->kind == N_NONE || l->g->now->unit->std || l->generic || l->g->m->partly) return;
+    Known *k = NULL;
+    for (const Bind *b = l->env; b; b = b->next) know(l, &k, b->name);
+    for (const TypeBind *b = l->types; b; b = b->next) know(l, &k, b->name);
+    if (l->whole) know_all(l, &k, l->whole);
+    Bind *env = l->env;
+    names_in(l, k, n);
+    l->env = env;
 }
 static void names_known(L *l, Def *d) {
     const Node *n = d->node, *w = n->kid[3];

@@ -23,7 +23,7 @@ static Atom part_of(L *l, const Node *n, Atom xs, Type *want) {
     Ly *ly = l->ly;
     const Node *range = n->kid[1]->kid[0];
     int line = n->line, col = n->col;
-    if (xs.type != ly_text && !is_list(xs.type))
+    if (!is_text(xs.type) && !is_list(xs.type))
         AT(l, range, "a range takes a part of a list or of a text, and '%s' is %s", show(l, n->kid[0]),
            type_text(l, xs.type));
     Bind *env = l->env;
@@ -172,13 +172,14 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
             l->out->at[l->out->n - 1]->slot = 1; /* what the list inside has is not what the reader asked about */
             return got;
         }
-        if (xs.type == ly_text) array(l, n->kid[0]);
+        if (is_text(xs.type)) array(l, n->kid[0]);
         if (!is_list(xs.type)) AT(l, n, "'%s' is not a list, and only a list works here", show(l, n->kid[0]));
         if (n->kid[1]->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
         return op2(l, n, O_LOAD, NULL, xs.type->elem, xs, index_atom(l, n->kid[1]->kid[0], xs));
     }
     case N_FIELD: {
-        Space *from = n->kid[0]->kind == N_NAME && !find(l->env, str(n->kid[0])) ? used(l->g, n->kid[0]) : NULL;
+        if (asks_context(l, n) && !elsewhere_said(l, n)) return fact_atom(l, n);
+        Space *from = n->kid[0]->kind == N_NAME && !find(l->env, str(n->kid[0])) ? place_of(l->g, n) : NULL;
         if (from) {
             const char *s = n->kid[1]->text;
             Bind *c = find(from->consts, s);
@@ -295,6 +296,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
     case N_IF:
     case N_MATCH: return choice(l, n, VALUE, want);
     case N_TRY: return attempt(l, n, VALUE, want);
+    case N_ON: return on_place(l, n, VALUE);
     case N_FOR_ALL: {
         Instr *x = let(l, n, O_COPY, FLAG, FLAG, 1, truth(true));
         x->out->var = true;

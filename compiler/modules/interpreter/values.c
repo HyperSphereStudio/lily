@@ -38,7 +38,7 @@ const Type *run_type_at(const Type *t, const int *path, int n) {
 }
 void run_fixed(Arena *a, const Data *d, Cell *o) { /* a value worked out earlier, as cells */
     const Type *t = d->type;
-    if (t == ly_text) {
+    if (is_text(t)) {
         memcpy(o, (const Cell *)(const void *)core_words(a, d->text, (size_t)d->n) - 2, 2 * sizeof *o);
         return;
     }
@@ -92,7 +92,7 @@ Data *run_kept(Arena *a, Type *t, const Cell *c) { /* and back */
     if (run_low(run_now)) run_too_deep(run_now, NULL, 0);
     Data *d = arena_get(a, sizeof *d);
     d->type = t;
-    if (t == ly_text) {
+    if (is_text(t)) {
         d->text = run_letters(a, c);
         d->n = c[1].i;
         return d;

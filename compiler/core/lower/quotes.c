@@ -263,7 +263,7 @@ static Atom early(L *l, const Node *n, Type *want) { /* @x */
     Data *d = work_out(l, n, n->kid[0], l->types, NULL);
     if (d->type->kind == T_STRUCT && d->type->home && ((Space *)d->type->home)->unit->std &&
         is_same(((Space *)d->type->home)->unit->name, "code")) {
-        static Data whole_code;
+        static PER_THREAD Data whole_code;
         whole_code = (Data){.type = d->type, .n = 1, .kid = &d};
         return expr(l, decoded(l, n, &whole_code), want);
     }

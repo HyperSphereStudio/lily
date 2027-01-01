@@ -5,7 +5,7 @@
 #
 # Everything that can fail says so, with the reason in the words of the system.
 
-use foreign, libc, posix, linux, macos, windows, os
+use system, foreign, libc, posix, linux, macos, windows, os
 
 public type NoFile:
     name: Text

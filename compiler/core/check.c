@@ -83,7 +83,7 @@ static const Type *use(C *c, const Instr *x, int i) {
         bool ok = a->kind == A_INT     ? is_float(t) || (is_int(t) && int_fits(a->i, a->big, t))
                   : a->kind == A_FLOAT ? is_float(t)
                   : a->kind == A_BOOL  ? t->kind == T_BOOL
-                                       : t == ly_text;
+                                       : is_text(t);
         if (!ok) BAD(c, x, "Core error in %s: '%s' is not a %s", c->f->name, a->text, t->name);
     }
     return a->type;
@@ -224,7 +224,7 @@ static const Type *operation(C *c, const Instr *x) {
     case O_EQ:
     case O_NE:
         count(c, x, 2);
-        if (!is_num(t) && t != flag && t != ly_text) break;
+        if (!is_num(t) && t != flag && !is_text(t)) break;
         expect(c, x, 0, t);
         expect(c, x, 1, t);
         return flag;
@@ -233,13 +233,13 @@ static const Type *operation(C *c, const Instr *x) {
     case O_GT:
     case O_GE:
         count(c, x, 2);
-        if (!is_num(t) && t != ly_text) break;
+        if (!is_num(t) && !is_text(t)) break;
         expect(c, x, 0, t);
         expect(c, x, 1, t);
         return flag;
     case O_HASH:
         count(c, x, 1);
-        if (!is_num(t) && t != flag && t != ly_text) break;
+        if (!is_num(t) && t != flag && !is_text(t)) break;
         expect(c, x, 0, t);
         return &ly_type[T_U64];
     case O_AND:
@@ -297,17 +297,17 @@ static const Type *operation(C *c, const Instr *x) {
                 "no text was begun here in %s; gather() does that, and both are words of Core. To put values into a "
                 "text, write \"{x}\"",
                 c->f->name);
-        if (t != ly_text || c->f->proven) break;
+        if (!is_text(t) || c->f->proven) break;
         return t;
     case O_BYTES:
         count(c, x, 1);
-        if (t != ly_text || c->f->proven) break;
+        if (!is_text(t) || c->f->proven) break;
         expect(c, x, 0, ly_text);
         return x->out->type->elem == &ly_type[T_U8] && is_list(x->out->type) ? x->out->type : flag;
     case O_WORDS: {
         count(c, x, 1);
         const Type *g = use(c, x, 0);
-        if (t != ly_text || c->f->proven || !is_list(g) || g->elem != &ly_type[T_U8]) break;
+        if (!is_text(t) || c->f->proven || !is_list(g) || g->elem != &ly_type[T_U8]) break;
         return t;
     }
     case O_TO_BYTES: { /* only what has a place in C, and only as bytes */
@@ -330,6 +330,9 @@ static const Type *operation(C *c, const Instr *x) {
             break;
         return t;
     }
+    case O_ON: /* what goes over is checked by the other side, as the values of its function */
+        if (c->f->proven || !x->callee || x->narg != x->callee->nparam) break;
+        return t->kind == T_NOTHING ? &ly_type[T_BOOL] : t;
     case O_HOST:
         for (int i = 0; i < x->narg; i++) expect(c, x, i, ly_text);
         return x->out->type;
@@ -478,7 +481,7 @@ static bool block(C *c, const Block *b) {
         }
         case I_WRITE: {
             const Type *t = use(c, x, 0);
-            if (t->kind >= T_ARRAY && t != ly_text)
+            if (t->kind >= T_ARRAY && !is_text(t))
                 BAD(c, x, "Core error in %s: only numbers, text and yes-or-no can be written", c->f->name);
             break;
         }
@@ -612,7 +615,7 @@ static int look(Ly *ly, Function *f, bool asking) {
     ly->arena = mine;
     volatile int found = -1;
     jmp_buf ask;
-    static C c;
+    static PER_THREAD C c;
     c = (C){.ly = ly,
             .f = f,
             .from = arena_get(mine, ((size_t)f->nvalue + 1) * sizeof(int)),

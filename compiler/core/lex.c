@@ -6,7 +6,7 @@
 static const char *const words[] = {"type",    "concept", "claim",  "use",    "where",  "if",    "else",
                                     "match",   "for",     "in",     "while",  "return", "break", "continue",
                                     "public",  "open",    "extend", "proven", "var",    "try",   "catch",
-                                    "finally", "and",     "or",     "not",    "quote"};
+                                    "finally", "and",     "or",     "not",    "quote",  "context"};
 static const char *const ops[] = {
     "...", "..<", "..", "|>", "=>", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".*", "./", ".+", ".-", ".^"};
 

@@ -13,6 +13,7 @@ It goes through Core one instruction at a time. What it does is, by definition, 
 | `operations.c` | one case for each operation |
 | `maths.h`, `maths.c`, `maths.inc` | `sin`, `exp` and the others, with the same digits on every machine; `tools/maths.py` makes their tables |
 | `run.c` | one case for each instruction; calls; starting and stopping |
+| `elsewhere.c` | `in context gpu:`, where values go to another context and back |
 | `output.c`, `digits.inc` | printing, and writing numbers |
 | `to_c.c` | **Lily calls C**, step by step. Start here |
 | `c_memory.c` | how a value looks in C's memory |
@@ -29,6 +30,6 @@ Start with `run.c`. For calling C, read [Calling C](../../../docs/calling-c.md) 
 | `-DLILY_BRIDGES_ONLY` | a place where nothing can be loaded: only bridges that the module `export-c` wrote |
 | `-DLILY_BARE` | a chip without an operating system; `-DLILY_LISTS=65536` sets the bytes for lists |
 
-For a program in C, `make liblily.a` (or `liblily.so`) gives core and interpreter together, and `lily.h` is all you need to see of them.
+For a program in C, `make liblily.a` (or `liblily.so`) gives core and interpreter together, and `lily.h` is all you need to see of them. `lily_open_in("gpu", ...)` opens a program in another context, and several can be open at once.
 
 With everything in it, Lily takes about 475 KB of code and 1.4 MB of memory on a 32-bit ARM Cortex-M7 without an operating system, because it reads and checks the program on the chip itself. Smaller chips have to wait for the module that makes programs beforehand.

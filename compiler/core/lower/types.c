@@ -34,16 +34,48 @@ static Space *used(G *g, const Node *n) {
     if (is_name(n, "base")) return g->base;
     return NULL;
 }
+static bool defines(const G *, const Space *, const char *, bool outside);
+/* context.lanes or linear.solve: where to look for it. For context it is the highest of the contexts below this code that has it */
+static Space *place_of(G *g, const Node *n) {
+    if (!is_name(n->kid[0], "context")) return used(g, n->kid[0]);
+    const Target *t = g->m->context->target;
+    const char *s = n->kid[1]->text;
+    for (int i = t->nlayer - 1; i >= 0; i--)
+        for (int k = 0; k < g->nspace; k++) {
+            Space *const at = &g->space[k];
+            if (at->unit != t->layer[i]) continue;
+            const Bind *c = find(at->consts, s);
+            const TypeDef *d = type_in(at, s);
+            if ((c && c->shared) || (d && d->shared) || defines(g, at, s, true)) return at;
+        }
+    return NULL;
+}
+/* type Meters = f64: only another name */
+static bool other_name(const TypeDef *d) {
+    const Node *b = d->node->kid[3];
+    return b->kind != N_NONE && b->kind != N_BLOCK && b->kind != N_CALL && !(b->kind == N_BINARY && is_same(b->kid[0]->text, "or"));
+}
+static TypeDef *truly(G *g, TypeDef *d) { /* if it is another name for a type of somebody's, that one */
+    for (int deep = 0; d && !d->nparam && other_name(d) && d->node->kid[3]->kind == N_NAME && deep < 20; deep++) {
+        Space *was = g->now;
+        g->now = d->from;
+        TypeDef *e = typedef_of(g, str(d->node->kid[3]));
+        g->now = was;
+        if (!e) break;
+        d = e;
+    }
+    return d;
+}
 static TypeDef *named_type(L *l, const Node *n) { /* Sphere or shapes.Sphere */
     l->g->line = n->line;
     if (n->kind == N_NAME && n->n > 1 && is_same(n->kid[1]->text, "base")) return type_in(l->g->base, str(n));
-    if (n->kind == N_NAME) return typedef_of(l->g, str(n));
-    Space *s = n->kind == N_FIELD ? used(l->g, n->kid[0]) : NULL;
+    if (n->kind == N_NAME) return truly(l->g, typedef_of(l->g, str(n)));
+    Space *s = n->kind == N_FIELD ? place_of(l->g, n) : NULL;
     if (!s) return NULL;
     TypeDef *d = type_in(s, n->kid[1]->text);
     if (d && !d->shared)
         AT(l, n, "%s keeps the type '%s' to itself; its author would have to mark it public", s->unit->name, d->name);
-    return d;
+    return truly(l->g, d);
 }
 static Type *lookup_type(TypeBind *b, const char *n) {
     while (b && !is_same(b->name, n)) b = b->next;
@@ -86,6 +118,19 @@ static Type *part_type(const Type *t, int i) {
 } /* as the source sees it */
 static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
     G *g = l->g;
+    if (other_name(d)) {
+        if (++l->ly->depth > LILY_DEEPEST) AT(l, at, "'%s' is only another name for itself", d->name);
+        if (d->node->kid[3]->kind == N_ARROW) AT(l, at, "a function type cannot have another name yet; please write it out where it is needed, as in f: Int -> Bool");
+        TypeBind *env = l->types;
+        l->types = NULL;
+        for (int k = 0; k < d->nparam; k++) l->types = bind_type(g->keep, l->types, d->param[k], arg[k]);
+        Space *from = enter(g, d->from);
+        Type *t = resolve(l, d->node->kid[3], true);
+        enter(g, from);
+        l->types = env;
+        l->ly->depth--;
+        return t;
+    }
     for (int i = 0; i < d->nmade; i++) {
         bool same = true;
         for (int k = 0; k < d->nparam; k++) same &= d->made[i]->arg[k] == arg[k];
@@ -265,6 +310,8 @@ static Type *resolve(L *l, const Node *n, bool must) {
         return NULL;
     }
     if (n->kind == N_FIELD) {
+        const Fact *f = is_name(n->kid[0], "context") ? target_fact(l->g->m->context->target, n->kid[1]->text) : NULL;
+        if (f && f->kind == FACT_TYPE) return &ly_type[f->number]; /* context.Pointer */
         TypeDef *d = named_type(l, n);
         if (d && !d->nparam) return make_struct(l, d, NULL, n);
         Concept *c = about_one(l, n);
@@ -441,7 +488,7 @@ static Type *says_it_takes(L *l, const Type *f, int i, int n) {
    have nothing to do with Fixed4, but + asks for it. A choice is different, since its parts may be there already. */
 static bool never_made(L *l, const Node *p) {
     const TypeDef *d = p->kind == N_NAME && !unknown_letter(l, str(p)) ? named_type(l, p) : NULL;
-    return d && !d->nparam && !d->nmade && d->node->kid[3]->kind != N_BINARY;
+    return d && !d->nparam && !d->nmade && !other_name(d) && d->node->kid[3]->kind != N_BINARY;
 }
 static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
     if (p->kind == N_TUPLE) p = pair_type(l, p);
@@ -480,6 +527,10 @@ static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
             return k < 0 ? -1 : k == 3 ? 3 : 2;
         }
         TypeDef *d = named_type(l, p->kid[0]);
+        if (d && d->nparam && other_name(d)) {
+            if (has_letter(l, p)) AT(l, p, "%s is only another name; where a type is left open, please write out what it stands for", d->name);
+            return resolve(l, p, true) == t ? 3 : -1;
+        }
         if (d && d->nparam == a->n) {
             TypeDef *part = t->def != d->node ? def_of(t) : NULL;
             if (part && part->whole == d) { /* a Some[Int] where an Option[T] is asked for */

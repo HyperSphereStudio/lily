@@ -1,0 +1,18 @@
+# one program, and parts of it that run in other contexts
+type Lanes = Array[Real]
+concept Place:
+    type Word                   # every place has to say what this is
+    lanes: Int
+    about: Text = "a place"
+
+dot(a: Array[Real], b: Array[Real]) -> Real = sum(for i: a[i] * b[i])
+dot(a: Array[Real], b: Array[Real]) -> Real where context.name == "gpu" = sum(for i: b[i] * a[i])
+wide(x: T) where sizeof(context.Pointer) == 8, not (context.system == "bare") = x
+
+soft = in context gpu: dot([1.0], [2.0])
+n = 2 + (in context mychip: 3)
+in context linux_x86:
+    here = context.name
+    print(here, in context gpu: context.lanes)
+size = if sizeof(context.Pointer) > 4: in context gpu: 1 else: 2
+xs = for i in 1..3: in context mychip: i * context.lanes

@@ -1,0 +1,274 @@
+"""Contexts: a part of a program can run in another one, a program can open as many as it likes, and none of them gets in the way of
+another."""
+
+import os
+import random
+import shutil
+import sys
+
+from common import CHECKED, LILY, check, finish, sh, tmp, write
+
+NAMES = ["here", "gpu", "msp430", "avr", "linux-x86", "linux-s390x", "windows-x64"]
+code = lambda name: name.replace("-", "_")  # in a program a - would mean minus
+
+
+def runs(name, program, want, *more):
+    r = sh(CHECKED, "run", write(program), *more)
+    check(name, r.returncode == 0 and r.stdout == want and not r.stderr, r.stdout + r.stderr)
+
+
+def stops(name, program, *said):
+    r = sh(CHECKED, "run", write(program))
+    check(name, r.returncode == 1 and all(s in r.stderr for s in said), r.stdout + r.stderr)
+
+
+# ---- going there
+runs(
+    "a part of a program runs in another context",
+    """twice(x: Int) = 2 * x
+about() = "{context.name} {sizeof(Int)} {sizeof(context.Pointer)}"
+n = 21
+print(in context gpu: twice(n), about(), in context gpu: about(), in context msp430: about())
+in context gpu:
+    there = about()
+    print(there, in context here: about())
+""",
+    "42 here 8 8 gpu 4 8 msp430 4 2\ngpu 4 8 here 8 8\n",
+)
+runs(
+    "values of every kind can go there and back",
+    """type Spot:
+    x: Int
+    y: Real
+type Found = Near or Far(by: Int)
+f(k: Int) -> Found = if k > 2: Far(k) else: Near
+each(x: T) = in context gpu: x
+var spots = [Spot(1, 0.5)]
+add(spots, in context gpu: Spot(spots[0].x + 1, 0.25))
+print(spots, each("héllo"), each([1, 4]), each((1, true)), each(f(3)), each(f(1)), each(dict(["a"], [7])))
+print(for i in 1..3: in context msp430: i * i)
+depth(n: Int) -> Int = if n < 1: sizeof(context.Pointer) else: in context gpu: depth(n - 1)
+print(depth(40))
+""",
+    "[Spot(x: 1, y: 0.5), Spot(x: 2, y: 0.25)] héllo [1, 4] (1, true) Far(by: 3) Near {a: 7}\n[1, 4, 9]\n8\n",
+)
+stops(
+    "a number that is too long for the other context stops the program where it crosses",
+    "var n = 3000000000\nprint(n)\nin context gpu: print(n)\n",
+    ":3:",
+    "3000000000 does not fit in i32 in that context",
+)
+stops("so does one written out", "in context gpu: print(3000000000)\n", "does not fit")
+stops("what is changed there is a copy, and Lily says so", "var n = 1\nin context gpu: n += 1\n", "'n' is a copy in this context")
+stops("a mistake there is shown at its line", "x = 1\nprint(in context gpu: nosuch(x))\n", ":2:", "'nosuch'", "in context gpu: nosuch(x)")
+stops("an unknown context is named", "in context nowhere7: 1\n", "don't know a context named 'nowhere7'")
+
+# what runs in a context must be what runs when the whole program is there
+R = random.Random(11)
+parts = ["context.name", "sizeof(context.Pointer)", "sizeof(context.Long)", "sizeof(Spot)", "0.1 + 0.2", "sin({r})", "exp({r})", "bytes(i32({n}))"]
+parts += ["sum([{r}, {r}, 0.1])", "hypot({r}, {r})", '"{{{r}}}"', "{n} * 3 / 7", "Spot({n}, {r})", "sort([{n}, {n}, 3])"]
+pick = [p.replace("{n}", str(R.randint(-999, 999))).replace("{r}", str(round(R.uniform(-3, 3), 3))) for p in parts * 3]
+pick = [p.replace("{{", "{").replace("}}", "}") for p in pick]
+head = "type Spot:\n    x: Int\n    y: Real\n" + "".join(f"f{i}() = {p}\n" for i, p in enumerate(pick))
+for name in NAMES:
+    inside = sh(CHECKED, "run", write(head + "".join(f"in context {code(name)}: print(f{i}())\n" for i in range(len(pick)))))
+    whole = sh(CHECKED, "run", write(head + "".join(f"print(f{i}())\n" for i in range(len(pick)))), f"--for={name}")
+    same = inside.stdout == whole.stdout and len(whole.stdout.splitlines()) == len(pick)
+    check(f"in context {name} gives what the whole program gives there", same, (inside.stdout + inside.stderr + whole.stderr)[:600])
+
+# ---- which definition exists where
+WHERE = """speed(x: Int) where context.name == "gpu" = "fast {x}"
+speed(x: Int) where sizeof(context.Pointer) == 2, x > 0 = "tiny {x}"
+speed(x: Int) where x > 0 = "plain {x}"
+half(x: T) where context.system == "bare" = "bare"
+half(x: T) = "computer"
+print(speed(1), in context gpu: speed(1), in context msp430: speed(1))
+print(half(1), in context gpu: half(1))
+"""
+runs("where can ask the context, and each context has its own choice", WHERE, "plain 1 fast 1 tiny 1\ncomputer bare\n")
+runs("also if the whole program is there", WHERE.replace("in context gpu: ", ""), "fast 1 fast 1 tiny 1\nbare bare\n", "--for=gpu")
+stops("other conditions beside it still count", WHERE + "in context msp430: print(speed(-1))\n", "x > 0")
+stops("what only another context has is not here", 'g(x: Int) where context.name == "gpu" = 1\nprint(g(1))\n', "named 'g'")
+runs("only the branch for this context has to fit it", """use os
+f() -> Int = if context.system == "bare": 1 else: processors() * 0 + 2
+print(f(), in context gpu: f())
+""", "2 1\n")
+
+# ---- words that belong to contexts, and nothing else
+for what, program, said in [
+    ("context alone", "print(context)\n", "ask it something"),
+    ("context as a name", "context = 3\n", "ask it something"),
+    ("context as a parameter", "f(context: Int) = 1\n", "ask it something"),
+    ("no name", "in context: 1\n", "say which context"),
+    ("a fact nobody knows", "print(context.nosuch)\n", "nothing public named 'nosuch'"),
+]:
+    stops(f"{what} gets an answer that helps", program, said)
+runs("on and in keep their other meanings", "on = 4\nfor i in 1..1: print(on, i)\n", "4 1\n")
+
+# ---- a context of one's own is a module
+CHIP = """# a chip of mine
+use chip
+about = "a chip of mine"
+type Pointer = u32
+public lanes = 4 * 2
+public spare = 3
+secret = 7
+public type Lane:
+    number: Int
+public type Row = Array[Real]
+extend tan(x: Real) -> Real = 42
+extend sqrt(x: Real) -> Real = sqrt(x) + 1000
+public wide(x: Int) -> Int = x * lanes
+public bytes2() -> Int = sizeof(Pointer)
+"""
+mine = write(CHIP, "mychip.lil")
+slope = "slope(x: Real) = tan(x) + sqrt(4.0)\n"
+runs(
+    "what it replaces is replaced only there",
+    slope + "print(slope(0.0), in context mychip: slope(0.0), in context gpu: slope(0.0), slope(0.0))\n",
+    "2.0 1044.0 2.0 2.0\n",
+)
+HAS = "print(wide(3), lanes, Lane(1), bytes2(), context.lanes, context.wide(3), context.Lane(2), context.about)\n"
+runs("a program for it says use, and has its names", "use mychip\n" + slope + "print(slope(0.0))\n" + HAS, "1044.0\n24 8 Lane(number: 1) 4 8 24 Lane(number: 2) a chip of mine\n", f"--for={mine}")
+runs(
+    "context. reaches what is public in it, without use",
+    """f() -> Int where context.name == "mychip" = context.wide(2) + context.lanes + context.spare
+f() -> Int = 0
+g() -> Int = if context.name == "mychip": context.lanes else: 1
+row(xs: context.Row) where context.name == "mychip" = size(xs)
+print(in context mychip: f(), f(), in context mychip: g(), g(), in context mychip: row([1.0, 2.0]))
+""",
+    "27 0 8 1 2\n",
+)
+stops("what it keeps to itself stays there", "print(in context mychip: context.secret)\n", "nothing public named 'secret'")
+stops("a type is no value", "print(context.Pointer)\n", "context.Pointer is a type", "sizeof(context.Pointer)")
+runs("a module's own name comes first", "wide(x: Int) = 1\nprint(wide(3))\n", "1\n", f"--for={mine}")
+r = sh(CHECKED, "run", write("print(wide(3))\n"), f"--for={mine}")
+check("its names are there only for who says use, or context.", r.returncode == 1 and "'wide'" in r.stderr, r.stdout + r.stderr)
+r = sh(CHECKED, "run", write("use files\nprint(1)\n"), "--for=gpu")
+check("a module that needs a system says so where there is none", r.returncode == 1 and "'files' needs a context that stands on system" in r.stderr, r.stderr)
+stops("and a module cannot be used where its context is not", "use gpu\n", "only for contexts that stand on gpu")
+for name, lines, said in [
+    ("closed", "use chip\nextend reverse(xs: Array[T]) = xs\n", "reverse"),
+    ("half", "type Int = i32\ntype Real = f32\n", "does not say what Pointer is"),
+    ("odd", "use chip\ntype Int = i16\n", "Int can only be one of i32 i64"),
+    ("wordy", "use chip\ntype Int = Text\n", "type Int = i32"),
+    ("typed", "use chip\nalignment = \"four\"\n", "alignment"),
+    ("busy", "use chip\nprint(1)\n", "only defines things"),
+    ("loop1", "use loop1\n", "loop1"),
+]:
+    write(lines, name + ".lil")
+    stops(f"a context with a mistake: {name}", f"print(in context {name}: size(reverse([1])))\n", said)
+runs("typed values count too, and so does a whole context by itself", "print(in context whole: sizeof(Int), in context whole: context.about)\n" , "4 a context\n") if write(
+    "type Int = i32\ntype Real = f64\ntype Pointer = u32\ntype Long = i32\nsystem: Text = \"bare\"\nalignment: Int = 4\nhighfirst = true\n", "whole.lil") else None
+
+# ---- type Meters = Real, in every module
+runs(
+    "a type can have another name",
+    """type Meters = Real
+type Count = i32
+type Row = Array[Meters]
+type Spot:
+    x: Meters
+    n: Count
+type Place = Spot
+type Maybe = Place or none
+type Two[T] = Pair[T, T]
+far(p: Place) -> Meters = p.x + Meters(1)
+twice(t: Two[Int]) = t.first + t.second
+sum2(r: Row) = sum(r)
+p = Place(2.5, 3)
+m: Maybe = p
+print(far(p), sum2([1.0, 2.0]), twice((3, 4)), sizeof(Count), Count(7), read(Meters, "1.5"), p, m)
+had = match m:
+    Spot(x, n): x
+    none: 0.0
+print(had)
+""",
+    "3.5 3.0 7 4 7 1.5 Spot(x: 2.5, n: 3) Spot(x: 2.5, n: 3)\n2.5\n",
+)
+stops("but not for itself", "type A = B\ntype B = A\nf(x: A) = 1\n", "only another name for itself")
+stops("Int is for a context to say", "type Int = i32\n", "already a type named 'Int'")
+stops("a type left open is written out", "type Two[T] = Pair[T, T]\nf(x: Two[T]) = 1\nprint(f((1, 2)))\n", "write out")
+stops("nor for a function yet", "type Test = Int -> Bool\nf(x: Test) = 1\n", "cannot have another name yet")
+stops("a name for nothing", "type A = Nosuch\n", "'Nosuch'")
+
+# ---- opened by a program
+runs(
+    "a program opens contexts, and each is a compiler of its own",
+    r"""use contexts
+code = try source("double(x: Int) -> Int = 2 * x\nprint(context.name, sizeof(Int))")
+cpu = try newcontext(code)
+gpu = try newcontext(code, "gpu")
+chip = try newcontext(code, "msp430")
+print(trim(try run(cpu)), trim(try run(gpu)), trim(try run(chip)), try ask(cpu, "double(21)"))
+try add(gpu, "shade(x: Real) = 0.5 * x")
+print(try ask(gpu, "shade(3)"))
+told(x) = match x:
+    Mistake(why): "mistake"
+    Stopped(why): "stopped"
+    else: "fine"
+print(told(ask(cpu, "shade(3)")), told(ask(gpu, "double(2000000000)")), told(ask(cpu, "double(2000000000)")))
+try add(cpu, "shade(x: Real) = 2.0 * x")
+print(try ask(gpu, "shade(3)"), try ask(cpu, "shade(3)"))
+print(told(add(gpu, "shade(x: Real) = 0.5 * y")))
+print(try ask(gpu, "shade(5)"))
+close(gpu)
+print(told(ask(gpu, "1")), try ask(chip, "double(4)"))
+""",
+    "here 8 gpu 4 msp430 4 42\n1.5\nmistake stopped fine\n1.5 6.0\nmistake\n2.5\nmistake 8\n",
+)
+runs(
+    "one that was opened can open more",
+    r"""use contexts
+inner = try source("use contexts\ns = try source(\"print(in context msp430: context.name)\")\nc = try newcontext(s, \"gpu\")\nprint(trim(try run(c)))")
+print(trim(try run(try newcontext(inner))))
+""",
+    "msp430\n",
+)
+
+# ---- memory
+if os.name != "nt":
+    ASK = "import resource, subprocess, sys; subprocess.run(sys.argv[1:], capture_output=True, check=True); print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)"
+
+    def most(n):
+        p = write(f'use contexts\ncode = try source("f(x: Int) = x + 1\\nprint(f(1))")\ncs = for i in 1..{n}: try newcontext(code, if i % 2 == 0: "gpu" else: "here")\nfor c in cs: print(try run(c))\n')
+        r = sh(sys.executable, "-c", ASK, LILY, "run", p)
+        return int(r.stdout or 0)
+
+    one, forty = most(1), most(40)
+    each = (forty - one) / 39 / 1024
+    check("forty contexts that are open at once share what was read", one and each < 1, f"{one // 1024} MB for one, and {each:.2f} MB for each more")
+
+# ---- from C
+if os.path.exists("liblily.a") and shutil.which("gcc"):
+    path = write(
+        r"""#include "lily.h"
+#include <stdio.h>
+#include <string.h>
+int main(void) {
+    const char *names[3] = {NULL, "gpu", "msp430"}, *text = "public room() -> Int = sizeof(Int)\npublic twice(x: Int) -> Int = 2 * x";
+    Lily *l[3];
+    for (int i = 0; i < 3; i++) l[i] = lily_open_in(names[i], text, "t.lil");
+    LilyValue big = {.i = 2000000000}, r = {0};
+    for (int i = 0; i < 3; i++) {
+        int bad = lily_call(l[i], "room", NULL, 0, &r);
+        printf("%d %d ", bad, (int)r.i);
+        printf("%d, ", lily_call(l[i], "twice", &big, 1, &r));
+    }
+    Lily *none = lily_open_in("toaster", text, "t.lil");
+    printf("%d %d\n", lily_usable(none), strstr(lily_error(none), "toaster") != NULL);
+    for (int i = 0; i < 3; i++) lily_close(l[i]);
+    lily_close(none);
+    return 0;
+}""",
+        "contexts.c",
+    )
+    r = sh("gcc", "-Imodules/interpreter", path, "liblily.a", "-o", f"{tmp}/contexts", "-lm", "-ldl")
+    r = r if r.returncode else sh(f"{tmp}/contexts")
+    check("C can have several open at once", r.stdout == "0 8 0, 0 4 1, 0 4 1, 0 1\n", r.stdout + r.stderr[:300])
+else:
+    print("skip contexts from C, because there is no gcc or no liblily.a here")
+
+if __name__ == "__main__":
+    finish()

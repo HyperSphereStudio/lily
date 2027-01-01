@@ -16,7 +16,7 @@ your text  -->  syntax tree  -->  Core  -->  checked Core  -->  a module
            lex, parse       lower      check
 ```
 
-Four folders, each with one job. `core` knows nothing of the modules or the command, and works without them.
+Five folders, each with one job. `core` knows nothing of the modules or the command, and works without them.
 
 | Folder | Job |
 |---|---|
@@ -24,6 +24,7 @@ Four folders, each with one job. `core` knows nothing of the modules or the comm
 | `modules/` | what is done with Core. Each folder is a module, and you choose which ones go in: see `modules/README.md` |
 | `command/` | the command `lily`. Everything it says and decides is in `main.lil` and `repl.lil` |
 | `library/` | the standard library, in Lily |
+| `contexts/` | the places a program can run in, such as `gpu.lil`. Each is a module that says what `interface.lil` asks for |
 
 **In `core/`, begin with the headers.** Each is short, and says what its part is for:
 
@@ -34,11 +35,11 @@ Four folders, each with one job. `core` knows nothing of the modules or the comm
 | `syntax.h` | tokens and the syntax tree | `lex.c`, `parse.c`, `tree.c` |
 | `packages.h` | files, the library, and approving packages | `packages.c` |
 | `system.h` | Windows, the others, and a bare chip | `system.c` |
-| `target.h` | the machine a program is made for, which may be another one | `target.c` |
+| `target.h` | a context: the place a program is compiled for, which may be another machine | `target.c` reads the modules in `contexts/` |
 | `base.h` | memory, text and messages | `base.c` |
 | `module.h` | how a module joins the command | |
 
-To see Core for yourself: `lily core FILE`. It is valid Lily, so it can be read, saved, edited and compiled again.
+To see Core for yourself: `lily core FILE`. It is valid Lily, so it can be read, saved, edited and compiled again. Only if a program goes to other contexts, what it does there is shown below it as comments, because each context has types and functions of its own.
 
 ## No objects
 
@@ -53,6 +54,17 @@ Functions are chosen by the types of **all** values, while compiling, and each c
 3. If two say equally much, Lily asks, and shows how to write the one you mean. A package cannot take over a name for types that are not its own.
 
 Where a value can be one of several things, as in `Array[Shape]`, which one it is gets read while running: one small function per name, with one jump for each such value (`core/lower/interfaces.c`). Names are compared by address, not letter by letter: `core/symbols.c` keeps each one once.
+
+## Contexts
+
+`Source` in `compile.h` is what was read: syntax trees and names, which never change and say nothing about a machine. `Program` is one compiler at work: a source, a context, its own types and its own table of definitions (`G` in `core/lower/shared.h`). Any number of them can share a source. The library is read once for all.
+
+- `core/program.c`, `gather`, puts together which files one of them sees: the program's, the library's, and those of the contexts it stands on.
+- `core/lower/machine.c` answers what only the context knows, such as `context.system == "bare"`, so that the other branch and the other definitions are never compiled.
+- `core/lower/elsewhere.c` turns `in context gpu:` into a function in the other compiler and a call from this one. `modules/interpreter/elsewhere.c` copies the values.
+- `core/contexts.c` keeps the ones that a program opens itself with `library/contexts.lil`.
+
+See [the design](../docs/design.md#contexts-where-code-runs) for the reasons, and `tests/contexts.py` for what must hold.
 
 ## Calling C
 
@@ -101,7 +113,8 @@ The parser reads the whole language. The compiler covers part of it, and says so
 - units, and sizes as part of types
 - fetching packages, version rules, a public log of hashes, and reviews
 - failures in proven functions
-- contexts (`with`), so no GPU or collected memory yet
+- settings for a block (`with`), so no collected memory yet
+- contexts with machine code of their own: `in context gpu:` is run by the interpreter
 - quoting several lines, and showing the code when an error is inside code that `@` put in
 
 `proven` functions compile here, but this compiler does not prove them. [The prover](../prover/README.md) does that with the output of `lily core`.

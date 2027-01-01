@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* While compiling, copying and making lists costs steps too, so the limit also holds back time and memory. */
-long long *run_meter;
+PER_THREAD long long *run_meter;
 static void pay(long long n) {
     if (run_meter && *run_meter) *run_meter = *run_meter > n / 2 ? *run_meter - n / 2 : 1;
 }
@@ -29,7 +29,7 @@ long long run_lists_size(const Type *t, const Cell *c) {
 }
 /* ---- lists with memory of their own. All of it is counted, so a program that wants too much stops, and not the computer. */
 size_t run_most;
-static size_t owned; /* bytes */
+static size_t owned; /* bytes, in all threads together */
 static _Noreturn void no_room(void) {
     run_stop(run_now, "no room left: the lists of this program would take more than the %llu MB it may use",
              (unsigned long long)(run_most >> 20));
@@ -38,16 +38,16 @@ Cell *run_memory(Cell *had, long long n) {
     pay(n);
     size_t before = had ? ((size_t)had->i + 1) * sizeof *had : 0;
     if (n < 0 || (unsigned long long)n >= run_most / sizeof(Cell) ||
-        owned - before + ((size_t)n + 1) * sizeof(Cell) > run_most)
+        __atomic_load_n(&owned, __ATOMIC_RELAXED) - before + ((size_t)n + 1) * sizeof(Cell) > run_most)
         no_room();
     Cell *p = realloc(had, ((size_t)n + 1) * sizeof *p);
     if (!p) no_room();
-    owned += ((size_t)n + 1) * sizeof *p - before;
+    __atomic_fetch_add(&owned, ((size_t)n + 1) * sizeof *p - before, __ATOMIC_RELAXED);
     p->i = n;
     return p;
 }
 void run_memory_free(Cell *p) {
-    owned -= ((size_t)p->i + 1) * sizeof *p;
+    __atomic_fetch_sub(&owned, ((size_t)p->i + 1) * sizeof *p, __ATOMIC_RELAXED);
     free(p);
 }
 /* ---- going through all lists in a value: to move them to *to, to give each memory of its own, or to let them go.
@@ -55,13 +55,13 @@ void run_memory_free(Cell *p) {
    A value can be nested deeper than the stack of the computer allows. Moving and owning then stop the program. Letting go must never
    stop halfway, so what lies too deep waits in a row until the stack is free again. */
 typedef enum { MOVE, OWN, DROP } What;
-static struct Later {
+static PER_THREAD struct Later {
     const Type *t;
     Cell *list;
     long long n;
 } *later;
-static size_t laters, later_room;
-static int dropping;
+static PER_THREAD size_t laters, later_room;
+static PER_THREAD int dropping;
 static bool put_off(const Type *t, Cell *list, long long n) {
     if (laters == later_room) {
         size_t room = later_room ? 2 * later_room : 64;

@@ -23,6 +23,8 @@ typedef struct Lily Lily;
    A type made of numbers is a list of LilyValue, one for each number, in order. */
 typedef union LilyValue { int64_t i; uint64_t u; double d; struct { void *at; int64_t n; } list; } LilyValue;
 Lily *lily_open(const char *source, const char *name);     /* reads a program. name is what messages call it, and its folder is where it looks for other files */
+/* The same in a context such as "gpu" or "mychip.lil": with its numbers, names and functions, but run here. Any number can be open at once */
+Lily *lily_open_in(const char *context, const char *source, const char *name);
 const char *lily_error(const Lily *);                      /* what went wrong last, or NULL */
 int lily_usable(const Lily *);                             /* 0 if the program could not be read, so that nothing can be called */
 int lily_run(Lily *);                                      /* runs the program from top to bottom. 0, or 1 if it stopped itself */

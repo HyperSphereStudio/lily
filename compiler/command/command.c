@@ -97,33 +97,6 @@ static void take_tickets(Buf *to, const char *s, size_t n) {
             longs[i--] = longs[--nlong];
         } /* nobody asked for it in a while */
 }
-static void show_types(Core *m, Buf *t) {
-    for (int i = 0; i < m->nstruct; i++) {
-        const Type *k = m->structs[i];
-        if (can_fail(k)) continue;
-        buf_fmt(t, k->kind == T_CHOICE ? "type %s = " : k->nfield ? "type %s" : "type %s\n", k->name);
-        if (k->kind != T_CHOICE && k->nfield) {
-            core_layout_words(t, k, -1);
-            buf_fmt(t, ":\n");
-        }
-        for (int j = 0; j < k->nfield; j++) {
-            if (k->kind == T_CHOICE) {
-                buf_fmt(t, "%s", j ? " or " : "");
-                core_print_type(t, k->ftype[j]);
-                continue;
-            }
-            buf_fmt(t, "    %s: ", k->field[j]);
-            if (k->layout && k->layout->count[j] >= 0) { /* Array[u8, 16] */
-                buf_fmt(t, "Array[");
-                core_print_type(t, k->ftype[j]->elem);
-                buf_fmt(t, ", %d]", k->layout->count[j]);
-            } else core_print_type(t, k->ftype[j]);
-            core_layout_words(t, k, j);
-            buf_fmt(t, "\n");
-        }
-        if (k->kind == T_CHOICE) buf_fmt(t, "\n");
-    }
-}
 /* then every function whose name starts with test, each on its own */
 static int run_tests(Program *w, Buf *b) {
     int n = 0, bad = 0;
@@ -167,7 +140,7 @@ enum { DEEPEST = 4 }; /* main.lil runs repl.lil, and that runs what you type */
 typedef struct {
     Buf answer, program, file, kind, names, why;
     Program w;
-    int kept;
+    Context *before;
 } Job;
 static Buf *work(const char *s, size_t n) {
     static Job jobs[DEEPEST];
@@ -203,10 +176,12 @@ static Buf *work(const char *s, size_t n) {
         *names_of++ = 0;
         for (char *s2 = names_of, *e; s2; s2 = *e ? e + 1 : NULL) {
             e = s2 + strcspn(s2, ",");
-            const Target *t = target_named(s2, (size_t)(e - s2));
-            if (!t || machines == MOST_MACHINES) {
-                if (t) buf_fmt(b, "R%d machines at a time are the most I can do\n", MOST_MACHINES);
-                else buf_fmt(b, "RI don't know a machine named '%.*s'. These are the ones I know:\n", (int)(e - s2), s2), target_names(b);
+            Buf no = {0};
+            const Target *t = machines < MOST_MACHINES ? target_named(s2, (size_t)(e - s2), &no) : NULL;
+            if (!t) {
+                if (machines == MOST_MACHINES) buf_fmt(b, "R%d machines at a time are the most I can do\n", MOST_MACHINES);
+                else buf_fmt(b, "R%s", no.data ? no.data : "");
+                buf_free(&no);
                 depth = level;
                 return b;
             }
@@ -219,8 +194,8 @@ static Buf *work(const char *s, size_t n) {
     w->core.host = host;
     w->ly.will_run = IS("run") || IS("test") || IS("talk");
     sys_stopped = 0;
-    j->kept = core_types_aside();
-    if (machines) ly_target = machine[0];
+    if (machines) w->context.target = machine[0];
+    j->before = context_enter(&w->context);
     if (setjmp(w->ly.escape)) {
         how = 'R';
         if (IS("tree")) buf_fmt(why, "%d\n", w->ly.line);
@@ -253,8 +228,9 @@ static Buf *work(const char *s, size_t n) {
         }
         program_compile(w);
         if (core) {
-            show_types(&w->core, names);
+            core_show_types(&w->core, names);
             buf_add(names, w->shown.data ? w->shown.data : "", w->shown.len);
+            core_show_places(&w->core, names);
         }
         if ((run || talk || check) && !program_laws_hold(w, check ? names : why, check)) {
             how = 'R';
@@ -267,7 +243,7 @@ static Buf *work(const char *s, size_t n) {
         else if (test) run_tests(w, names);
     }
     depth = level;
-    core_types_back(j->kept);
+    context_enter(j->before);
     fflush(stdout);
     char c = how;
     buf_add(b, &c, 1);
@@ -308,7 +284,6 @@ static Buf *host(Core *m, int which, const char *s, size_t n) {
 }
 /* The command `lily`. The whole of it is main.lil. */
 int main(int argc, char **argv) {
-    core_types_back(core_types_aside());
     sys_begin();
     argument = argv + 1;
     nargument = argc - 1;

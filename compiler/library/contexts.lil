@@ -1,0 +1,52 @@
+# Contexts that a program opens itself, as many as it likes. Each is a place where code can be compiled and run.
+#
+#     code = try source("double(x: Int) -> Int = 2 * x")
+#     cpu = try newcontext(code)                          for this computer
+#     gpu = try newcontext(code, "gpu")                   the same code again, and Int has 32 bits there
+#     print(try ask(cpu, "double(21)"), try ask(gpu, "sizeof(Int)"))
+#     try add(gpu, "shade(x: Real) = 0.5 * x")          only this one knows it
+#     print(try ask(gpu, "shade(3)"))
+#     close(gpu)
+#
+# They stay until they are closed or the program ends, and each keeps its own names, types and functions. What was read is there once
+# for all of them. What one of them runs is run here, by the interpreter, with numbers as wide as on that machine.
+# A package may use this only if its user approved it with --allow=foreign, because a program can do anything that the user can.
+
+use system
+
+public type Source:                             # the text of a program and of all that it uses, read and ready
+    number: Int
+public type Context:
+    number: Int
+public type Mistake:                            # this is no program, or not for that machine
+    why: Text
+public type Stopped:                            # it ran, and stopped itself
+    why: Text
+
+told(what: Text, number: Int, text: Text) -> Text or Mistake or Stopped:
+    got = host(6, "{what} {number}\n{text}")
+    words = Text.words(bytes(got)[1..])
+    if startswith(got, "F"): words else if startswith(got, "S"): Stopped(words) else: Mistake(words)
+numbered(got: Text) -> Int or Mistake = if startswith(got, "F"): read(Int, Text.words(bytes(got)[1..])) catch 0 else: Mistake(Text.words(bytes(got)[1..]))
+
+# Reads a program. The name is what messages call it, and its folder is where it looks for other files
+public source(text: Text, name: Text) -> Source or Mistake:
+    if contains(name, "\n"): return Mistake("the name of a program is one line")
+    Source(try numbered(host(6, "read {name}\n{text}")))
+public source(text: Text) -> Source or Mistake = source(text, "a program")
+# The machine is a name such as "gpu", or the file of one of yours, such as "mychip.lil"
+public newcontext(from: Source, machine: Text) -> Context or Mistake = Context(try numbered(host(6, "start {from.number}\n{machine}")))
+public newcontext(from: Source) -> Context or Mistake = newcontext(from, "here")
+public knowncontexts() -> Text = told("names", 0, "") catch ""     # the ones that have a name, a line for each
+
+# Definitions that only this compiler has. They count as if they stood at the end of the program
+public add(to: Context, definitions: Text) -> nothing or Mistake:
+    match told("add", to.number, definitions):
+        Mistake(why): return Mistake(why)
+        else: pass()
+public run(c: Context) -> Text or Mistake or Stopped = told("run", c.number, "")                          # the whole program. Gives what it prints
+public run(c: Context, lines: Text) -> Text or Mistake or Stopped = told("lines", c.number, lines)        # only these lines, which may use all of it
+public ask(c: Context, value: Text) -> Text or Mistake or Stopped = told("value", c.number, value)        # ask(c, "area(2)") gives the value, as text
+public core(c: Context) -> Text or Mistake or Stopped = told("core", c.number, "")                         # what it has made so far
+public close(c: Context) -> nothing = host(6, "close {c.number}\n")
+public close(s: Source) -> nothing = host(6, "leave {s.number}\n")      # its compilers go on. Without them nothing of it stays

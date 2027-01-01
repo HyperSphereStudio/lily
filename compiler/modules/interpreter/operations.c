@@ -25,7 +25,7 @@ static uint64_t mixed(uint64_t h) { /* every bit of the answer depends on every 
     return h ^ (h >> 31);
 }
 static uint64_t hash(const Type *t, const Cell *a) {
-    if (t == ly_text) {
+    if (is_text(t)) {
         uint64_t h = 0xCBF29CE484222325u;
         for (long long i = 0; i < a[1].i; i++) h = (h ^ a[0].p[i].u) * 0x100000001B3u;
         return mixed(h);
@@ -133,9 +133,10 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     }
     case O_TO_BYTES: c_to_bytes(f, x, a, o); return;
     case O_FROM_BYTES: c_from_bytes(f, x, a, o); return;
+    case O_ON: run_elsewhere(f, x, o); return;
     case O_HOST: {
         Run *r = f->r;
-        static Buf mine;
+        static PER_THREAD Buf mine;
         Buf *got = &mine;
         mine.len = 0;
         buf_add(&mine, "", 0);
@@ -143,9 +144,15 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
             run_stop_in(r, f->f,
                         "%s:%d: this asks the computer something, which is only possible while the program runs",
                         f->f->file, x->line);
-        if (x->slot == SYSTEM) buf_fmt(got, "%s", ly_target->system ? ly_target->system : sys_name());
+        if (x->slot == SYSTEM) buf_fmt(got, "%s", ly_target->system);
         else if (x->slot == LAST_ERROR) buf_fmt(got, "%lld", (long long)run_last_error);
-        else if (r->m->host) {
+        else if (x->slot == CONTEXTS) {
+            Arena *h = arena_new();
+            const char *s = a ? run_letters(h, a) : "";
+            if (!r->gathers && !r->into) fflush(stdout);
+            contexts_ask(r->m, s, a ? (size_t)a[1].i : 0, got);
+            arena_free(h);
+        } else if (r->m->host) {
             Arena *h = arena_new();
             const char *s = a ? run_letters(h, a) : "";
             if (!r->gathers) fflush(stdout);
@@ -212,14 +219,14 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     }
     default: break;
     }
-    if (t == ly_text && x->op >= O_LT && x->op <= O_GE) { /* in the order of the numbers of the letters */
+    if (is_text(t) && x->op >= O_LT && x->op <= O_GE) { /* in the order of the numbers of the letters */
         long long n = a[1].i < b[1].i ? a[1].i : b[1].i, i = 0;
         while (i < n && a[0].p[i].u == b[0].p[i].u) i++;
         int c = i < n ? (a[0].p[i].u < b[0].p[i].u ? -1 : 1) : a[1].i < b[1].i ? -1 : a[1].i > b[1].i;
         o->b = x->op == O_LT ? c < 0 : x->op == O_LE ? c <= 0 : x->op == O_GT ? c > 0 : c >= 0;
         return;
     }
-    if (t == ly_text) {
+    if (is_text(t)) {
         bool same = a[1].i == b[1].i;
         for (long long i = 0; same && i < a[1].i; i++) same = a[0].p[i].u == b[0].p[i].u;
         o->b = same == (x->op == O_EQ);

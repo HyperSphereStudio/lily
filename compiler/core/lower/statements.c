@@ -69,6 +69,9 @@ static void find_place(L *l, const Node *n, Where *w) {
                "'%s' is a copy of what is in the list, so the list would stay as it is; go through the places instead, "
                "as in for i in indices(xs), and change xs[i]",
                str(n));
+        if (l->self && l->self->over && (!b->v || !b->v->var))
+            AT(l, n, "'%s' is a copy in this context, so changing it would change nothing outside; give the new value back instead, as in %s = in context ...",
+               str(n), str(n));
         if (!b->v || b->fixed || !b->v->var)
             AT(l, n, "'%s' stays as it is, because it is not marked var%s", str(n),
                (b->v && !b->fixed) || (!b->v && b->lit.kind == A_TEXT)
@@ -109,7 +112,7 @@ static void find_place(L *l, const Node *n, Where *w) {
     }
     if (!is_list(t))
         AT(l, n,
-           t == ly_text ? "'%s' is text, and its letters cannot be changed one by one; build a new one instead"
+           is_text(t) ? "'%s' is text, and its letters cannot be changed one by one; build a new one instead"
                         : "'%s' is not a list, and only a list works here",
            show(l, n->kid[0]));
     if (args->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
@@ -337,6 +340,11 @@ static Atom stmt(L *l, const Node *n, Mode mode, Type *want) {
     else if (n->kind == N_DECLARE) one_thing(l, n->kid[4], n->kid[4], NULL);
     else if (n->kind == N_RETURN) one_thing(l, n->kid[0], n->kid[0], NULL);
     Atom none = {.type = NOTHING};
+    if (l->dead && l->elsewhere) {
+        names_here(l, n);
+        return none;
+    }
+    l->elsewhere = false;
     if (l->dead) AT(l, n, "nothing gets this far, because the lines above always leave first");
     if (++l->ly->depth > 2 * LILY_DEEPEST)
         AT(l, n, "this is nested deeper than I can follow; giving a part of it its own name will help");
@@ -345,6 +353,7 @@ static Atom stmt(L *l, const Node *n, Mode mode, Type *want) {
         const Node *e = n->kid[0];
         if (e->kind == N_IF || e->kind == N_MATCH) none = choice(l, e, mode, want);
         else if (e->kind == N_TRY && (e->kid[0]->kind == N_BLOCK || mode == DROP)) none = attempt(l, e, mode, want);
+        else if (e->kind == N_ON && (mode == DROP || (mode == RETURN && !l->open_ret && no_result(l->fn->ret)))) on_place(l, e, DROP);
         else if (e->kind == N_WITH && e->kid[0]->n == 1 && is_same(e->kid[0]->kid[0]->kid[0]->text, "exit") &&
                  e->kid[0]->kid[0]->kid[1]->kind == N_NAME) { /* a block of Core that can be left */
             Exit x = {l->exits, str(e->kid[0]->kid[0]->kid[1]), exit_block(l, e, str(e->kid[0]->kid[0]->kid[1])),

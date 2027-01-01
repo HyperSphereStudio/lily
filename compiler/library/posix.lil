@@ -1,7 +1,7 @@
 # Definitions: what Linux, macOS and every other system in the family of Unix have in common, by the POSIX standard.
 # Where they differ, in numbers and in the layout of structs, see linux.lil and macos.lil.
 
-use foreign
+use system, foreign
 
 public STDIN = 0
 public STDOUT = 1

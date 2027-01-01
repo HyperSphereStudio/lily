@@ -136,7 +136,7 @@ static int field_of(const Type *t, const char *s);
 static Atom array(L *l, const Node *n) {
     Atom a = expr(l, n, NULL);
     sure(l, n, a);
-    if (a.type == ly_text) AT(l, n, "'%s' is text; letters(%s) gives its letters as a list", show(l, n), show(l, n));
+    if (is_text(a.type)) AT(l, n, "'%s' is text; letters(%s) gives its letters as a list", show(l, n), show(l, n));
     if (!is_list(a.type))
         AT(l, n,
            a.type && a.type->kind == T_STRUCT && field_of(a.type, "shape") >= 0
@@ -180,7 +180,7 @@ static Atom gone_through(L *l, const Node *n) {
     sure(l, n, a);
     if (is_list(a.type)) return a;
     if (asked(l, n, "items", &a, 1, NULL, &xs) && is_list(xs.type)) return xs;
-    if (a.type == ly_text) AT(l, n, "'%s' is text; letters(%s) gives its letters as a list", show(l, n), show(l, n));
+    if (is_text(a.type)) AT(l, n, "'%s' is text; letters(%s) gives its letters as a list", show(l, n), show(l, n));
     AT(l, n, "'%s' is %s, and I don't know what is in it. Its file can say so: extend items(x: %s) = ...", show(l, n),
        type_text(l, natural(a)), type_text(l, natural(a)));
 }

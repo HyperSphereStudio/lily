@@ -10,10 +10,12 @@ typedef struct Chunk {
 struct Arena {
     Chunk *first;
 };
-size_t arena_live, arena_peak, arena_most;
+size_t arena_live, arena_peak;
+PER_THREAD size_t arena_most;
+static size_t live(void) { return __atomic_load_n(&arena_live, __ATOMIC_RELAXED); }
 
 /* Who is asked when there is no memory left: whoever runs a program, so that only that program stops. It must not come back. */
-void (*ly_no_memory)(void);
+PER_THREAD void (*ly_no_memory)(void);
 static void *must(void *p) {
     if (!p) {
         void (*ask)(void) = ly_no_memory;
@@ -30,7 +32,7 @@ void arena_free(Arena *a) {
     if (!a) return;
     for (Chunk *c = a->first, *n; c; c = n) {
         n = c->next;
-        arena_live -= c->size;
+        __atomic_fetch_sub(&arena_live, c->size, __ATOMIC_RELAXED);
         free(c);
     }
     free(a);
@@ -44,17 +46,22 @@ void *arena_get(Arena *a, size_t size) {
         size_t room = c ? c->size * 2 : 1024; /* small functions stay small */
         if (room > 65536) room = 65536;
         if (room < size) room = size;
-        if (arena_most && arena_live + room > arena_most) must(NULL);
+        if (arena_most && live() + room > arena_most) must(NULL);
         c = must(calloc(1, sizeof(Chunk) + room));
         c->size = room;
         c->next = a->first;
         a->first = c;
-        arena_live += room;
-        if (arena_live > arena_peak) arena_peak = arena_live;
+        size_t now = __atomic_add_fetch(&arena_live, room, __ATOMIC_RELAXED);
+        if (now > __atomic_load_n(&arena_peak, __ATOMIC_RELAXED)) __atomic_store_n(&arena_peak, now, __ATOMIC_RELAXED);
     }
     void *p = (char *)c->data + c->used;
     c->used += size;
     return p;
+}
+size_t arena_size(const Arena *a) {
+    size_t n = 0;
+    for (const Chunk *c = a->first; c; c = c->next) n += c->size;
+    return n;
 }
 char *arena_text(Arena *a, const char *s, size_t n) {
     char *p = arena_get(a, n + 1);

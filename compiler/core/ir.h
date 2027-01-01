@@ -57,17 +57,29 @@ struct Type {
     /* remembered */
     int cells;                                            /* how many cells the interpreter needs for one; 0 until somebody asks */
     signed char holds;                                    /* does a value of it hold lists? 0 until somebody asks, then 1 no, 2 yes */
+    bool words;                                           /* it is Text */
     Type *choices, *next_choice;                          /* every unnamed choice that starts with this type */
 };
-extern Type ly_type[T_NOTHING + 1], ly_none;               /* ly_none: the only value of the type `none` */
+/* ---- a context: what one compiler knows about types, and the machine it makes code for. Each compiler has its own, with its own list
+   types, its own copies of generic types and its own table of which function was made for which types. So several can be alive at once
+   and never meet, although all of them read the same syntax trees. Names such as ly_int mean those of the context that is at work. */
+typedef struct Context {
+    const Target *target;
+    Type base[T_NOTHING + 1], lists[T_NOTHING + 1], none; /* lists: one array type per element type, so types compare by address */
+} Context;
+extern PER_THREAD Context *ly_context;
+void context_begin(Context *, const Target *);            /* it must not move afterwards */
+Context *context_enter(Context *);                        /* gives the one before, to go back to, also after a mistake jumped out of the middle */
+#define ly_target (ly_context->target)
+#define ly_type (ly_context->base)
+#define ly_none (ly_context->none)                        /* the only value of the type `none` */
 /* Text is a list of bytes that nobody can change, in UTF-8. Being a list, it is kept, copied and let go like one. */
 #define ly_text (&ly_type[T_WORDS])
 #define ly_int (&ly_type[ly_target->whole])
 #define ly_real (&ly_type[ly_target->real])
-static inline bool is_list(const Type *t) { return t && t->kind == T_ARRAY && t != ly_text; }     /* a list to the people who write programs */
+static inline bool is_text(const Type *t) { return t && t->words; }
+static inline bool is_list(const Type *t) { return t && t->kind == T_ARRAY && !t->words; }     /* a list to the people who write programs */
 const char *core_words(Arena *, const char *s, size_t n); /* text as the interpreter wants it: in front of the letters is the list */
-int core_types_aside(void);                               /* sets the types aside while another program is made; the answer is for */
-void core_types_back(int);                                /* taking them back, also after a mistake jumped out of the middle */
 Type *type_array(Ly *, Type *elem);
 Type *type_base(const char *name);                        /* NULL if not a built-in type */
 static inline bool can_fail(const Type *t) { return t && t->kind == T_CHOICE && !t->named; }
@@ -161,6 +173,7 @@ typedef struct Data {
     X(TO_BYTES, "tobytes")      /* a value as C has it in memory, with the layout of its type: a list of u8 */ \
     X(FROM_BYTES, "frombytes")  /* and back */ \
     /* and the rest */ \
+    X(ON, "on")             /* a function of another context: callee, which has its core */ \
     X(HOST, "host")         /* asks the program around it; only for Lily's own library */ \
     X(HASH, "hash")        /* a u64 that is the same for values that are ==; for numbers, Bool and Text */ \
     X(MADE_UP, "made_up")   /* any value of a made-up type, while a general function is checked */ \
@@ -251,6 +264,7 @@ struct Function {
     bool deep;                                            /* it may call itself, perhaps through others */
     bool early;                                           /* it runs only while compiling */
     enum { AS_ITS_CALLER, MAY_WRITE, MAY_NOT_WRITE } voice;      /* may it write on the screen? Lily's own library: if its caller may */
+    struct Core *core;                                    /* of O_ON: what it belongs to */
     void *plan;                                           /* kept here by whatever runs it */
 };
 

@@ -17,6 +17,9 @@ for f in sorted(glob.glob("../examples/*.lil")):
     c = sh(LILY, "core", f)
     if re.search(r"\bhost\(", c.stdout):
         continue  # it asks the system something, which only Lily's own library may write
+    if "in context " in c.stdout:
+        check(f"{f} Core shows what it does in each context", "\n# in context " in c.stdout, c.stderr)
+        continue  # those functions are shown as comments, so this does not compile again
     again = sh(LILY, "core", write(c.stdout))
     check(
         f"{f} Core reads back as itself",

@@ -14,7 +14,7 @@
 # For a new system, write its definitions, add it to layer 3, and the compiler says what is missing. See docs/os.md.
 # A package may use this only if its user approved it with --allow=foreign, because who can start programs can do anything.
 
-use foreign, libc, posix, linux, macos, windows
+use system, foreign, libc, posix, linux, macos, windows
 
 # ---- 2. the contract
 concept System:
@@ -43,13 +43,17 @@ claim System[Linux]
 claim System[MacOS]
 claim System[Windows]
 
-public here() -> Known:                             # the one that this program runs on
-    name = host(1)
-    check(name != "bare", "there is no operating system here")
-    if name == "windows": Windows else if name == "macos": MacOS else: Linux
-public iswindows() -> Bool = host(1) == "windows"
-public ismacos() -> Bool = host(1) == "macos"
-public islinux() -> Bool = host(1) == "linux"
+# The one that this program is made for. The machine is known by then, so this gives exactly its type, and the code for the others is
+# never made
+public here():
+    if context.system == "windows": Windows
+    else if context.system == "macos": MacOS
+    else:
+        if context.system == "bare": check(false, "there is no operating system here")
+        Linux
+public iswindows() -> Bool = context.system == "windows"
+public ismacos() -> Bool = context.system == "macos"
+public islinux() -> Bool = context.system == "linux"
 public isposix() -> Bool = ismacos() or islinux()
 
 # ---- what programs use

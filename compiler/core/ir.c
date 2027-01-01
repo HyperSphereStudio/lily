@@ -1,34 +1,37 @@
 /* Core, the custom IR: types, and the text form. Core text is itself valid Lily, so it can be read back. */
-#include "ir.h"
+#include "compile.h"
 #include <stdlib.h>
 #include <string.h>
 #define X(a, b) b,
 const char *const op_name[O_COUNT] = {OPS(X)};
 #undef X
-#define T(k, s) [k] = {.kind = k, .name = s}
-Type ly_type[T_NOTHING + 1] = {
-    T(T_I2, "i2"),          T(T_I4, "i4"),     T(T_U2, "u2"),
-    T(T_U4, "u4"),
-    T(T_I8, "i8"),          T(T_I16, "i16"),   T(T_I32, "i32"),
-    T(T_I64, "i64"),        T(T_U8, "u8"),     T(T_U16, "u16"),
-    T(T_U32, "u32"),        T(T_U64, "u64"),   T(T_F32, "f32"),
-    T(T_F64, "f64"),        T(T_BOOL, "Bool"), [T_WORDS] = {.kind = T_ARRAY, .name = "Text", .elem = &ly_type[T_U8]},
-    T(T_NOTHING, "nothing")};
-Type ly_none = {.kind = T_STRUCT, .name = "none", .id = -1};
+PER_THREAD Context *ly_context;
+void context_begin(Context *c, const Target *machine) {
+    static const char *const name[T_NOTHING + 1] = {
+        [T_I2] = "i2",   [T_I4] = "i4",   [T_I8] = "i8",   [T_I16] = "i16",   [T_I32] = "i32",    [T_I64] = "i64",
+        [T_U2] = "u2",   [T_U4] = "u4",   [T_U8] = "u8",   [T_U16] = "u16",   [T_U32] = "u32",    [T_U64] = "u64",
+        [T_F32] = "f32", [T_F64] = "f64", [T_BOOL] = "Bool", [T_WORDS] = "Text", [T_NOTHING] = "nothing"};
+    *c = (Context){.target = machine, .none = {.kind = T_STRUCT, .name = "none", .id = -1}};
+    for (int i = 0; i <= T_NOTHING; i++) c->base[i] = (Type){.kind = (TypeKind)i, .name = name[i]};
+    c->base[T_WORDS].kind = T_ARRAY;
+    c->base[T_WORDS].elem = &c->base[T_U8];
+    c->base[T_WORDS].words = true;
+    for (int i = 0; i < T_NOTHING; i++) c->lists[i] = (Type){.kind = T_ARRAY, .name = "Array", .elem = &c->base[i]};
+}
+Context *context_enter(Context *c) {
+    Context *was = ly_context;
+    ly_context = c;
+    return was;
+}
 Type *type_base(const char *s) {
     for (int i = 0; i < T_NOTHING; i++)
         if (!strcmp(ly_type[i].name, s)) return &ly_type[i];
     if (!strcmp(s, "none")) return &ly_none;
-    return !strcmp(s, "Int") ? ly_int : !strcmp(s, "Real") ? ly_real : NULL;
+    if (!strcmp(s, "Int") && ly_target) return ly_int; /* what these two are, the context says */
+    return !strcmp(s, "Real") && ly_target ? ly_real : NULL;
 }
-#define A(k) [k] = {.kind = T_ARRAY, .name = "Array", .elem = &ly_type[k]}
-static Type array_of_base[T_NOTHING + 1] = {
-    A(T_I2),  A(T_I4),  A(T_U2),  A(T_U4),
-    A(T_I8),  A(T_I16), A(T_I32), A(T_I64), A(T_U8),  A(T_U16),
-    A(T_U32), A(T_U64), A(T_F32), A(T_F64), A(T_BOOL)}; /* one array type per element type, so types compare by address */
-#undef A
 Type *type_array(Ly *ly, Type *elem) {
-    if (elem->kind < T_NOTHING) return &array_of_base[elem->kind];
+    if (elem->kind < T_NOTHING) return &ly_context->lists[elem->kind];
     if (!elem->array_of) {
         Type *t = arena_get(ly->arena, sizeof *t);
         t->kind = T_ARRAY;
@@ -37,43 +40,6 @@ Type *type_array(Ly *ly, Type *elem) {
         elem->array_of = t;
     }
     return elem->array_of;
-}
-/* Types are kept in one place for the whole compiler, so a second program starts with its own and gives them back. */
-typedef struct {
-    Type base[T_NOTHING + 1], lists[T_NOTHING + 1], none;
-    const Target *target;
-} Types;
-static Types types_kept[8];
-static int types_deep;
-int core_types_aside(void) {
-    static Types first;
-    static bool any;
-    if (!any) {
-        any = true;
-        memcpy(first.base, ly_type, sizeof ly_type);
-        memcpy(first.lists, array_of_base, sizeof array_of_base);
-        first.none = ly_none;
-    }
-    if (types_deep == 8) {
-        fputs("lily: programs run programs deeper than I can follow\n", stderr);
-        exit(1);
-    }
-    Types *t = &types_kept[types_deep];
-    memcpy(t->base, ly_type, sizeof ly_type);
-    memcpy(t->lists, array_of_base, sizeof array_of_base);
-    t->none = ly_none;
-    t->target = ly_target; /* the program inside is for the same machine, unless somebody says otherwise */
-    memcpy(ly_type, first.base, sizeof ly_type);
-    memcpy(array_of_base, first.lists, sizeof array_of_base);
-    ly_none = first.none;
-    return types_deep++;
-}
-void core_types_back(int level) {
-    const Types *t = &types_kept[types_deep = level];
-    memcpy(ly_type, t->base, sizeof ly_type);
-    memcpy(array_of_base, t->lists, sizeof array_of_base);
-    ly_none = t->none;
-    ly_target = t->target;
 }
 const char *core_words(Arena *a, const char *s, size_t n) {
     uint64_t *at = arena_get(a, (n + 2) * sizeof *at + n + 1);
@@ -143,7 +109,7 @@ void core_quoted(Buf *b, const char *s, size_t n) { /* a text as the source woul
     }
     buf_fmt(b, "\"");
 }
-static bool spoken;                       /* for people, and not for Core */
+static PER_THREAD bool spoken;                       /* for people, and not for Core */
 static void data(Buf *b, const Data *d) { /* as the source would write it */
     const Type *t = d->type;
     if (t->kind == T_CHOICE) {
@@ -151,7 +117,7 @@ static void data(Buf *b, const Data *d) { /* as the source would write it */
         return;
     }
     if (t->kind == T_BOOL) buf_fmt(b, d->i ? "true" : "false");
-    else if (t == ly_text) core_quoted(b, d->text, (size_t)d->n);
+    else if (is_text(t)) core_quoted(b, d->text, (size_t)d->n);
     else if (is_float(t) && d->f - d->f != 0)
         buf_fmt(b, d->f != d->f ? "(0.0 / 0.0)" : d->f > 0 ? "(1.0 / 0.0)" : "(-1.0 / 0.0)");
     else if (is_float(t)) {
@@ -220,6 +186,13 @@ static void operation(Buf *b, const Instr *x) {
     case O_TO_BYTES:
     case O_FROM_BYTES:
         buf_fmt(b, "%s(", op_name[x->op]);
+        atoms(b, x, 0);
+        buf_fmt(b, ")");
+        break;
+    case O_ON:
+        buf_fmt(b, "in context ");
+        for (const char *s = x->callee->core->context->target->name; *s; s++) buf_add(b, *s == '-' ? "_" : s, 1);
+        buf_fmt(b, ": %s(", x->callee->name);
         atoms(b, x, 0);
         buf_fmt(b, ")");
         break;

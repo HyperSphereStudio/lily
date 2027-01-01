@@ -19,7 +19,7 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 | Windows | under Wine, and the examples on a real one |
 | macOS | never on a real one. Only its rules for calling C were tested, in an emulation |
 | ARM, 64 and 32 bits | calling C in both directions, emulated, also on a Cortex-M7 without an operating system |
-| GPUs and 16-bit chips | `--for=gpu` and `--for=msp430` act as if on one, with its sizes of numbers. There is no module that makes programs for them yet |
+| GPUs and 16-bit chips | `in context gpu:` for a part of a program and `--for=gpu` for all of it act as if on one, with its numbers, sizes and functions, but run on your processor. There is no module that makes programs for them yet |
 
 ## Known weaknesses
 
@@ -36,7 +36,7 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 
 1. **Lists of numbers at their true size.** Less memory, faster, and the layout that C, GPUs and LLVM expect.
 2. **CSV, JSON and dates,** and upper and lower case. Small modules in Lily, good first contributions.
-3. **A module for machine code,** with LLVM. It reads `core/ir.h`; nothing in the core has to change.
+3. **A module for machine code,** with LLVM. It reads `core/ir.h`; nothing in the core has to change. Then each context can choose how its code runs, and `in context gpu:` can use a real GPU.
 4. **Sizes in types:** `Matrix[T, rows, columns]`.
 5. **Handing Lily functions to C,** for libraries that call back.
 6. **Work in parallel,** with nothing shared that can change.

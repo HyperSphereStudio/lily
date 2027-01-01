@@ -1,0 +1,12 @@
+# A context is an ordinary module that says these things about the place where code runs. It can say them itself, or stand on another
+# context that does. Whatever else it defines is its own: names that are public are there as context.lanes, or after `use`.
+# context.name needs no line, because it is the name of the file.
+concept Context:
+    type Int                    # whole numbers, if nobody says how wide: i32 or i64
+    type Real                   # numbers with a dot: f32 or f64
+    type Pointer                # a whole number that can hold any address: u16, u32 or u64
+    type Long                   # what C calls long there: i32 or i64
+    system: Text                # the operating system, or "bare" without one
+    alignment: Int              # no number has to lie at a multiple of more bytes than this: 1, 2, 4 or 8
+    highfirst: Bool             # the order of the bytes of a number in memory
+    about: Text = "a context"   # for people who choose one

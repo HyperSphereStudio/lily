@@ -76,7 +76,7 @@ public untilzero(raw: Array[u8]) -> Text = Text.words(raw[0..<(find(b => b == 0,
 public lasterror() -> Int = read(Int, host(4)) catch 0       # what the system said about the last call of another library
 public whynot() -> Text:                       # the same in words
     code = lasterror()
-    if host(1) != "windows": return c.strerror(i32(code))
+    if context.system != "windows": return c.strerror(i32(code))
     var said = filled(400, u16(0))
     kernel32.FormatMessageW(0x1200, nowhere, u32(code), 0, var said, 400, nowhere)
     trim(read(Text, said))

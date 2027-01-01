@@ -16,6 +16,7 @@
 #include "lower/values.c"         /* What a number, a name or a choice stands for. */
 #include "lower/failing.c"        /* A failure is an ordinary value on its way out. */
 #include "lower/loops.c"          /* Every loop becomes one kind: count from a to b. */
+#include "lower/machine.c"        /* What depends on the machine, and is put in now that it is known. */
 #include "lower/choices.c"        /* if and match. */
 #include "lower/catching.c"       /* try, catch and finally. */
 #include "lower/text.c"           /* Building text, and printing. */
@@ -27,6 +28,7 @@
 #include "lower/expressions.c"    /* One case for each kind of expression. */
 #include "lower/statements.c"     /* One case for each kind of statement. */
 #include "lower/functions.c"      /* One copy of a function for each set of types, and what it gives back. */
+#include "lower/elsewhere.c"      /* in context gpu: ... becomes a function of another context. */
 #include "lower/outside.c"        /* Functions of other libraries: m.cos(x), where m = library("m"). */
 #include "lower/concepts.c"       /* What a type can do and the laws it keeps. */
 #include "lower/interfaces.c"     /* A concept as an interface: f(s: Shape), Array[Shape], and calls that go to the definition for what is really there. */

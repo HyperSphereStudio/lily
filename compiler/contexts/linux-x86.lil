@@ -1,0 +1,5 @@
+use linux
+about = "Linux on Intel, 32 bits"
+type Pointer = u32
+type Long = i32
+alignment = 4

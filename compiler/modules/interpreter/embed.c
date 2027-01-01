@@ -10,16 +10,24 @@ struct Lily {
     int calls; /* open ones: a bridge may call again */
     bool bad;
 };
-static Ly *opening;
+static PER_THREAD Ly *opening;
 static void no_memory_to_open(void) { ly_fail(opening, 0, 0, "the computer has run out of memory"); }
-Lily *lily_open(const char *source, const char *name) {
+Lily *lily_open(const char *source, const char *name) { return lily_open_in(NULL, source, name); }
+Lily *lily_open_in(const char *context, const char *source, const char *name) {
     Lily *l = source ? calloc(1, sizeof *l) : NULL;
     if (!l) return NULL;
     buf_add(&l->source, source, strlen(source) + 1);
     buf_add(&l->file, name ? name : "a program", strlen(name ? name : "a program") + 1);
     program_begin(&l->w, l->file.data, l->source.data, l->source.len - 1, &interpreter);
     l->w.ly.will_run = true;
-    int kept = core_types_aside();
+    if (context) {
+        const Target *t = target_named(context, strlen(context), &l->why);
+        if (!t) {
+            l->bad = true;
+            return l;
+        }
+        l->w.context.target = t;
+    }
     void (*asked_before)(void) = ly_no_memory;
     Ly *opening_before = opening;
     opening = &l->w.ly;
@@ -33,7 +41,6 @@ Lily *lily_open(const char *source, const char *name) {
     }
     ly_no_memory = asked_before;
     opening = opening_before;
-    core_types_back(kept);
     return l;
 }
 const char *lily_error(const Lily *l) {

@@ -1,6 +1,6 @@
 # Definitions: where macOS differs from its relatives.
 
-use foreign
+use system, foreign
 
 public TIOCGWINSZ = 0x40087468                  # for ioctl: how large is the window?
 public CLOCK_MONOTONIC = 6

@@ -59,7 +59,7 @@ static Atom sample(L *l, const Node *at, Value *seed, Type *t, int deep) {
         for (int i = 0; i < t->nfield; i++) v[i] = sample(l, at, seed, part_type(t, i), deep + 1);
         return make(l, at, t, v);
     }
-    if (t == ly_text) {
+    if (is_text(t)) {
         static const char *const some[] = {"a", "b", "ab", " ", "\\n", "é"};
         Atom r = later(l, at, t), k = draw(l, at, seed, 7);
         for (int i = 0; i < 6; i++) {

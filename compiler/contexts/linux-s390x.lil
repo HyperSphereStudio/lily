@@ -1,0 +1,3 @@
+use linux
+about = "Linux on IBM Z, high byte first"
+highfirst = true

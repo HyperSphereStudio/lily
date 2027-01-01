@@ -46,7 +46,7 @@ static bool fits_in(Arena *a, const Type *t, int *size, int *align, const char *
         *size = k->size;
         *align = k->align;
     } else {
-        *wrong = t == ly_text ? "is Text, which has no fixed size; use Array[u8, 16] for letters inside the struct, or "
+        *wrong = is_text(t) ? "is Text, which has no fixed size; use Array[u8, 16] for letters inside the struct, or "
                                 "Address for a pointer to them"
                  : t->kind == T_ARRAY
                      ? "is a list, so say how many go inside, as in Array[i32, 4], or use Address for a pointer to them"

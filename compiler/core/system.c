@@ -185,7 +185,7 @@ size_t sys_memory(void) {
     return most;
 }
 const char *sys_stack_end(void) {
-    static const char *low, *high; /* asking takes a while, and most programs have one thread */
+    static PER_THREAD const char *low, *high; /* asking takes a while */
     const char *now = __builtin_frame_address(0);
     if (low && now > low && now < high) return low;
     void *at = NULL;

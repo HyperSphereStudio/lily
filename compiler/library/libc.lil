@@ -1,7 +1,7 @@
 # Definitions: the C library, as far as it is the same on every system. Only what is there, and nothing about how to use it.
 # os, files and terminal are built on this. How these files are written, and how to get them into other languages: docs/os.md.
 
-use foreign
+use system, foreign
 
 public library c:
     # files

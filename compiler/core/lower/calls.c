@@ -64,11 +64,11 @@ static Atom core_op(L *l, const Node *n, Type *t, const char *s, const Node *arg
         if (!g || !is_num(g) || !is_num(t) || args->n != 1) AT(l, n, "Core has no operation '%s.%s'", t->name, s);
         return op1(l, n, O_FROM, t, t, coerce(l, args->kid[0], expr(l, args->kid[0], g), g));
     }
-    if (t == ly_text && is_same(s, "written") && !args->n) return of(let(l, n, O_WRITTEN, ly_text, ly_text, 0)->out);
-    if (t == ly_text && is_same(s, "bytes") && args->n == 1)
+    if (is_text(t) && is_same(s, "written") && !args->n) return of(let(l, n, O_WRITTEN, ly_text, ly_text, 0)->out);
+    if (is_text(t) && is_same(s, "bytes") && args->n == 1)
         return op1(l, n, O_BYTES, ly_text, type_array(l->ly, &ly_type[T_U8]),
                    coerce(l, args->kid[0], expr(l, args->kid[0], NULL), ly_text));
-    if (t == ly_text && is_same(s, "words") && args->n == 1 && (l->g->now->unit->std || l->g->now->unit->root))
+    if (is_text(t) && is_same(s, "words") && args->n == 1 && (l->g->now->unit->std || l->g->now->unit->root))
         return op1(l, n, O_WORDS, ly_text, ly_text,
                    coerce(l, args->kid[0], expr(l, args->kid[0], NULL), type_array(l->ly, &ly_type[T_U8])));
     Op op = op_named(s);
@@ -76,7 +76,7 @@ static Atom core_op(L *l, const Node *n, Type *t, const char *s, const Node *arg
     if (op == O_HASH && args->n == 1)
         return op1(l, n, op, t, &ly_type[T_U64], coerce(l, args->kid[0], expr(l, args->kid[0], t), t));
     if (op == O_POW && is_int(t)) AT(l, n, "Core has no powers of whole numbers; write x^k");
-    if (want >= 0 && !is_num(t) && t != FLAG && t != ly_text)
+    if (want >= 0 && !is_num(t) && t != FLAG && !is_text(t))
         AT(l, n, "%s is no number, so it has no '%s'", type_text(l, t), s);
     if (want < 0 || args->n != want) AT(l, n, "Core has no operation '%s.%s' with %d values", t->name, s, args->n);
     Atom a = coerce(l, args->kid[0], expr(l, args->kid[0], t), t);
@@ -399,7 +399,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
     if (is_same(s, "write") && k == 1) {
         Atom a = a0->kind == N_TEXT ? text_atom(l, a0, arena_text(l->ly->arena, str(a0) + 1, strlen(str(a0)) - 2))
                                     : settle(l, a0, expr(l, a0, NULL), NULL);
-        if (a.type && !is_num(a.type) && a.type != FLAG && a.type != ly_text) write_value(l, n, a);
+        if (a.type && !is_num(a.type) && a.type != FLAG && !is_text(a.type)) write_value(l, n, a);
         else act(l, n, I_WRITE, NULL, 1, a);
         return true;
     }
@@ -699,7 +699,25 @@ static bool yields(const char *s) {
         if (is_same(f[i], s)) return true;
     return built_in(s);
 }
+/* sqrt and its like are instructions. But if a context has a better way for them, that goes first */
+static bool replaced(L *l, const Node *n, const char *s, const Node *args, Type *want, Atom *out) {
+    bool any = false;
+    for (const Def *d = defs_of(l->g, s); d; d = d->next) any |= d->replaces && d != l->self && d->nparam == args->n;
+    for (int i = 0; i < args->n; i++) any &= args->kid[i]->kind != N_FOR && args->kid[i]->kind != N_NAMED;
+    if (!any || l->fn->proven) return false;
+    Block *now = l->out;
+    const int before = now->n;
+    Atom *v = arena_get(l->ly->arena, ((size_t)args->n + 1) * sizeof *v);
+    for (int i = 0; i < args->n; i++) v[i] = expr(l, args->kid[i], NULL);
+    l->via = l->g->base;
+    *out = call(l, n, s, v, NULL, args->n, want, false);
+    if (out->kind == A_VALUE || out->type) return true;
+    l->out = now;
+    now->n = before;
+    return false;
+}
 static bool known_or_open(L *l, const Node *n, const char *s, const Node *args, Type *want, Atom *out) {
+    if (replaced(l, n, s, args, want, out)) return true;
     const Node *a0 = args->n ? args->kid[0] : NULL;
     if (!a0 || l->fn->proven || !yields(s) || a0->kind == N_NUM ||
         (a0->kind == N_FOR && !is_same(s, "min") && !is_same(s, "max")) || a0->kind == N_NAMED ||
@@ -711,7 +729,7 @@ static bool known_or_open(L *l, const Node *n, const char *s, const Node *args, 
     Type *t = a.type;
     bool list = is_list(t), best = is_same(s, "sum") || is_same(s, "product") || is_same(s, "min") || is_same(s, "max");
     if (t && !can_fail(t) &&
-        (t->kind == T_STRUCT || t == ly_text || t->kind == T_CHOICE || (list && best && !is_num(t->elem)) ||
+        (t->kind == T_STRUCT || is_text(t) || t->kind == T_CHOICE || (list && best && !is_num(t->elem)) ||
          (list && !best && !is_same(s, "size") && !is_same(s, "first") && !is_same(s, "last") &&
           !is_same(s, "indices")))) {
         const Space *home = meant(l, n, s);
@@ -829,12 +847,13 @@ static Atom call_node(L *l, const Node *n, Type *want) {
         if (!t && f->kid[0]->kind == N_NAME && l->g->now->unit->base)
             t = lookup_type(l->types, str(f->kid[0])); /* T.bitxor(a, b) */
         if (t) return core_op(l, n, t, f->kid[1]->text, args);
-        Space *from = f->kid[0]->kind == N_NAME && !find(l->env, str(f->kid[0])) ? used(l->g, f->kid[0]) : NULL;
+        Space *from = f->kid[0]->kind == N_NAME && !find(l->env, str(f->kid[0])) ? place_of(l->g, f) : NULL;
         if (from) {
             s = f->kid[1]->text;
             if (library_named(l->g, str(f->kid[0])) == from)
                 return library_call(l, n, library_with(l, n, str(f->kid[0]), s), s, want);
             TypeDef *d = named_type(l, f);
+            if (d && !d->nparam && other_name(d) && args->n == 1) return convert(l, n, make_struct(l, d, NULL, n), args->kid[0]);
             if (d) return construct(l, n, d, d->nparam ? NULL : make_struct(l, d, NULL, n), args, want);
             if (from == l->g->base && is_builtin(s))
                 return call_node(
@@ -896,7 +915,8 @@ static Atom call_node(L *l, const Node *n, Type *want) {
         if (!t) t = type_base(s);
         if (t && args->n == 1 && args->kid[0]->kind != N_NAMED) return convert(l, n, t, args->kid[0]);
         if (t == &ly_none && !args->n) return of(let(l, n, O_MAKE, t, t, 0)->out);
-        TypeDef *d = typedef_of(l->g, s);
+        TypeDef *d = truly(l->g, typedef_of(l->g, s));
+        if (d && !d->nparam && other_name(d) && args->n == 1) return convert(l, n, make_struct(l, d, NULL, n), args->kid[0]); /* Meters(3) */
         if (d) return construct(l, n, d, d->nparam ? NULL : make_struct(l, d, NULL, n), args, want);
     }
     if (!defined(l->g, s) && l->g->general) { /* a promised function that nothing here defines */
@@ -1151,7 +1171,7 @@ static int compiler_fits(const char *s, const Atom *v, int n) {
                                                                                                        "round"};
     const Type *t = n ? natural(v[0]) : NULL;
     for (size_t i = 0; i < sizeof list / sizeof *list; i++)
-        if (is_same(s, list[i])) return t && (is_list(t) || t == ly_text) && n == (i == 6 ? 2 : 1) ? 2 : 0;
+        if (is_same(s, list[i])) return t && (is_list(t) || is_text(t)) && n == (i == 6 ? 2 : 1) ? 2 : 0;
     for (size_t i = 0; i < sizeof whole / sizeof *whole; i++)
         if (is_same(s, whole[i])) return !t ? 0 : is_num(t) ? 3 * (n == (i ? 2 : 1)) : 2 * (is_list(t) && n == 1);
     for (size_t i = 0; i < sizeof real / sizeof *real; i++)
@@ -1198,7 +1218,7 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
     Arena *a = l->ly->arena;
     for (Def *d = defs_of(l->g, s); d; d = d->next) {
         if ((!op && !among(l->g, home, d)) || d->node->kid[4]->kind == N_NONE || (only && d != only)) continue;
-        if (d->nparam != n) continue;
+        if (d->nparam != n || (d == l->self && d->replaces)) continue; /* in there, the name means what it replaces */
         if (!o) { /* room for one candidate, used again for the next if this one is not the best */
             o = arena_get(a, z * sizeof *o);
             sc = arena_get(a, z * sizeof *sc);
@@ -1215,6 +1235,7 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
             lacking = d;
             continue;
         }
+        sc[n] += d->sure;
         if (nfit < 16) fit_at[nfit++] = d;
         bool up = !best, down = false;
         for (int i = 0; best && i < n; i++) {
@@ -1224,6 +1245,12 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
         if (best && !up && !down) { /* equally exact types: then the one that asks for more */
             up = sc[n] > top[n];
             down = sc[n] < top[n];
+            if (!up && !down && d->home == best->home) { /* a context replaces what is open in the ones below it */
+                const int mine = d->from->unit->context ? d->from->unit->level : 0,
+                          its = best->from->unit->context ? best->from->unit->level : 0;
+                up = mine > its;
+                down = mine < its;
+            }
         }
         if (!best || (up && !down)) {
             best = d;

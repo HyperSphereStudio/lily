@@ -93,7 +93,6 @@ static Atom apart(L *, const Node *, Atom);
 static const Node *pattern(const Node *p, bool *var);
 static Instr *new_list(L *, const Node *, Type *);
 static Atom placed(L *, const Node *, Atom, const Node *);
-static bool defines(const G *, const Space *, const char *, bool outside);
 static bool from_promise(L *, const Node *, const char *, const Atom *, int, Atom *);
 static TypeBind *as_bound(L *, const Concept *, Type *const *);
 static Atom known_value(L *, const Node *, Bind *, Space *home);
@@ -246,7 +245,7 @@ static bool resized(L *l, const Node *n, const char *s, int deep) {
 /* Give a value a name. If the line just written made it, that line takes the name. */
 static void define(L *l, const Node *at, const char *s, Atom a, bool var) {
     if (a.type->kind == T_NOTHING) AT(l, at, "'%s' has no value to be given", s);
-    if (a.type == ly_text &&
+    if (is_text(a.type) &&
         (var || a.kind == A_TEXT ||
          a.v->var)) { /* text is never shared with something that can change, so nobody has to say copy */
         if (!var && a.kind == A_TEXT) {

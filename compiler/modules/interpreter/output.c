@@ -19,7 +19,7 @@ void run_write(Frame *f, const Instr *x) {
     Cell t;
     const Cell *c = run_value(f, x->arg, &t);
     const Type *y = x->arg[0].type;
-    if (y == ly_text) {
+    if (is_text(y)) {
         if (x->arg->kind == A_TEXT && !x->slot) {
             run_say(f->r, (const char *)(intptr_t)x->arg->i, (size_t)c[1].i);
             return;
@@ -50,7 +50,7 @@ void run_write(Frame *f, const Instr *x) {
 /* What the names of a program hold when it ends, as lines of source, so that repl.lil can go on from there. */
 static bool plain(const Type *t, int deep) {
     if (t->calls) return false;
-    if (t == ly_text || deep > 12) return true;
+    if (is_text(t) || deep > 12) return true;
     if (t->kind == T_ARRAY) return plain(t->elem, deep + 1);
     if (t->kind == T_STRUCT || t->kind == T_CHOICE)
         for (int i = 0; i < t->nfield; i++)

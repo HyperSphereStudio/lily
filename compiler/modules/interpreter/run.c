@@ -308,14 +308,15 @@ void run_let_go(Run *r) { /* after a stop: every frame still has its own */
             arena_free(r->live[i]);
         }
 }
-/* ---- starting and stopping. The list stack is set aside once. A program that another one started, as the conversation does, puts
+/* ---- starting and stopping. The list stack is set aside once for each thread. A program that another one started, as the conversation does, puts
    its lists after the ones of that other program. */
-Run *run_now;
+PER_THREAD Run *run_now;
+static PER_THREAD Cell *stack, *used;
+static PER_THREAD size_t room;
 static void out_of_memory(void) { run_stop(run_now, "the computer has run out of memory"); }
 Run *run_begin(Core *m, Buf *into, Buf *failure, long long steps) {
-    static Cell *base, *used;
-    static size_t room = (size_t)1 << (sizeof(void *) > 4 ? 36 : 28);
-    Run *r = base || (used = base = sys_space(&room)) ? calloc(1, sizeof *r) : NULL;
+    if (!stack) room = (size_t)1 << (sizeof(void *) > 4 ? 36 : 28);
+    Run *r = stack || (used = stack = sys_space(&room)) ? calloc(1, sizeof *r) : NULL;
     if (!r) {
         buf_fmt(failure, "the computer has no memory left for lists");
         return NULL;
@@ -325,24 +326,27 @@ Run *run_begin(Core *m, Buf *into, Buf *failure, long long steps) {
     r->failure = failure;
     r->steps = steps;
     r->before = run_now;
-    r->top = run_now ? run_now->top : base;
-    r->base = base;
-    r->end = base + room / sizeof(Cell);
+    r->top = run_now ? run_now->top : stack;
+    r->base = stack;
+    r->end = stack + room / sizeof(Cell);
     r->used = &used;
     const char *end = sys_stack_end();
     r->floor = end ? end + STACK_KEPT : NULL;
-    if (!run_most) { /* three quarters of what the computer has, so it stays usable */
+    if (!__atomic_load_n(&run_most, __ATOMIC_RELAXED)) { /* three quarters of what the computer has, so it stays usable */
         size_t all = sys_memory();
-        run_most = all ? all / 4 * 3 : SIZE_MAX / 2;
+        size_t most = all ? all / 4 * 3 : SIZE_MAX / 2;
+        __atomic_store_n(&run_most, most, __ATOMIC_RELAXED);
     }
     r->asked_before = ly_no_memory;
     ly_no_memory = out_of_memory;
     run_now = r;
+    r->context_before = context_enter(m->context);
     return r;
 }
 void run_end(Run *r) {
     run_give_back(r);
     run_now = (Run *)(uintptr_t)r->before;
+    context_enter(r->context_before);
     ly_no_memory = r->asked_before;
     buf_free(&r->words);
     free(r);
@@ -372,7 +376,7 @@ static int run(Core *m, Buf *into, Buf *failure, long long max_steps) {
 }
 /* while compiling: what it prints goes nowhere, and every step is counted */
 static Data *value(Core *m, Function *f, Buf *failure, long long *steps_left) {
-    static Buf said;
+    static PER_THREAD Buf said;
     said.len = 0;
     Run *const r = run_begin(m, &said, failure, *steps_left);
     if (!r) return NULL;

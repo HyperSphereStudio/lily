@@ -12,14 +12,14 @@ static bool only_numbers(const Type *t) { /* a struct of numbers and Bool, at an
         if (!only_numbers(t->ftype[i])) return false;
     return true;
 }
-static bool can_cross(const Type *t) { return t == ly_text || (is_list(t) ? c_number(t->elem) : only_numbers(t)); }
+static bool can_cross(const Type *t) { return is_text(t) || (is_list(t) ? c_number(t->elem) : only_numbers(t)); }
 static bool number_fits(const Type *t, const LilyValue *v) {
     return !is_int(t) || (is_signed(t) ? int_fits(v->i, false, t) : type_bits(t) == 64 || !(v->u >> type_bits(t)));
 }
 static const char *wrong_value(const Type *t, const LilyValue *v) { /* NULL, or what is wrong with it */
     enum { MOST = 1 << 30 };
-    if (t == ly_text || is_list(t)) {
-        if (v->list.n < 0 && !(t == ly_text && v->list.n == -1)) return "has a length below 0";
+    if (is_text(t) || is_list(t)) {
+        if (v->list.n < 0 && !(is_text(t) && v->list.n == -1)) return "has a length below 0";
         if (v->list.n > MOST) return "is too long";
         if (!v->list.at && v->list.n) return "is NULL";
         return NULL;
@@ -38,7 +38,7 @@ static const char *wrong_value(const Type *t, const LilyValue *v) { /* NULL, or 
 static bool welcome(const Function *g, const LilyValue *args, Buf *failure) {
     for (int i = 0; i < g->nparam; i++) {
         const Value *v = g->param[i].v;
-        const char *wrong = !can_cross(v->type) || (v->var && v->type == ly_text)
+        const char *wrong = !can_cross(v->type) || (v->var && is_text(v->type))
                                 ? "is something that C has no way to hand over"
                                 : wrong_value(v->type, &args[i]);
         if (!wrong) continue;
@@ -53,7 +53,7 @@ static bool welcome(const Function *g, const LilyValue *args, Buf *failure) {
 
 /* The values are laid out as if a function of Lily had them, and then it is a call like any other. */
 static void come_in(Arena *a, const Type *t, LilyValue *v, Cell *c) {
-    if (t == ly_text) {
+    if (is_text(t)) {
         const unsigned char *s = v->list.at;
         long long n = !s ? 0 : v->list.n < 0 ? (long long)strlen((const char *)s) : v->list.n;
         c[1].i = run_as_text(s, n, NULL);
@@ -84,7 +84,7 @@ static void come_in(Arena *a, const Type *t, LilyValue *v, Cell *c) {
 }
 static void go_out(Arena *a, const Type *t, const Cell *c, LilyValue *v,
                    bool back) { /* back: into the memory it came from */
-    if (t == ly_text) {
+    if (is_text(t)) {
         v->list.at = run_letters(a, c);
         v->list.n = c[1].i;
         return;

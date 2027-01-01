@@ -9,16 +9,25 @@
 #include <stdint.h>
 #include <stdio.h>
 
+/* Several compilers can be at work in one process, each in a thread of its own if you like. What belongs to the one that is at work here
+   is kept once for each thread. A bare chip has no threads. */
+#ifdef LILY_BARE
+#define PER_THREAD
+#else
+#define PER_THREAD _Thread_local
+#endif
+
 /* ---- memory: everything lives in an arena and is freed in one go */
 typedef struct Arena Arena;
 Arena *arena_new(void);
 void arena_free(Arena *);
 void *arena_get(Arena *, size_t size);                    /* zeroed, never NULL */
+size_t arena_size(const Arena *);                         /* the bytes it has taken */
 char *arena_text(Arena *, const char *s, size_t n);
 char *arena_fmt(Arena *, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-extern void (*ly_no_memory)(void);
-extern size_t arena_most;                                 /* the most they may be while compiling, or 0 for no limit */
-extern size_t arena_live, arena_peak;                     /* bytes in use now, and the most ever */
+extern PER_THREAD void (*ly_no_memory)(void);
+extern PER_THREAD size_t arena_most;                      /* the most they may be while compiling, or 0 for no limit */
+extern size_t arena_live, arena_peak;                     /* bytes in use now, and the most ever, in all threads together */
 
 /* a growing list inside an arena: PUSH(arena, items, count, capacity, value) */
 void *arena_grow(Arena *, void *old, int count, int *cap, size_t item);
@@ -45,6 +54,7 @@ struct Ly;
 Symbol *symbol_entry(struct Ly *, const char *s, size_t n);
 const char *symbol(struct Ly *, const char *s);
 int symbol_number(struct Ly *, const char *s);
+Symbols *symbols_over(Arena *, const Symbols *);         /* an empty table on top of one that nobody changes any more */
 static inline bool is_same(const char *a, const char *b) { return a == b || (*a == *b && !strcmp(a, b)); }      /* two symbols are done after the first step, and almost all others after the second */
 
 typedef struct Ly {

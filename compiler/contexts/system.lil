@@ -1,0 +1,3 @@
+# What every computer with an operating system has, whichever it is. A module that needs one says `use system`, as files.lil does, and
+# then it is not for a chip without
+use computer

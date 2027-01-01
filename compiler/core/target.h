@@ -1,16 +1,23 @@
-/* The machine that a program is made for, which need not be the one that Lily runs on.
+/* A context: the place where a program is compiled and run, which need not be the computer that Lily runs on.
 
-   Everything that differs from machine to machine and that a program can notice is one constant Target. Types, layouts, the values
-   worked out while compiling, and the interpreter ask it instead of asking C, so Lily can act as if it were on a GPU or a small chip.
+   It is a module like any other, contexts/gpu.lil, that defines what Int is there, how wide an address is, and so on. A concept lists
+   what each has to say: contexts/interface.lil. It can stand on other contexts (use chip), has functions and names of its own, and
+   better ways for what is open in those below it. Anybody can write one for a device of their own: lily check FILE --for=mychip.lil.
+   Nothing in the compiler lists the contexts.
 
-   One machine at a time: ly_target belongs to the types, and core_types_aside() and core_types_back() keep it with them. To make one
-   program for several machines, it is read once and then lowered for each in turn, and only what a machine really uses is made. So
-   the memory it takes is that of the largest, and not of all together; see program_also(). */
+   What was read of a program knows none of this. Int stays a word, and context.system stays a question, until something is to be done
+   in a context. Then the names and the facts of that context go in. So very different contexts can work from the same source. */
 #ifndef LILY_TARGET_H
 #define LILY_TARGET_H
 #include <stdbool.h>
-#include "base.h"
+#include "packages.h"
 
+typedef struct Fact {
+    const char *name;
+    enum { FACT_NUMBER, FACT_TEXT, FACT_YESNO, FACT_TYPE } kind;
+    long long number;                                     /* also 0 or 1 for false and true, and the kind of a type */
+    const char *text;
+} Fact;
 typedef struct Target {
     const char *name, *about;
     const char *system;                                   /* windows, macos, linux, or bare where there is none */
@@ -18,9 +25,16 @@ typedef struct Target {
     int pointer, longs;                                   /* the bytes of an address, and of a long in C */
     int align;                                            /* no number has to lie at a multiple of more than this */
     bool high_first;                                      /* the order of the bytes of a number in memory */
-} Target;
-extern const Target *ly_target;                           /* the one that a program is being made for, or runs for */
+    Fact *fact; int nfact, capfact;                       /* all of them, those above too */
+    Unit **layer; int nlayer, caplayer;                   /* the contexts it is made of, the lowest first and itself last, as files of a program */
+    const char *text; const struct Target *next;          /* where it was read from; and the one that was read before */
+} Target;                                                 /* never changes and never goes away, so compilers can share it */
 const Target *target_here(void);                          /* this computer */
-const Target *target_named(const char *, size_t n);       /* NULL if nobody knows it */
+/* A name such as gpu, or a file such as mychip.lil. NULL if there is none, or if it leaves something open, and why */
+const Target *target_named(const char *, size_t n, Buf *why);
+const Target *target_read(const char *name, const char *text, Buf *why);      /* the same from a text */
+const Fact *target_fact(const Target *, const char *name);      /* NULL if the machine says nothing about it */
+const Unit *target_layer(const Target *, const char *name);      /* one of the contexts it is made of, or NULL */
+bool target_is_name(const char *);                        /* is there a context of this name? */
 void target_names(Buf *);                                 /* one line for each: its name and what it is */
 #endif

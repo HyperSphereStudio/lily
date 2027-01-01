@@ -135,6 +135,22 @@ static void choose(L *l, Choice *c, int i) {
     }
     if (e->kind == N_IF) {
         at = arms->kid[i];
+        const int sure_of = decided(l, at->kid[0]);
+        if (sure_of == 1) { /* the other branches are for other machines */
+            for (int k = i + 1; k < arms->n; k++) names_here(l, arms->kid[k]);
+            names_here(l, e->kid[1]);
+            arm_body(l, c, at->kid[1]);
+            l->env = env;
+            l->elsewhere = l->dead;
+            l->ly->depth--;
+            return;
+        }
+        if (!sure_of) {
+            names_here(l, at->kid[1]);
+            choose(l, c, i + 1);
+            l->ly->depth--;
+            return;
+        }
         if (asks_try(l, at->kid[0])) {
             choose_found(l, c, i);
             l->ly->depth--;

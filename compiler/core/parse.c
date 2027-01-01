@@ -172,6 +172,7 @@ static Node *body(P *p, Node *(*item)(P *)) {
     }
     return out;
 }
+static bool opens_at(P *p, int k) { return is(ahead(p, k), ":") || is(ahead(p, k), "{"); }
 static Node *block(P *p) {
     Tok *t = cur(p);
     return N1(N_BLOCK, body(p, stmt));
@@ -489,6 +490,18 @@ static Node *primary(P *p) {
             node_add(p->ly, b, N2(N_PAIR, n, expr(p)));
         } while (take(p, ","));
         return N2(N_WITH, b, block(p));
+    }
+    if (at(p, "in") && is(ahead(p, 1), "context")) { /* in context gpu: ... Both are Lily's own words, so nothing else can look like it */
+        p->i += 2;
+        if (cur(p)->kind != K_NAME || !opens_at(p, 1)) FAIL(p, "say which context, and then what to do there, as in: in context gpu: blur(image)");
+        Node *where_to = N1(N_NAME, name_str(p));
+        return N2(N_ON, where_to, block(p));
+    }
+    if (take(p, "context")) {
+        if (!at(p, "."))
+            FAIL(p, "'context' is the place where this code is, so ask it something, as in context.name or context.system. To do "
+                    "something in another one, write: in context gpu: ...");
+        return N1(N_NAME, STR("context"));
     }
     if (soft(p, "trusted") && ahead(p, 1)->kind == K_STR) {
         p->i++;

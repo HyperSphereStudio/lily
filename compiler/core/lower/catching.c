@@ -163,11 +163,11 @@ static Atom choice(L *l, const Node *e, Mode mode, Type *want) {
     if (e->kind == N_MATCH) {
         c.subject = settle(l, e->kid[0], expr(l, e->kid[0], NULL), NULL);
         kinds = c.subject.type->kind >= T_STRUCT;
-        if (!kinds && !is_num(c.subject.type) && c.subject.type != FLAG && c.subject.type != ly_text)
+        if (!kinds && !is_num(c.subject.type) && c.subject.type != FLAG && !is_text(c.subject.type))
             AT(l, e->kid[0], "I can only match numbers, text, yes-or-no and choices so far, not %s",
                type_text(l, c.subject.type));
         if (c.subject.kind == A_VALUE && c.subject.v->var)
-            c.subject = c.subject.type == ly_text
+            c.subject = is_text(c.subject.type)
                             ? clone(l, e, c.subject)
                             : of(let(l, e, O_COPY, c.subject.type, c.subject.type, 1, c.subject)->out);
         else if (kinds && e->kid[0]->kind == N_NAME) c.alias = str(e->kid[0]);
@@ -198,6 +198,11 @@ static Atom choice(L *l, const Node *e, Mode mode, Type *want) {
             all_used(l, &c, e->kid[1], "the value cannot be that, or a line above already deals with it");
         } else arms_for(l, &c, e->kid[1], 0, c.subject, e);
     } else choose(l, &c, 0);
+    if (mode == VALUE && c.n == 1 && !l->dead && c.r[0].end == mine) { /* the machine has decided, so there is nothing to choose */
+        l->out = o;
+        for (int i = 0; i < mine->n; i++) add(l, o, mine->at[i]);
+        return settle(l, e, c.r[0].a, want && !can_fail(want) ? want : NULL);
+    }
     bool dead = l->dead;
     l->out = o;
     l->dead = false;

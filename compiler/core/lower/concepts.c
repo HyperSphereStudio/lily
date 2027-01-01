@@ -3,7 +3,7 @@
 /* ---- concepts: what a type can do and the laws it keeps. A claim says that a type fits; `lily test` looks for a counterexample. */
 static Concept *concept_of(L *l, const Node *n) { /* Monoid or algebra.Monoid */
     G *g = l->g;
-    Space *only = n->kind == N_FIELD ? used(g, n->kid[0]) : NULL;
+    Space *only = n->kind == N_FIELD ? place_of(g, n) : NULL;
     const char *s = n->kind == N_NAME ? str(n) : only ? n->kid[1]->text : NULL;
     Concept *found = NULL;
     if (!s) return NULL;
@@ -63,7 +63,7 @@ static Claim *claimed(G *g, const Concept *c, Type *const *type, const char *con
             if (same) return k;
         }
     if (type[0] && all_claim(g, c, type[0])) {
-        static Claim whole;
+        static PER_THREAD Claim whole;
         whole = (Claim){.c = (Concept *)c, .node = c->node, .from = c->from, .opaque = true, .type = {type[0]}};
         return &whole;
     }

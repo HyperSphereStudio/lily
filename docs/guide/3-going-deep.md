@@ -311,6 +311,25 @@ It shows:
 
 Sixteen `i4` fit into 8 bytes, and 32 `i2`. Arithmetic with `Fixed8`, `Fixed4` and `Fixed2` gives a `Fixed`, which is wide enough to be exact, so only going back to a small one rounds. `examples/network.lil` has a whole network.
 
+## Running a part somewhere else
+
+A GPU and a small chip have other numbers than your computer. With `in context` a part of your program runs as it would there, while the rest stays here:
+
+```
+about() = "{context.name}: Int has {8 * sizeof(Int)} bits"
+print(about(), in context gpu: about())
+```
+
+`context` is the place where this code is running. Ask it for `name`, `system` or anything that is public in its file. After `where` it gives one context a version of its own:
+
+```
+dot(a: Array[Real], b: Array[Real]) = sum(for i: a[i] * b[i])
+dot(a: Array[Real], b: Array[Real]) where context.name == "gpu" = sum(for i: b[i] * a[i])
+print(in context gpu: dot([1.0, 2.0], [3.0, 4.0]))
+```
+
+Values are copied there, and the last line comes back. A number that is too long for the other place stops the program there, so nothing is lost silently. A device of your own is a module like any other: put `use chip` and what differs, such as `type Pointer = u16`, into `mychip.lil`, and `in context mychip:` is there. For now every context is run by the interpreter on your computer, so you see what a GPU would compute, but not its speed. `examples/contexts.lil` shows more, and [the design](../design.md#contexts-where-code-runs) has the reasons.
+
 ## Memory, without surprises
 
 - Every value has one owner. There is no garbage collector: memory is let go when its owner is done.
