@@ -1,7 +1,7 @@
-use chip
-about = "an 8-bit chip, with the memory of an Arduino Uno"
-type Pointer = u16
-alignment = 1
-memory = 2048
-constants = 32768
-growing = false
+context avr on chip:
+    about = "an 8-bit chip, with the memory of an Arduino Uno"
+    extend type Pointer = u16
+    extend alignment = 1
+    open memory = 2048
+    open constants = 32768
+    open growing = false

@@ -1,3 +1,2 @@
-# Windows
-use system
-system = "windows"
+context windows on system:
+    system = "windows"

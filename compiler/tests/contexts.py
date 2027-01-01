@@ -107,19 +107,19 @@ runs("on and in keep their other meanings", "on = 4\nfor i in 1..1: print(on, i)
 
 # ---- a context of one's own is a module
 CHIP = """# a chip of mine
-use chip
-about = "a chip of mine"
-type Pointer = u32
-public lanes = 4 * 2
-public spare = 3
-secret = 7
-public type Lane:
-    number: Int
-public type Row = Array[Real]
-extend tan(x: Real) -> Real = 42
-extend sqrt(x: Real) -> Real = sqrt(x) + 1000
-public wide(x: Int) -> Int = x * lanes
-public bytes2() -> Int = sizeof(Pointer)
+context mychip on chip:
+    about = "a chip of mine"
+    extend type Pointer = u32
+    public lanes = 4 * 2
+    open spare = 3
+    secret = 7
+    public type Lane:
+        number: Int
+    public type Row = Array[Real]
+    extend tan(x: Real) -> Real = 42
+    extend sqrt(x: Real) -> Real = sqrt(x) + 1000
+    public wide(x: Int) -> Int = x * lanes
+    public bytes2() -> Int = sizeof(Pointer)
 """
 mine = write(CHIP, "mychip.lil")
 slope = "slope(x: Real) = tan(x) + sqrt(4.0)\n"
@@ -149,18 +149,57 @@ r = sh(CHECKED, "run", write("use files\nprint(1)\n"), "--for=gpu")
 check("a module that needs a system says so where there is none", r.returncode == 1 and "'files' needs a context that stands on system" in r.stderr, r.stderr)
 stops("and a module cannot be used where its context is not", "use gpu\n", "only for contexts that stand on gpu")
 for name, lines, said in [
-    ("closed", "use chip\nextend reverse(xs: Array[T]) = xs\n", "reverse"),
-    ("half", "type Int = i32\ntype Real = f32\n", "does not say what Pointer is"),
-    ("odd", "use chip\ntype Int = i16\n", "Int can only be one of i32 i64"),
-    ("wordy", "use chip\ntype Int = Text\n", "type Int = i32"),
-    ("typed", "use chip\nalignment = \"four\"\n", "alignment"),
-    ("busy", "use chip\nprint(1)\n", "only defines things"),
-    ("loop1", "use loop1\n", "loop1"),
+    ("closed", "context closed on chip:\n    extend reverse(xs: Array[T]) = xs\n", "reverse"),
+    ("bare", "context bare:\n    type Int = i32\n", "no line says what Real is"),
+    ("odd", "context odd on computer:\n    extend type Pointer = u8\n", "Pointer can only be one of u16 u32 u64"),
+    ("wordy", "context wordy on chip:\n    extend type Pointer = Text\n", "type Pointer = i32"),
+    ("typed", "context typed on chip:\n    extend alignment = \"four\"\n", "a plain value: a Int"),
+    ("busy", "context busy on chip:\n    print(1)\n", "only defines things"),
+    ("loop1", "context loop1 on loop2\n", "in a circle"),
+    ("fixed", "context fixed on chip:\n    extend type Int = i64\n", "chip says what Int is, and for good"),
+    ("again", "context again on chip:\n    type Int = i64\n", "chip says already what Int is, and for good"),
+    ("silent", "context silent on avr:\n    memory = 8192\n", "write: extend memory"),
+    ("first", "context first on chip:\n    extend memory = 8192\n", "none says what memory is"),
+    ("nothere", "context other on chip\n", "does not say what the context nothere is"),
+    ("lost", "context lost on nochip\n", "no context named 'nochip'"),
+    ("old", "context old:\n    use chip\n", "context old on chip"),
+    ("user", "context user on mychip:\n    public lanes = 3\n", "mychip says already what lanes is"),
 ]:
+    write("context loop2 on loop1\n", "loop2.lil")
     write(lines, name + ".lil")
     stops(f"a context with a mistake: {name}", f"print(in context {name}: size(reverse([1])))\n", said)
 runs("typed values count too, and so does a whole context by itself", "print(in context whole: sizeof(Int), in context whole: context.about)\n" , "4 a context\n") if write(
-    "type Int = i32\ntype Real = f64\ntype Pointer = u32\ntype Long = i32\nsystem: Text = \"bare\"\nalignment: Int = 4\nhighfirst = true\n", "whole.lil") else None
+    "context whole:\n    type Int = i32\n    type Real = f64\n    type Pointer = u32\n    type Long = i32\n    system: Text = \"bare\"\n    alignment: Int = 4\n    highfirst = true\n", "whole.lil") else None
+
+# ---- each fills in more of the one below, and nothing has to be complete before it is needed
+write("context part:\n    type Int = i32\n    type Real = f32\n", "part.lil")
+runs("a context that leaves things open can run what does not need them", "f(x: Int) = 2 * x\nprint(in context part: f(4), in context part: 0.5 + 1.0)\n", "8 1.5\n")
+for what, line, said in [
+    ("an address", "sizeof(context.Pointer)", "what Pointer is in the context 'part'"),
+    ("the system", "context.system", "what system is"),
+    ("the order of bytes", "bytes(i32(1))", "what highfirst is"),
+    ("where fields lie", "sizeof(Spot)", "what alignment is"),
+]:
+    stops(f"and says what is missing where it is needed: {what}", f"type Spot:\n    x: i32\n    y: i16\nprint(in context part: {line})\n", said, "A line in it can")
+write("context tiny on mychip:\n    about = \"smaller\"\n    extend spare = context.memory\n    extend type Pointer = u16\n    extend tan(x: Real) -> Real = 7\n".replace("context.memory", "9"), "tiny.lil")
+runs(
+    "a context can stand on one of yours",
+    "print(in context tiny: context.spare, in context mychip: context.spare, in context tiny: sizeof(context.Pointer), in context tiny: tan(0.0), in context mychip: tan(0.0), in context tiny: context.lanes, in context tiny: context.about)\n",
+    "9 3 2 7.0 42.0 8 smaller\n",
+)
+runs(
+    "a context can be written in the program itself, as a type can",
+    """context small on chip:
+    open memory = 64
+    public lanes = 2
+    extend tan(x: Real) -> Real = 1.5
+context smaller on small:
+    extend memory = 32
+print(in context small: tan(0.0) * Real(context.lanes), tan(0.0), in context smaller: context.memory, in context small: context.memory)
+""",
+    "3.0 0.0 32 64\n",
+)
+stops("a mistake in it is shown there", "x = 1\ncontext small on chip:\n    type Int = i64\nprint(in context small: x)\n", ":3:", "for good")
 
 # ---- type Meters = Real, in every module
 runs(
@@ -290,7 +329,7 @@ zs[3] = ys[4]
 print(all, sum(zs))"""),
     "2742 16\n",
 )
-write("use avr\nmemory = 8192\ngrowing = true\n", "mega.lil")
+write("context mega on avr:\n    extend memory = 8192\n    extend growing = true\n", "mega.lil")
 runs("a chip of your own says what it has", "in context mega:\n    var xs = filled(1000, 1)\n    add(xs, context.memory)\n    print(size(xs), xs[last])\n", "1001 8192\n")
 runs("and a computer says nothing", "print(context.memory, context.growing, in context gpu: context.growing)\n", "0 true false\n")
 

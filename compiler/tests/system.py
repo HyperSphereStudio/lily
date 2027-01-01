@@ -35,7 +35,7 @@ tell(run([]))
 tell(run(["echo", "a\\x00b"]))
 print(size(try run(["head", "-c", "3000000", "/dev/zero"])))
 size(f: Finished) = size(bytes(f.output))
-for 50 times: run(["true"]) catch NoProgram(_, _): print("?")
+for _ in 1..50: run(["true"]) catch NoProgram(_, _): print("?")
 print("done")
 """))
 want = (

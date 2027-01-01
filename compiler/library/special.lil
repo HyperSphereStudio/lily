@@ -42,7 +42,7 @@ gammaseries(a: Real, x: Real) -> Real:
     var term = 1.0 / a
     var total = term
     var k = a
-    for 10000 times:
+    for _ in 1..10000:
         k += 1.0
         term *= x / k
         total += term

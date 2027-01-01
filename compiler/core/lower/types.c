@@ -312,6 +312,7 @@ static Type *resolve(L *l, const Node *n, bool must) {
     if (n->kind == N_FIELD) {
         const Fact *f = is_name(n->kid[0], "context") ? target_fact(l->g->m->context->target, n->kid[1]->text) : NULL;
         if (f && f->kind == FACT_TYPE) return &ly_type[f->number]; /* context.Pointer */
+        if (must && is_name(n->kid[0], "context")) need(l, n, n->kid[1]->text);
         TypeDef *d = named_type(l, n);
         if (d && !d->nparam) return make_struct(l, d, NULL, n);
         Concept *c = about_one(l, n);

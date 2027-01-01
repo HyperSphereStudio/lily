@@ -64,7 +64,7 @@ your program      files      terminal
 1. Write its definitions, say `freebsd.lil`, with `use system` and what differs from `posix.lil`.
 2. In `os.lil`, add `public type FreeBSD`, put it into `Posix` and `Known`, and write `claim System[FreeBSD]`.
 3. Compile. Lily names every function that is still missing.
-4. Add `compiler/contexts/freebsd.lil` with `use system` and `system = "freebsd"`, and let `here()` return your type for it. Only the branch for the system at hand is compiled. What a running Lily finds comes from `sys_name` in `compiler/core/system.c`.
+4. Add `compiler/contexts/freebsd.lil` with `context freebsd on system:` and `system = "freebsd"` under it, and let `here()` return your type for it. Only the branch for the system at hand is compiled. What a running Lily finds comes from `sys_name` in `compiler/core/system.c`.
 
 ### The larger picture
 

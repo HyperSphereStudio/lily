@@ -72,6 +72,21 @@ Rex says woof / ... [Rex says woof, ...]
 
 `greet(a: Animal)` is made once for each type, so it is as fast as if you had written it for a dog. `Array[Animal]` holds a mix. If a concept and its types are in different files, each type writes `extend name(d: Dog) = ...` to add to it.
 
+You can write a type bit by bit. A claim may stand before everything is there, and only a line that needs the missing part is a mistake:
+
+```
+concept Shape:
+    area(s: Shape) -> Real
+    title(s: Shape) -> Text
+type Square:
+    side: Real
+area(s: Square) = s.side * s.side
+claim Shape[Square]
+print(area(Square(2)))      # fine. title(Square(2)) is still to be written, and Lily says so where you use it
+```
+
+`lily check` lists what is still missing.
+
 ### Make your type behave like a built-in one
 
 Lily has a small set of functions that everything else is built on. Define the ones that make sense for your type, and the rest follows:
@@ -328,7 +343,18 @@ dot(a: Array[Real], b: Array[Real]) where context.name == "gpu" = sum(for i: b[i
 print(in context gpu: dot([1.0, 2.0], [3.0, 4.0]))
 ```
 
-Values are copied there, and the last line comes back. A number that is too long for the other place stops the program there, so nothing is lost silently. A device of your own is a module like any other: put `use chip` and what differs, such as `type Pointer = u16`, into `mychip.lil`, and `in context mychip:` is there. For now every context is run by the interpreter on your computer, so you see what a GPU would compute, but not its speed. `examples/contexts.lil` shows more, and [the design](../design.md#contexts-where-code-runs) has the reasons.
+Values are copied there, and the last line comes back. A number that is too long for the other place stops the program there, so nothing is lost silently. For now every context is run by the interpreter on your computer, so you see what a GPU would compute, but not its speed. `examples/contexts.lil` shows more, and [the design](../design.md#contexts-where-code-runs) has the reasons.
+
+A device of your own is a block that says what it stands on and what differs there:
+
+```
+context mychip on chip:
+    extend type Pointer = u16
+    public lanes = 4
+print(in context mychip: (sizeof(context.Pointer), context.lanes))
+```
+
+What you leave out comes from `chip`. What `chip` calls `open` can be replaced with `extend`, and the rest is settled. The block can also be in a file `mychip.lil` beside your program.
 
 A context can also say how little room there is. An Arduino has 2048 bytes, and lists cannot grow there:
 
@@ -340,7 +366,7 @@ in context avr:
     zs = filled(3000, 0)    # the lists ... take 12000 bytes, and the context 'avr' has room for 2048
 ```
 
-In your own context you write `memory = 8192`, `constants = 65536` and `growing = true`, or leave them out if they are no concern.
+In your own context you write `memory = 8192`, `constants = 65536` and `growing = false`, or leave them out if they are no concern.
 
 ## Many things at the same time
 

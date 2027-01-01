@@ -262,6 +262,15 @@ class Parser:
         marks = []
         while s.at(*MARKS):
             marks.append(s.take(*MARKS))
+        if s.at("context") and s.peek().kind == "name" and not marks:  # context gpu on chip:
+            s.i += 1
+            n, on = s.name(), []
+            if s.soft("on"):
+                s.i += 1
+                on.append(("name", s.name()))
+                while s.take(","):
+                    on.append(("name", s.name()))
+            return ("context", n, on, s.block() if s.at(":", "{") else None)
         lib = s.soft("library") and s.peek().kind == "name"
         if lib or s.at("type", "concept", "claim"):
             k = s.tok.val
@@ -356,6 +365,10 @@ class Parser:
             l = ("binary", o, l, r)
             if o == "and":
                 s.bare = l
+            if rng and s.soft("by"):  # 0..10 by 2
+                s.i += 1
+                l = ("binary", "by", l, s.binary(lvl + 1))
+                break
         return l
 
     def unary(s):
@@ -405,13 +418,6 @@ class Parser:
 
     def loop(s, k):  # for / for each / for all
         groups = []
-        if (
-            k == "for" and s.tok.kind in ("num", "name") and s.peek().kind == "name" and s.peek().val == "times"
-        ):  # for 10 times:
-            n = (s.tok.kind, s.tok.val)
-            s.i += 2
-            w = s.where()
-            return (k, [([("name", "_")], ("binary", "..<", ("num", "0"), n))], s.block(), w)
         while True:
             if s.take("("):
                 names = [("tuple", s.args(")"))]
@@ -429,7 +435,7 @@ class Parser:
         t = s.tok
         if t.kind == "num":
             s.i += 1
-            if s.tok.kind == "name" and s.tok.line == t.line:
+            if s.tok.kind == "name" and s.tok.line == t.line and not s.soft("by"):
                 return ("quantity", t.val, ("name", s.name()))
             if s.take("["):
                 u = s.expr()
@@ -593,6 +599,8 @@ class Printer:
         )
         if k == "use":
             return "use " + s.args(x[1], d)
+        if k == "context":
+            return "context " + x[1] + (" on " + s.args(x[2], d) if x[2] else "") + s.rest(x[3], d, inl)
         if k in ("type", "concept", "claim", "library"):
             return m + k + " " + s.e(x[2], d, True) + s.where(x[3], d) + s.rest(x[4], d, inl)
         if k == "define":

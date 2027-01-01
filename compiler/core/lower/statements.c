@@ -123,7 +123,9 @@ static void find_place(L *l, const Node *n, Where *w) {
                         : "'%s' is not a list, and only a list works here",
            show(l, n->kid[0]));
     if (args->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
-    go_element(l, n, w, index_atom(l, args->kid[0], mentions(args->kid[0], "last") ? value_at(l, n, w) : of(w->v)));
+    Atom i = index_atom(l, args->kid[0], says_last(args->kid[0]) ? value_at(l, n, w) : of(w->v));
+    if (in_base(l, i.type, "Range")) AT(l, args->kid[0], "one place gets a new value at a time; for several, write for i in %s: ...", show(l, args->kid[0]));
+    go_element(l, n, w, i);
 }
 /* The instruction gets the way to the place, and the indexes on it after its own `have` values. */
 static int *way(L *l, Instr *x, const Where *w, int have) {
@@ -187,9 +189,14 @@ static bool put_in(L *l, const Node *n, const Node *t, const Node *e) {
     Ly *ly = l->ly;
     Node *args = node_new(ly, N_LIST, n->line, n->col, 1,
                           node_new(ly, N_UNARY, t->line, t->col, 2, node_str(ly, "var", t->line, t->col), t->kid[0]));
-    for (int i = 0; i < t->kid[1]->n; i++) node_add(ly, args, t->kid[1]->kid[i]);
+    Bind *env = l->env;
+    for (int i = 0; i < t->kid[1]->n; i++) {
+        node_add(ly, args, t->kid[1]->kid[i]);
+        if (says_last(t->kid[1]->kid[i]) && l->env == env) say_last(l, t->kid[1]->kid[i], expr(l, t->kid[0], NULL), i, t->kid[1]->n);
+    }
     node_add(ly, args, (Node *)e);
     call_with(l, n, "put", home, args, NULL, true);
+    l->env = env;
     return true;
 }
 static void assign(L *l, const Node *n) {
@@ -278,7 +285,7 @@ static void while_loop(L *l, const Node *n) {
     x->yes = new_block(l);
     Block *o = l->out;
     Counter *was = l->loop;
-    Counter c = {was, NULL, {0}, false, false};
+    Counter c = {.up = was};
     l->loop = &c;
     l->out = x->yes;
     if (l->fn->proven) {

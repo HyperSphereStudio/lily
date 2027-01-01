@@ -118,7 +118,7 @@ public odd(n: Int) -> Bool = n % 2 == 1
 public bump(n: var u8): n += 1
 public average(n: Int) -> Real:
     var total = 0.0
-    for n times: total += Real(sensor.read_sensor(3, 0.5))
+    for _ in 1..n: total += Real(sensor.read_sensor(3, 0.5))
     var said: i32 = 1
     sensor.sensor_say("{total}", var said)
     total / Real(n) + Real(said)

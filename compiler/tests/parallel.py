@@ -41,7 +41,7 @@ r = sh(CHECKED, "run", write("""xs = [1.5, 2.5]
 ys = [2, 4]
 d = dict([("a", 1), ("b", 2)])
 print(parallel for (x, y) in zip(xs, ys): x * Real(y), parallel for (key, v) in d: "{key}{v}", parallel for x in xs: x + 1.0)
-print(parallel for i in 3..5: i, size(parallel for i in 3..<3: i), parallel for i in 5..1: i, parallel for 3 times: 7)
+print(parallel for i in 3..5: i, size(parallel for i in 3..<3: i), parallel for i in 5..<5: i, parallel for _ in 1..3: 7)
 print(parallel for i in i8(126)..i8(127): i, parallel for i in u8(254)..u8(255): i)
 small: Array[f32] = parallel for i in 0..<3: 0.1
 print(small, in context gpu: sum(parallel for i in 0..<100: i))

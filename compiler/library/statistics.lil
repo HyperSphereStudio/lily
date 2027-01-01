@@ -49,7 +49,7 @@ public moment(xs: Array[Real], k: Int) -> Real:
     sum(for x in xs: wholepower(x - m, k)) / Real(size(xs))
 wholepower(x: Real, k: Int) -> Real:
     var p = 1.0
-    for k times: p *= x
+    for _ in 1..k: p *= x
     p
 public skewness(xs: Array[Real]) = moment(xs, 3) / pow(moment(xs, 2), 1.5)
 # 0 for a normal distribution

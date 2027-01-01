@@ -58,7 +58,7 @@ static void borrowed(L *l, const Node *n, Bind **found, int *k, int most) {
         Bind *b = find(l->env, str(n));
         for (int i = 0; i < *k; i++)
             if (found[i] == b) return;
-        if (!b) return;
+        if (!b || b->ours) return;
         if (*k == most) AT(l, n, "these lines use more than %d values from around them", most);
         found[(*k)++] = b;
         return;
@@ -72,6 +72,16 @@ static const Target *which(L *l, const Node *name) {
     char *s = arena_text(a, str(name), strlen(str(name)));
     const char *file = l->ly->file, *slash = strrchr(file, '/'), *no = "";
     const Target *t = NULL;
+    const Unit *const u = l->g->now->unit;
+    for (int i = 0; u->tree && i < u->tree->kid[0]->n; i++) { /* context mychip on chip: ... in this very file */
+        const Node *n = u->tree->kid[0]->kid[i];
+        if (n->kind != N_CONTEXT || !is_same(n->kid[0]->text, str(name))) continue;
+        t = target_read(s, u->file, arena_text(a, u->src, u->len), &why);
+        no = arena_text(a, why.data ? why.data : "", why.len);
+        buf_free(&why);
+        if (!t) AT(l, name, "%.900s", no);
+        return t;
+    }
     if (!l->g->now->unit->package && !l->g->now->unit->std && !l->g->now->unit->context) {
         const char *path = slash ? arena_fmt(a, "%.*s/%s.lil", (int)(slash - file), file, s) : arena_fmt(a, "%s.lil", s);
         FILE *f = fopen(path, "rb");
@@ -80,7 +90,7 @@ static const Target *which(L *l, const Node *name) {
             t = target_named(path, strlen(path), &why);
             no = arena_text(a, why.data ? why.data : "", why.len);
             buf_free(&why);
-            if (!t) AT(l, name, "%.500s", no);
+            if (!t) AT(l, name, "%.900s", no);
             return t;
         }
     }

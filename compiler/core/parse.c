@@ -111,7 +111,7 @@ static const char *const habits[][2] = {{"def", "a function is just its name: na
                                         {"switch", "the word here is 'match'"},
                                         {"case", 0},
                                         {"foreach", "try for x in xs:"},
-                                        {"repeat", "try for 10 times:"},
+                                        {"repeat", "try for _ in 1..10:"},
                                         {"loop", "try while true:"},
                                         {"print", "try print(...)"},
                                         {"echo", 0},
@@ -224,6 +224,17 @@ static Node *stmt_inner(P *p) {
     while (at(p, "public") || at(p, "open") || at(p, "extend") || at(p, "proven")) {
         node_add(ly, marks, STR(cur(p)->text));
         p->i++;
+    }
+    if (at(p, "context") && ahead(p, 1)->kind == K_NAME) { /* context gpu on chip: */
+        if (marks->n) FAIL(p, "every context can be used by its name, so '%s' says nothing here", marks->kid[0]->text);
+        p->i++;
+        Node *name = name_str(p), *on = N0(N_LIST);
+        if (soft(p, "on")) {
+            p->i++;
+            do node_add(ly, on, N1(N_NAME, name_str(p)));
+            while (take(p, ","));
+        }
+        return N3(N_CONTEXT, name, on, at(p, ":") || at(p, "{") ? block(p) : NULL);
     }
     const bool lib = soft(p, "library") && ahead(p, 1)->kind == K_NAME; /* library m: */
     NodeKind k = lib                ? N_LIBRARY
@@ -371,6 +382,11 @@ static Node *binary(P *p, int level) {
                     "'and' and 'or' together can be read two ways; parentheses will show which you mean");
         l = N3(N_BINARY, STR(o), l, r);
         if (level == 2) p->bare = l;
+        if (level == 4 && soft(p, "by")) { /* 0..10 by 2. Only right after a range, so `by` stays free as a name */
+            p->i++;
+            l = N3(N_BINARY, STR("by"), l, binary(p, level + 1));
+            break;
+        }
     }
     return l;
 }
@@ -439,18 +455,11 @@ static Node *postfix(P *p) {
     }
     return e;
 }
-static bool times(const Tok *t) { return t->kind == K_NAME && !strcmp(t->text, "times"); }
 static Node *loop(P *p, const Tok *t, NodeKind k) {
     Node *groups = N0(N_LIST);
     Tok *c = cur(p);
-    if (k == N_FOR && (c->kind == K_NUM || c->kind == K_NAME) && times(ahead(p, 1))) { /* for 10 times: */
-        p->i += 2;
-        Node *n = c->kind == K_NUM ? N1(N_NUM, STR(c->text)) : N1(N_NAME, STR(c->text));
-        node_add(p->ly, groups,
-                 N2(N_PAIR, N1(N_LIST, N1(N_NAME, STR("_"))), N3(N_BINARY, STR("..<"), N1(N_NUM, STR("0")), n)));
-        Node *w = where(p), *b = block(p);
-        return N3(k, groups, b, w);
-    }
+    if (k == N_FOR && (c->kind == K_NUM || c->kind == K_NAME) && ahead(p, 1)->kind == K_NAME && !strcmp(ahead(p, 1)->text, "times"))
+        FAIL(p, "to do something again and again, count: for _ in 1..%s:", c->text);
     do {
         Node *names = N0(N_LIST);
         node_add(p->ly, names, take(p, "(") ? N1(N_TUPLE, args(p, ")")) : N1(N_NAME, name_str(p)));
@@ -468,7 +477,7 @@ static Node *primary(P *p) {
     Tok *t = cur(p);
     if (t->kind == K_NUM) {
         p->i++;
-        if (cur(p)->kind == K_NAME && cur(p)->line == t->line)
+        if (cur(p)->kind == K_NAME && cur(p)->line == t->line && !soft(p, "by"))
             return N2(N_QUANTITY, STR(t->text), N1(N_NAME, name_str(p)));
         if (take(p, "[")) {
             Node *u = expr(p);

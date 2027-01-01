@@ -13,12 +13,19 @@ static bool asks_context(const L *l, const Node *n) {
 }
 /* a name that the context has defined as any module would: worked out, or a function */
 static bool elsewhere_said(L *l, const Node *n) { return !target_fact(l->g->m->context->target, n->kid[1]->text) && place_of(l->g, n); }
+/* Something here needs what the context may have left open. */
+static void need(L *l, const Node *at, const char *what) {
+    const Target *t = l->g->m->context->target;
+    const char *kind = target_lacks(t, what);
+    if (kind) AT(l, at, "this needs to know what %s is in the context '%s', and neither it nor what it stands on says so yet. A line in it can: %s%s = ...", what, t->name, kind, what);
+}
 static const Fact *fact_of(L *l, const Node *n) {
     const char *s = n->kid[1]->text;
     const Target *t = l->g->m->context->target;
     const Fact *f = target_fact(t, s);
     if (f && f->kind != FACT_TYPE) return f;
     if (f) AT(l, n, "context.%s is a type, and here a value is needed; sizeof(context.%s) is how many bytes it has", s, s);
+    need(l, n, s);
     Buf b = {0};
     for (int i = 0; i < t->nfact; i++)
         if (t->fact[i].kind != FACT_TYPE) buf_fmt(&b, "%s%s", b.len ? ", " : "", t->fact[i].name);

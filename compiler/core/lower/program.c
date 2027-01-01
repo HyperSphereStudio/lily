@@ -74,6 +74,7 @@ static void check_general(G *g, L *l) {
         l->out = new_block(l);
         l->types = NULL;
         verify(l, &one);
+        k->missing = one.missing, k->asked = one.asked, k->nmissing = one.nmissing;
         l->out = o;
         for (int q = 0; q < g->nq; q++)
             if (g->queue[q]->state == 0) body(g, g->queue[q]);
@@ -144,7 +145,7 @@ static Function *script_of(G *g, L *l, const Node *program) {
     for (int i = 0; i < program->kid[0]->n; i++) {
         const Node *n = program->kid[0]->kid[i];
         if (n->kind != N_DEFINE && n->kind != N_TYPE && n->kind != N_USE && n->kind != N_CONCEPT &&
-            n->kind != N_LIBRARY && n->kind != N_CLAIM)
+            n->kind != N_LIBRARY && n->kind != N_CLAIM && n->kind != N_CONTEXT)
             stmt(l, n, DROP, NULL);
     }
     if (!l->dead && m->names) { /* somebody wants to go on from here */

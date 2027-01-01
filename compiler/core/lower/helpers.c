@@ -11,6 +11,7 @@ static const char *show(L *l, const Node *n) {
     return r;
 }
 static bool sees(const Space *a, const Space *b);
+static void need(L *l, const Node *at, const char *what);
 static unsigned hash(const char *s) {
     unsigned h = 2166136261u;
     while (*s) h = (h ^ (unsigned char)*s++) * 16777619u;
@@ -135,7 +136,7 @@ static const char *known(const char *s) { /* the same thing under its name elsew
         {"println", "print"},   {"printf", "print"}, {"puts", "print"},   {"echo", "print"},
         {"int", "Int"},         {"integer", "Int"},  {"float", "Real"},   {"double", "Real"},
         {"number", "Real"},     {"bool", "Bool"},    {"boolean", "Bool"}, {"string", "Text"},
-        {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"parse", "read(Int, ...)"},
+        {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
         {"toString", "\"{x}\""}};
     for (size_t i = 0; i < sizeof same / sizeof *same; i++)
         if (is_same(same[i][0], s)) return same[i][1];

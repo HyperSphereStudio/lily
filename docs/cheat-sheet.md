@@ -26,7 +26,8 @@ else: print("other")
 sizeword = if x > 3: "big" else: "small"
 
 for i in 1..3: print(i)                # 1 2 3.    0..<3 is 0 1 2
-for 2 times: print("again")
+for i in 10..0 by -5: print(i)        # 10 5 0
+for x in 0.0..1.0 by 0.25: print(x)
 while total < 20: total += 5
 squares = for i in 0..<5: i * i        # as a value, a loop makes a list
 
@@ -34,7 +35,7 @@ var xs = [3, 1, 2]
 add(xs, 9)
 ys = copy(xs)                          # a list that changes has one owner, so a second name needs its own
 xs[0] = 7
-print(xs[0], xs[last], xs[1..], size(xs), sum(xs), sort(xs), filter(n => n > 2, xs))
+print(xs[0], xs[last], xs[last - 1], xs[1..], xs[last..0 by -1], size(xs), sum(xs), sort(xs), filter(n => n > 2, xs))
 ages = dict([("ann", 31), ("bob", 25)])
 print(ages["ann"], "bob" in ages, 3 in set([1, 3]))
 
@@ -72,7 +73,7 @@ print(greet(Cat), total, n)
 | run a part of it there | `soft = in context gpu: blur(image)` |
 | let the passes of a loop run at the same time | `ys = parallel for x in xs: work(x)` |
 | ask where this code is running | `context.name`, `context.system`, also after `where` |
-| describe a chip of your own | a module `mychip.lil` with `use chip` and what differs, such as `memory = 8192`, then `in context mychip: ...` |
+| describe a chip of your own | `context mychip on chip:` with what differs under it, such as `open memory = 8192`, then `in context mychip: ...` |
 | give a type another name | `type Meters = Real` |
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |

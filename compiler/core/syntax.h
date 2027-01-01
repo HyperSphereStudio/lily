@@ -13,7 +13,7 @@ Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);
 /* ---- syntax tree: every node has a kind and children in a fixed order */
 #define NODE_KINDS(X) \
     X(STR, "str*") X(LIST, "list*") X(PAIR, "pair*") X(NONE, "none*") \
-    X(PROGRAM, "program") X(BLOCK, "block") X(USE, "use") X(TYPE, "type") X(CONCEPT, "concept") X(CLAIM, "claim") X(LIBRARY, "library") \
+    X(PROGRAM, "program") X(BLOCK, "block") X(USE, "use") X(TYPE, "type") X(CONCEPT, "concept") X(CLAIM, "claim") X(LIBRARY, "library") X(CONTEXT, "context") \
     X(DEFINE, "define") X(DECLARE, "declare") X(ASSIGN, "assign") X(EXPR, "expr") X(RETURN, "return") \
     X(BREAK, "break") X(CONTINUE, "continue") X(WHILE, "while") X(NAMED, "named") X(ARROW, "arrow") \
     X(LAMBDA, "lambda") X(BINARY, "binary") X(COMPARE, "compare") X(NOT, "not") X(UNARY, "unary") \

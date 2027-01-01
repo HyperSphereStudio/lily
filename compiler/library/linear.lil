@@ -197,7 +197,7 @@ public eigensymmetric(a: Grid[Real]) -> Eigen[Real]:
     var m = copy(a.data)
     var v = copy(identity(n).data)
     small = 1e-32 * sum(for x in m: x * x)
-    for 60 times:
+    for _ in 1..60:
         var off = 0.0
         for i in 0..<n:
             for j in 0..<i: off += m[i + j * n] * m[i + j * n]
@@ -324,7 +324,7 @@ public svd(a: Grid[Real]) -> SVD:
     m = a.shape[1]
     var u = copy(a.data)
     var v = copy(identity(m).data)
-    for 60 times:                             # turn columns until all are at right angles
+    for _ in 1..60:                             # turn columns until all are at right angles
         var turned = false
         for p in 0..<m:
             for q in p + 1..<m:
@@ -363,7 +363,7 @@ completed(u: Grid[Real]) -> Grid[Real]:
         while next < n:
             var c = for i in 0..<n: if i == next: 1.0 else: 0.0
             next += 1
-            for 2 times:
+            for _ in 1..2:
                 for k in 0..<m:
                     d = sum(for i in 0..<n: out[i + k * n] * c[i])
                     for i in 0..<n: c[i] -= d * out[i + k * n]
@@ -410,5 +410,5 @@ public exponential(a: Grid[T]) -> Grid[T]:
         top = top + term
         bottom = if k % 2 == 0: bottom + term else: bottom - term
     var e = solve(bottom, top) catch unit
-    for halvings times: e = e * e
+    for _ in 1..halvings: e = e * e
     e

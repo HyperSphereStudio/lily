@@ -1,7 +1,8 @@
 # What computers have in common. All of them have the same Int and Real, so that a program does the same on each.
-type Int = i64
-type Real = f64
-type Pointer = u64
-type Long = i64
-alignment = 8
-highfirst = false
+context computer:
+    type Int = i64
+    type Real = f64
+    open type Pointer = u64
+    open type Long = i64
+    open alignment = 8
+    open highfirst = false

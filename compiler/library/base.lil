@@ -568,10 +568,6 @@ public part(xs: Array[T], from: Int, to: Int) -> Array[T]:
 # the values at these positions
 public pick(xs: Array[T], at: Array[Int]) -> Array[T] = for i in at: xs[i]
 public difference(xs: Array[T]) -> Array[T] = for i in 1..<size(xs): xs[i] - xs[i - 1]
-# n values from one end to the other, both included
-public spaced(from: Real, to: Real, n: Int) -> Array[Real]:
-    check(n >= 2, "spaced needs at least 2 values")
-    for i in 0..<n: if i == n - 1: to else: from + (to - from) * Real(i) / Real(n - 1)
 public dot(xs: Array[A], ys: Array[B]):
     check(size(xs) == size(ys), "dot needs lists of the same length")
     check(size(xs) > 0, "dot needs at least one value")
@@ -785,6 +781,97 @@ public without(a: Set[T], b: Set[T]) -> Set[T] = filter(x => not (x in b), a)
 (a: Set[T]) - (b: Set[T]) -> Set[T] = without(a, b)
 (a: Set[T]) * (b: Set[T]) -> Set[T] = common(a, b)
 public issubset(a: Set[T], b: Set[T]) -> Bool = every(x => x in b, items(a))
+
+# ---- ranges. 0..10 by 2 in a loop is no more than a counter; a range with a name is one of these, and never a list of its numbers.
+# It works wherever a list does, as in sum(r), r[3], r[1..4] and filter(good, r). items(r) makes the list
+public type Range[T]:                         # first, first + by, and so on, until exactly last. 1, 0, 1 if there is nothing in it
+    first: T
+    last: T
+    by: T
+public type Spaced[T]:                        # number k is first + k * by / parts, so 0.0..1.0 by 0.1 has 0.3 in it, and not 0.30000000000000004
+    first: T
+    last: T
+    by: T
+    parts: T
+    many: Int
+# the last number that is reached. by is above 0 here, and nothing can become too large on the way
+reach(from: T, to: T, by: T, down: Bool, with: Bool) -> T:
+    a = if down: to % by else: from % by
+    b = if down: from % by else: to % by
+    rest = if b >= a: b - a else: by - (a - b)
+    far = if rest == T(0) and not with: by else: rest
+    if down: to + far else: to - far
+stepped(from: T, to: T, by: T, with: Bool) -> Range[T]:
+    check(by != T(0), "a step of 0 never gets anywhere")
+    down = by < T(0)
+    if (if down: from < to else: from > to) or (from == to and not with): return Range(T(1), T(0), T(1))
+    last = reach(from, to, if down: T(0) - by else: by, down, with)
+    Range(from, last, if from == last: T(1) else: by)
+stepped(from: f64, to: f64, by: f64, with: Bool) -> Spaced[f64] = evensteps(from, to, by, with, 2.220446049250313e-16)
+stepped(from: f32, to: f32, by: f32, with: Bool) -> Spaced[f32] = evensteps(from, to, by, with, 1.1920929e-7)
+# small: how far rounding moves a 1. An end that is missed by no more than rounding can do is reached
+evensteps(from: T, to: T, by: T, with: Bool, small: T) -> Spaced[T]:
+    check(by != T(0), "a step of 0 never gets anywhere")
+    steps = (to - from) / by
+    check(steps - steps == T(0), "these numbers are too far apart to count the steps between them")
+    slack = min(T(4) * small * (abs(from) + abs(to)) / abs(by), T(0.25))
+    if steps < -slack: return Spaced(from, from, by, T(1), 0)
+    ends = abs(steps - round(steps)) <= slack
+    k = if ends: Int(round(steps)) else: Int(floor(steps))
+    many = if ends and not with: k else: k + 1
+    turned = round(T(1) / by)
+    clean = turned != T(0) and abs(turned) < T(1000000) and T(1) / turned == by      # by is one part of a whole: 0.1 is 1 / 10
+    step = if clean: (if by > T(0): T(1) else: T(-1)) else: by
+    parts = if clean: abs(turned) else: T(1)
+    last = if ends and with: to else: from + T(many - 1) * step / parts
+    Spaced(from, last, step, parts, many)
+# n values from one end to the other, both included
+public spaced(from: Real, to: Real, n: Int) -> Spaced[Real]:
+    check(n >= 2, "spaced needs at least 2 values")
+    Spaced(from, to, to - from, Real(n - 1), n)
+extend size(r: Range[T]) -> Int = if (r.by > T(0)) == (r.first <= r.last): (Int(r.last) - Int(r.first)) / Int(r.by) + 1 else: 0
+extend size(r: Spaced[T]) -> Int = r.many
+extend at(r: Range[T], i: Int) -> T:
+    check(i >= 0 and i < size(r), "this place lies outside the range")
+    T(Int(r.first) + i * Int(r.by))
+extend at(r: Spaced[T], i: Int) -> T:
+    check(i >= 0 and i < r.many, "this place lies outside the range")
+    if i == r.many - 1: r.last else: r.first + T(i) * r.by / r.parts
+extend items(r: Range[T]) -> Array[T] = for x in r: x
+extend items(r: Spaced[T]) -> Array[T] = for x in r: x
+public contains(r: Range[T], x: T) -> Bool =
+    if (r.by > T(0)) != (r.first <= r.last): false
+    else if r.by > T(0): x >= r.first and x <= r.last and x % r.by == r.first % r.by
+    else: x <= r.first and x >= r.last and x % r.by == r.first % r.by
+# from the place `from` up to, but not with, `to`; and the places that a range names
+public part(r: Range[T], from: Int, to: Int) -> Range[T]:
+    check(from >= 0 and from <= to and to <= size(r), "this part lies outside the range")
+    if from == to: Range(T(1), T(0), T(1)) else: Range(r[from], r[to - 1], if to - from == 1: T(1) else: r.by)
+public part(r: Spaced[T], from: Int, to: Int) -> Array[T] = part(items(r), from, to)
+public part(r: Range[T], at: Range[Int]) -> Range[T]:
+    n = size(at)
+    if n == 0: Range(T(1), T(0), T(1)) else: Range(r[at.first], r[at.last], if n == 1: T(1) else: T(Int(r.by) * at.by))
+public part(r: Spaced[T], at: Range[Int]) -> Array[T] = for i in at: r[i]
+public part(xs: Array[T], at: Range[Int]) -> Array[T]:
+    if size(at) > 0: check(min(at.first, at.last) >= 0 and max(at.first, at.last) < size(xs), "this part lies outside the list")
+    for i in at: xs[i]
+public part(t: Text, at: Range[Int]) -> Text = join(part(letters(t), at), "")
+public reverse(r: Range[T]) -> Range[T] = if size(r) < 2: r else: Range(r.last, r.first, T(0) - r.by)
+extend sum(r: Range[T]) -> T:                 # half the number of values times the first and last together, and one of the two is even
+    n = size(r)
+    if n == 0: return T(0)
+    ends = Int(r.first) + Int(r.last)
+    T(if n % 2 == 0: n / 2 * ends else: ends / 2 * n)
+extend sum(r: Spaced[T]) -> T = sum(for x in r: x)
+extend min(r: Range[T]) -> T:
+    check(size(r) > 0, "an empty range has no smallest value")
+    min(r.first, r.last)
+extend max(r: Range[T]) -> T:
+    check(size(r) > 0, "an empty range has no largest value")
+    max(r.first, r.last)
+extend show(r: Range[T]) =
+    if size(r) == 0: write("0..<0") else if r.by == T(1): write("{r.first}..{r.last}") else: write("{r.first}..{r.last} by {r.by}")
+extend show(r: Spaced[T]) = write("{items(r)}")
 
 # ---- lists with a partner for value
 public numbered(xs: Array[T]) -> Array[(Int, T)] = for i in indices(xs): (i, xs[i])

@@ -34,7 +34,7 @@ adapted(f, a: Real, b: Real, tolerance: Real) -> Integral:
     var highs: Array[Real] = [b]
     var values: Array[Real] = [whole.value]
     var errors: Array[Real] = [whole.error]
-    for 2000 times:
+    for _ in 1..2000:
         if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
         w = argmax(errors)
         low = lows[w]
@@ -62,7 +62,7 @@ public integrate(f, from: Array[Real], to: Array[Real], tolerance: Real) -> Inte
     var values: Array[Real] = [whole.value]
     var errors: Array[Real] = [whole.error]
     var ways: Array[Int] = [whole.way]
-    for 20000 times:
+    for _ in 1..20000:
         if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
         w = argmax(errors)
         var c = part(centers, w * n, (w + 1) * n)
@@ -116,7 +116,7 @@ onebox(f, c: Array[Real], h: Array[Real]) -> Box:
         for j in i + 1..<n:
             for (p, q) in zip([far, far, -far, -far], [far, -far, far, -far]): s4 += f(moved(moved(c, h, i, p), h, j, q))
     var corners = 1
-    for n times: corners *= 2
+    for _ in 1..n: corners *= 2
     for k in 0..<corners: s5 += f(for i in 0..<n: c[i] + h[i] * (if side(k, i): corner else: -corner))
     volume = Real(corners) * product(for x in h: x)
     seven = volume * ((12824.0 - 9120.0 * m + 400.0 * m * m) / 19683.0 * middle + 980.0 / 6561.0 * s2 + (1820.0 - 400.0 * m) / 19683.0 * s3 + 200.0 / 19683.0 * s4 + 6859.0 / 19683.0 / Real(corners) * s5)
@@ -125,7 +125,7 @@ onebox(f, c: Array[Real], h: Array[Real]) -> Box:
 moved(c: Array[Real], h: Array[Real], d: Int, by: Real) -> Array[Real] = for i in indices(c): if i == d: c[i] + by * h[i] else: c[i]
 side(k: Int, i: Int) -> Bool:
     var x = k
-    for i times: x /= 2
+    for _ in 1..i: x /= 2
     x % 2 == 1
 # from values that were measured
 public trapezoid(xs: Array[Real], ys: Array[Real]) = sum(for i in 1..<size(xs): 0.5 * (xs[i] - xs[i - 1]) * (ys[i] + ys[i - 1]))

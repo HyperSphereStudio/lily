@@ -76,7 +76,7 @@ static void only_definitions(Program *p, const Node *lines) {
         const Node *n = lines->kid[i];
         if (n->kind == N_USE)
             ly_fail(&p->ly, n->line, n->col, "what a program uses is read once, with the program; please put this line there");
-        if (n->kind != N_DEFINE && n->kind != N_TYPE && n->kind != N_CONCEPT && n->kind != N_CLAIM && n->kind != N_LIBRARY)
+        if (n->kind != N_DEFINE && n->kind != N_TYPE && n->kind != N_CONCEPT && n->kind != N_CLAIM && n->kind != N_LIBRARY && n->kind != N_CONTEXT)
             ly_fail(&p->ly, n->line, n->col, "only definitions can be added to a program; a line that does something can be run instead");
     }
 }
@@ -227,7 +227,7 @@ static void more(Program *p) {
     Node *tree = read_after(p, u, &p->text, p->more.lines), *xs = tree->kid[0];
     for (int i = 0; i < xs->n; i++) {
         const NodeKind k = xs->kid[i]->kind;
-        if (k == N_USE || k == N_DEFINE || k == N_TYPE || k == N_CONCEPT || k == N_CLAIM || k == N_LIBRARY)
+        if (k == N_USE || k == N_DEFINE || k == N_TYPE || k == N_CONCEPT || k == N_CLAIM || k == N_LIBRARY || k == N_CONTEXT)
             ly_fail(&p->ly, xs->kid[i]->line, xs->kid[i]->col, "this defines something, so it has to be added to the program; only other lines can be run");
     }
     if (p->more.show) {

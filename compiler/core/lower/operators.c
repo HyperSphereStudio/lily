@@ -162,7 +162,7 @@ static Atom same(L *l, const Node *n, Atom a, Atom b) {
         Block *o = l->out;
         when(l, n, r);
         Alike k = {n, a, b, r.v};
-        counted(l, n, NULL, coerce(l, n, whole(l, 0), INT), z, false, NULL, true, alike, &k);
+        counted(l, n, NULL, coerce(l, n, whole(l, 0), INT), z, NULL, true, alike, &k);
         l->out = o;
         return r;
     }
@@ -224,7 +224,7 @@ static Atom ordered(L *l, const Node *n, Atom a, Atom b, bool sorting) {
              r = of(let(l, n, O_COPY, FLAG, FLAG, 1, op2(l, n, O_LT, INT, FLAG, x, y))->out);
         r.v->var = true;
         Alike k = {n, a, b, r.v};
-        counted(l, n, NULL, coerce(l, n, whole(l, 0), INT), op2(l, n, O_MIN, INT, INT, x, y), false, NULL, true,
+        counted(l, n, NULL, coerce(l, n, whole(l, 0), INT), op2(l, n, O_MIN, INT, INT, x, y), NULL, true,
                 first_difference, &k);
         return r;
     }
@@ -259,7 +259,7 @@ static Atom hash_of(L *l, const Node *n, Atom a) {
              r = of(let(l, n, O_COPY, u, u, 1, op1(l, n, O_HASH, INT, u, size))->out);
         r.v->var = true;
         Alike k = {n, a, a, r.v};
-        counted(l, n, NULL, coerce(l, n, whole(l, 0), INT), size, false, NULL, true, stir_one, &k);
+        counted(l, n, NULL, coerce(l, n, whole(l, 0), INT), size, NULL, true, stir_one, &k);
         return r;
     }
     if (t->stands) return made_up(l, n, u); /* like ==, this works for everything */
@@ -361,7 +361,7 @@ static void hold_rules(L *l, const Node *at, Atom v, const char *from, Value *he
     if (!t || !has_rules(t)) return;
     if (is_list(t)) {
         Incoming k = {at, v, from, held};
-        counted(l, at, NULL, coerce(l, at, whole(l, 0), INT), op1(l, at, O_SIZE, INT, INT, v), false, NULL, true,
+        counted(l, at, NULL, coerce(l, at, whole(l, 0), INT), op1(l, at, O_SIZE, INT, INT, v), NULL, true,
                 check_one, &k);
         return;
     }
@@ -383,7 +383,7 @@ static Atom compare(L *l, const Node *n) {
     Atom r = {0};
     if (ops->n == 1 && is_same(ops->kid[0]->text, "in")) {
         const Node *over = xs->kid[1];
-        if (over->kind != N_BINARY || strncmp(over->kid[0]->text, "..", 2)) { /* x in xs is contains(xs, x) */
+        if (over->kind != N_BINARY || strncmp(over->kid[0]->text, "..", 2)) { /* also 0..10 by 2 */ /* x in xs is contains(xs, x) */
             Atom v[2] = {expr(l, over, NULL), {0}};
             sure(l, over, v[0]);
             v[1] = expr(l, xs->kid[0], is_list(v[0].type) ? v[0].type->elem : NULL);

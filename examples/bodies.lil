@@ -19,7 +19,7 @@ move(b: Bodies, m: Array[Real], dt: Real, steps: Int) -> Bodies:
     var x = b.x
     var v = b.v
     var a = accelerations(x, m, 0.01)
-    for steps times:
+    for _ in 1..steps:
         v = v + 0.5 * dt * a
         x = x + dt * v
         a = accelerations(x, m, 0.01)

@@ -351,6 +351,13 @@ static void write_tests(G *g, const Node *program) {
         for (int i = 0; i < k->node->kid[2]->n; i++) l->loose |= rounding(k->node->kid[2]->kid[i]);
         for (int i = 0; b && i < b->n; i++)
             if (b->kid[i]->kind == N_EXPR && b->kid[i]->kid[0]->kind == N_FOR_ALL) {
+                const Claim *as = k; /* one that came from a claim about many types is as complete as that */
+                for (const Claim *o = g->families; o && k->types; o = o->next)
+                    if (o->node == k->node) as = o;
+                if (as->nmissing && needs_missing(as, with_ops(l, b->kid[i]->kid[0], renamed(l, k->c, k->op)))) {
+                    write_text(l, program, arena_fmt(ly->arena, "later  %s: %s  (it needs something that nobody has written yet)\\n", concept_text(l, k->c, k->type, k->op), show(l, b->kid[i]->kid[0])));
+                    continue;
+                }
                 enter(g, k->c->from);
                 l->types = as_bound(l, k->c, k->type);
                 const Node *law = with_ops(l, b->kid[i]->kid[0], renamed(l, k->c, k->op));
@@ -367,7 +374,7 @@ static void write_tests(G *g, const Node *program) {
                 }
                 Trial t = {law, k, seed, held.v, count[0], count[1], who, all > 0};
                 counted(l, k->node, NULL, coerce(l, k->node, whole(l, 0), INT),
-                        coerce(l, k->node, whole(l, all ? all : 1000), INT), false, NULL, true, trial, &t);
+                        coerce(l, k->node, whole(l, all ? all : 1000), INT), NULL, true, trial, &t);
                 Block *o = l->out;
                 when(l, k->node, held);
                 const Node *c = law->kid[1]->kid[0];
@@ -504,7 +511,7 @@ static int collect(G *g, Space *s) { /* the names of one file; returns how many 
             }
             c->next = s->concepts;
             s->concepts = c;
-        } else if (n->kind == N_CLAIM) continue;
+        } else if (n->kind == N_CLAIM || n->kind == N_CONTEXT) continue; /* a context is read when something goes there */
         else if (n->kind != N_USE) {
             if (!s->unit->root && n->kind != N_ASSIGN && n->kind != N_DECLARE)
                 ly_fail(ly, n->line, n->col,

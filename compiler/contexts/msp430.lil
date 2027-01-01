@@ -1,7 +1,7 @@
-use chip
-about = "a 16-bit chip, with the memory of an MSP430FR5969"
-type Pointer = u16
-alignment = 2
-memory = 2048
-constants = 65536
-growing = false
+context msp430 on chip:
+    about = "a 16-bit chip, with the memory of an MSP430FR5969"
+    extend type Pointer = u16
+    extend alignment = 2
+    open memory = 2048
+    open constants = 65536
+    open growing = false

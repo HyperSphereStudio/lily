@@ -1,5 +1,5 @@
-use linux
-about = "Linux on Intel, 32 bits"
-type Pointer = u32
-type Long = i32
-alignment = 4
+context linux_x86 on linux:
+    about = "Linux on Intel, 32 bits"
+    extend type Pointer = u32
+    extend type Long = i32
+    extend alignment = 4

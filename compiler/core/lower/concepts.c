@@ -309,7 +309,58 @@ static Node *with_ops(L *l, const Node *n, const char *const *m) { /* a law, wri
             }
     return c;
 }
-static void verify(L *l, Claim *k) { /* everything but the laws is settled while compiling */
+static bool is_given(const Claim *k, const char *s) { /* unit = Set() under the claim */
+    const Node *g = k->node->kid[3]->kind == N_BLOCK ? k->node->kid[3]->kid[0] : NULL;
+    for (int i = 0; g && i < g->n; i++)
+        if (g->kid[i]->kind == N_ASSIGN && is_name(g->kid[i]->kid[2], s)) return true;
+    return false;
+}
+static bool is_missing(const Claim *k, const char *s) {
+    for (int i = 0; i < k->nmissing; i++)
+        if (is_same(k->missing[i], s)) return true;
+    return false;
+}
+/* Does this law, or this function that the concept brings along, need something that is not there yet? */
+static bool needs_missing(const Claim *k, const Node *n) {
+    if ((n->kind == N_NAME || n->kind == N_BINARY || n->kind == N_OPERATOR) && is_missing(k, n->kid[0]->text)) return true;
+    if (n->kind == N_COMPARE)
+        for (int i = 0; i < n->kid[0]->n; i++) {
+            const char *s = n->kid[0]->kid[i]->text;
+            if (is_order(s) && is_missing(k, "before")) return true;
+        }
+    for (int i = 0; i < n->n; i++)
+        if (n->kid[i] && needs_missing(k, n->kid[i])) return true;
+    return false;
+}
+static void miss(G *g, Claim *k, const char *s, const Node *line) {
+    if (is_missing(k, s)) return;
+    const char **m = arena_get(g->keep, ((size_t)k->nmissing + 1) * sizeof *m);
+    const Node **a = arena_get(g->keep, ((size_t)k->nmissing + 1) * sizeof *a);
+    if (k->nmissing) {
+        memcpy(m, k->missing, (size_t)k->nmissing * sizeof *m);
+        memcpy(a, k->asked, (size_t)k->nmissing * sizeof *a);
+    }
+    m[k->nmissing] = s;
+    a[k->nmissing++] = line;
+    k->missing = m;
+    k->asked = a;
+}
+/* A claim does not have to be complete: what is missing is a mistake only where something needs it. This says so there. */
+static const char *asked_text(L *l, const Node *n) { /* name(s: Shape) -> Text, as it stands in the concept */
+    if (n->kind == N_DECLARE) return arena_fmt(l->ly->arena, "%s: %s", n->kid[1]->text, show(l, n->kid[2]));
+    if (n->kid[2]->kind == N_NONE) return show(l, n->kid[1]);
+    return arena_fmt(l->ly->arena, "%s -> %s", show(l, n->kid[1]), show(l, n->kid[2]));
+}
+static void promised_only(L *l, const Node *at, const char *s, const Atom *v, int n) {
+    for (const Claim *k = l->g->claims; k; k = k->next)
+        for (int i = 0; i < k->nmissing; i++)
+            for (int j = 0; is_same(k->missing[i], s) && j < n * k->c->n; j++)
+                if (v[j / k->c->n].type && v[j / k->c->n].type == k->type[j % k->c->n])
+                    AT(l, at, "here '%s' is needed for %s. The claim %s (line %d) promises it, as in %s, but nobody has written it yet", s,
+                       type_text(l, v[j / k->c->n].type), concept_text(l, k->c, k->type, k->op), k->node->line, asked_text(l, k->asked[i]));
+}
+/* Everything that is there has to fit; that is settled while compiling, and only the laws have to be tried. What is not there is noted. */
+static void verify(L *l, Claim *k) {
     const char *who = concept_text(l, k->c, k->type, k->op);
     Concept *c;
     Fit f;
@@ -322,7 +373,8 @@ static void verify(L *l, Claim *k) { /* everything but the laws is settled while
         const Node *n = b->kid[i];
         if (n->kind == N_EXPR && n->kid[0]->kind == N_FOR_ALL) continue;
         if (n->kind == N_DECLARE) {
-            promised(l, k, n->kid[1]->text, NULL, &out);
+            if (is_given(k, n->kid[1]->text)) promised(l, k, n->kid[1]->text, NULL, &out);
+            else miss(l->g, k, n->kid[1]->text, n);
             continue;
         }
         const Node *h = n->kind == N_DEFINE ? n->kid[1] : NULL;
@@ -349,7 +401,15 @@ static void verify(L *l, Claim *k) { /* everything but the laws is settled while
         bool num = true;
         for (int j = 0; j < np; j++) num &= is_num(v[j].type);
         if (m->kind == N_BINARY && num && !is_order(s)) r = arithmetic(l, k->node, s, v[0], v[1], NULL);
-        else if (m->kind == N_CALL ? built_in(s) || is_same(s, "before") || is_same(s, "hash")
+        else if (v[0].type && special(v[0].type) && (is_order(s) || is_same(s, "before") || (built_in(s) && !is_list(v[0].type)))) { /* only its file can say what these mean for it */
+            const char *word = is_order(s) ? "before" : s;
+            l->via = l->g->base;
+            r = is_list(v[0].type) ? (Atom){.type = want} : call(l, k->node, word, v, NULL, np, NULL, false);
+            if (r.kind != A_VALUE && !r.type) {
+                miss(l->g, k, word, n);
+                continue;
+            }
+        } else if (m->kind == N_CALL ? built_in(s) || is_same(s, "before") || is_same(s, "hash")
                                    : is_order(s)) { /* Lily's own, as in any program */
             Bind *names = l->env;
             Node *args = node_new(l->ly, m->kind == N_CALL ? N_LIST : N_BINARY, k->node->line, k->node->col, 0);
@@ -367,10 +427,29 @@ static void verify(L *l, Claim *k) { /* everything but the laws is settled while
             l->env = names;
         } else {
             l->via = whose(l, k->node, s);
-            r = call(l, k->node, s, v, NULL, np, NULL, true);
+            r = l->via ? call(l, k->node, s, v, NULL, np, NULL, false) : (Atom){.kind = A_INT};
+            if (r.kind != A_VALUE && !r.type) {
+                miss(l->g, k, s, n);
+                continue;
+            }
         }
         if (r.type != want)
             AT(l, k->node, "%s needs '%s' to give %s, but it gives %s", who, s, type_text(l, want),
                type_text(l, r.type));
     }
+    for (int again = k->nmissing > 0; again;) { /* what the concept builds from it is not there either, unless the type has its own */
+        again = 0;
+        for (int i = 0; i < b->n; i++) {
+            const Node *n = b->kid[i], *h = n->kind == N_DEFINE ? n->kid[1] : NULL;
+            if (!h || h->kind != N_CALL || n->kid[4]->kind == N_NONE || is_missing(k, str(h->kid[0])) || !needs_missing(k, n->kid[4])) continue;
+            miss(l->g, k, str(h->kid[0]), n);
+            again = 1;
+        }
+    }
+    if (!k->nmissing || !l->g->m->advice || l->g->now->unit->std || l->g->now->unit->package) return;
+    Buf *o = l->g->m->advice;
+    for (int i = 0; i < k->nmissing; i++)
+        if (k->asked[i]->kind == N_DECLARE || k->asked[i]->kid[4]->kind == N_NONE)
+            buf_fmt(o, "%s:%d: %s is not complete: nobody has written %s yet. That matters only where it is needed\n", l->g->now->unit->file, k->node->line, who,
+                    asked_text(l, k->asked[i]));
 }

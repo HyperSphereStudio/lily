@@ -1,5 +1,5 @@
-use chip
-about = "a graphics processor"
-type Pointer = u64
-type Long = i64
-growing = false
+context gpu on chip:
+    about = "a graphics processor"
+    extend type Pointer = u64
+    extend type Long = i64
+    open growing = false

@@ -23,4 +23,20 @@ rows = parallel for i in 0..<4:
     k = i + 1
     for j in 0..<k: i * j
 parallel = 3
-total = sum(parallel for (a, b) in zip(xs, ys): a * b) + parallel + (parallel for 3 times: parallel)[0]
+total = sum(parallel for (a, b) in zip(xs, ys): a * b) + parallel + (parallel for _ in 1..3: parallel)[0]
+
+# ---- ranges
+by = 3
+evens = 0..10 by 2
+for i in 10..by by -by: print(i, evens[last - 1], xs[last..0 by -1])
+for x in 0.0..<1.0 by 0.1, k in 0..by: print(x * 3)
+
+# ---- contexts are blocks, as types and concepts are
+context small on chip:
+    about = "a small one"
+    extend type Pointer = u16
+    open memory = 64
+    public lanes = 4
+    extend sqrt(x: Real) -> Real = x
+context tiny on small, mychip
+context = 3

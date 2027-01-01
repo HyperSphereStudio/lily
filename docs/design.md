@@ -34,6 +34,10 @@ One language for people who usually need several: the beginner, the scientist, t
 
 **Why:** one feature covers what others split into interfaces, traits, abstract classes and type classes. A type joins with one line, `claim Shape[Circle]`, from anywhere.
 
+**A claim may have gaps.** While you are still writing a type, `claim Shape[Square]` stands even if `name` is not there yet. What is there must fit, and everything that gets by without `name` runs. The line that needs `name` for a `Square` is where Lily stops, still while compiling, and it says which claim promised it. Laws that need something missing wait, and `lily test` lists them as `later`. `lily check` lists every gap of your own claims.
+
+**Cost:** a forgotten function is no mistake until something needs it. In a library, where nothing may need it yet, run `lily check`.
+
 **How it runs:** for each set of types, a function gets its own copy, so nothing is looked up. Only where a list really holds different things does each value carry a number that says which type it is, with one jump at the call.
 
 ## A claim must hold
@@ -85,7 +89,7 @@ One language for people who usually need several: the beginner, the scientist, t
 
 ## Counting from zero, and indentation
 
-Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets need no `+ 1`. Where you do not need positions, you do not see them: `for x in xs`, `xs[last]`, `sum(xs)`. Blocks are indented, because people read the indentation anyway. Braces are allowed for one-liners.
+Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets need no `+ 1`. In a loop, a range costs one register for the counter and one for the end, and none for what is written down as a number, so it suits small chips. It stops when it has reached the last number, which is worked out once; so one comparison is enough in both directions, and `250..255` works for a `u8`. Real numbers come from the count and not from adding up steps, which would add up their mistakes: `0.0..1.0 by 0.1` has `0.3` in it, and not `0.30000000000000004`. Where you do not need positions, you do not see them: `for x in xs`, `xs[last]`, `sum(xs)`. Blocks are indented, because people read the indentation anyway. Braces are allowed for one-liners.
 
 ## Arithmetic tells the truth
 
@@ -101,14 +105,14 @@ Whole numbers stop the program when they overflow. Wrapping around is there by n
 
 | | A module | A context |
 |---|---|---|
-| is | a file of definitions, `linear.lil` | the same, `gpu.lil`, and its definitions say what the place is like |
+| is | a file of definitions, `linear.lil` | a block of definitions, `context gpu on chip:`, that says what the place is like |
 | depends on a machine | no | it describes one |
 | comes in with | `use linear`, and joins the context that is there | `in context gpu:`, or `--for=gpu` for the whole program |
 | may replace functions of others | no, only add ways for its own types | those marked `open`, in the contexts it stands on |
 
 **Contexts stand on each other.** `linux-x64` stands on `linux`, that on `system`, which is what every computer with an operating system has, and that on `computer`. All of them stand on the base library. What you run is a module in the context `here`, which is found out when Lily starts. Nothing in the compiler lists them, so one for your own chip is as good as those that came with Lily.
 
-**A context is an ordinary module.** There is no second language for describing machines. What makes it a context is that it says what one concept asks for:
+**A context reads like a module.** It is a block, as a type and a concept are, with ordinary definitions in it, so there is no second language for describing machines. What they may say is written down in one concept:
 
 ```
 concept Context:
@@ -125,17 +129,22 @@ concept Context:
     about: Text = "a context"
 ```
 
-Most of that comes from the context it stands on, so a chip of yours says only what differs:
+Each context fills in what the one below it left out, and says only what differs:
 
 ```
-# mychip.lil
-use chip
-type Pointer = u32
-public lanes = 8
-extend sqrt(x: Real) -> Real = ...       # its better way for a function that is open
+context mychip on chip:
+    extend type Pointer = u16            # chip left this open
+    open memory = 8192                   # and whoever stands on mychip may change this
+    public lanes = 8                     # context.lanes
+    extend sqrt(x: Real) -> Real = x     # its better way for a function that is open
+print(in context mychip: context.lanes)
 ```
 
-`in context mychip:` finds that file beside your program, as `use` would. The other direction works the same way: a module that needs an operating system says `use system`, and then it is refused on a chip, with the reason.
+**It is closed, as a module is.** What a context says holds for all that stand on it, unless it says `open`. To change something open, a context writes `extend`, so nobody does it by accident. `public` makes a name readable from outside, as `context.lanes`.
+
+It can be written in the program itself, or in a file `mychip.lil` beside it. With nothing to add, one line is enough: `context board on mychip`. The other direction works as with modules: a module that needs an operating system says `use system`, and then it is refused on a chip, with the reason.
+
+**It may have gaps.** Only `Int` and `Real` are needed to run anything. If `Pointer` is missing, that is a mistake at the line that asks for the size of an address, and nowhere else.
 
 **Going there is a block:** `soft = in context gpu: blur(image)`. Nothing else in Lily begins with `in`, and `context` is a word that no program can use as a name, so neither a reader nor the compiler can take it for something else. Values are copied there and back. A number that does not fit there stops the program at that line. What the block uses is compiled there when it is first needed.
 

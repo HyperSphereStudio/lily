@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 import lily_parse as R
 
 KINDS = set(
-    "library program block use type concept claim define declare assign expr return break continue while named arrow lambda binary compare not unary call index field splice_field maybe operator for quantity num str name const row_field compile_time splice tuple list if match with in_context parallel trusted quote try".split()
+    "library context program block use type concept claim define declare assign expr return break continue while named arrow lambda binary compare not unary call index field splice_field maybe operator for quantity num str name const row_field compile_time splice tuple list if match with in_context parallel trusted quote try".split()
 ) | {"for each", "for all"}
 
 

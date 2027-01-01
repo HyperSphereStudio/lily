@@ -478,6 +478,7 @@ static void uses(P *p, Unit *u) {
                     ly_fail(ly, n->line, n->col, "these packages use each other deeper than I can follow");
                 Unit *v = place_named(p, u, name);
                 if (!v) v = load(p, u, n, name);
+                for (int j = 0; v->tree && j < v->tree->kid[0]->n && !v->std; j++) v->context |= v->tree->kid[0]->kid[j]->kind == N_CONTEXT;
                 ly->depth--;
                 for (int j = 0; j < u->nuse; j++)
                     if (u->use[j] == v) ly_fail(ly, n->line, n->col, "'%s' is used twice; once is enough", v->name);

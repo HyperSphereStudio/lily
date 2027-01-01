@@ -40,7 +40,7 @@ public divide(a: Polynomial[T], b: Polynomial[T]) -> Division[T]:
     Division(Polynomial(quotient), Polynomial(part(rest, 0, max(d, 1))))
 times(x: T, n: Int) -> T:                     # works for numbers that cannot be mixed with Int
     var out = zero(x)
-    for n times: out = out + x
+    for _ in 1..n: out = out + x
     out
 public slope(p: Polynomial[T]) = Polynomial(if size(p.terms) < 2: [zero(p.terms[0])] else: for k in 1..<size(p.terms): times(p.terms[k], k))
 # the polynomial with these zeros
@@ -60,7 +60,7 @@ public roots(p: Polynomial[T]) -> Array[Complex[Real]]:
     for z in eigenvalues(companion): polished(q, dq, z)
 polished(q: Polynomial[Complex[Real]], dq: Polynomial[Complex[Real]], z: Complex[Real]) -> Complex[Real]:
     var x = z
-    for 2 times:
+    for _ in 1..2:
         d = evaluate(dq, x)
         if abs(d) == 0.0: break
         better = x - evaluate(q, x) / d

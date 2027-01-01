@@ -2,20 +2,26 @@
 
 /* ---- loops */
 typedef void (*Each)(L *, void *);
+typedef struct Nest Nest;
 static void nest(L *l, const Node *loop, int gi, int ni, Each each, void *data, bool many);
 static bool defined(G *g, const char *s);
-typedef struct {
+static bool walks(L *l, const Node *loop, const Node *name, const Node *over, struct Nest *next, const Node *where, bool many);
+static void walk_value(L *l, const Node *at, const Node *name, Atom r, struct Nest *next, const Node *where, bool many);
+static bool in_base(const L *l, const Type *t, const char *s);
+static void say_last(L *l, const Node *n, Atom xs, int which, int many);
+static bool says_last(const Node *n);
+struct Nest {
     const Node *loop;
     int gi, ni;
     Each each;
     void *data;
     bool many;
-} Nest;
+};
 
 static void step(L *l, const Node *at, Counter *c) {
     if (l->dead) return;
-    if (c->inclusive) leave_if(l, at, op2(l, at, O_EQ, c->i->type, FLAG, of(c->i), c->last));
-    set(l, at, c->i, op2(l, at, O_ADD, c->i->type, c->i->type, of(c->i), coerce(l, at, whole(l, 1), c->i->type)));
+    if (c->reached) leave_if(l, at, op2(l, at, O_EQ, c->i->type, FLAG, of(c->i), c->last));
+    set(l, at, c->i, op2(l, at, c->down ? O_SUB : O_ADD, c->i->type, c->i->type, of(c->i), c->by));
 }
 static Node *spec(L *l, const Node *n, const char **hide,
                   int nhide) { /* a condition, with source names replaced by Core names */
@@ -74,8 +80,8 @@ static Node *mk_compare(L *l, const Node *at, Atom a, const char *op, Atom b) {
     node_add(l->ly, x, mk_name(l, at, b));
     return node_new(l->ly, N_COMPARE, at->line, at->col, 2, o, x);
 }
-/* The one loop everything becomes: count from a to b, and do `each` on every pass. */
-static void counted(L *l, const Node *at, const char *s, Atom a, Atom b, bool inclusive, const Node *where, bool many,
+/* The loop that most others become: count from a up to b, without b, and do `each` on every pass. */
+static void counted(L *l, const Node *at, const char *s, Atom a, Atom b, const Node *where, bool many,
                     Each each, void *data) {
     Type *t = join(l, at, a, b, NULL);
     if (!is_int(t)) AT(l, at, "a loop counts with whole numbers, not %s", t->name);
@@ -101,7 +107,7 @@ static void counted(L *l, const Node *at, const char *s, Atom a, Atom b, bool in
     x->yes = new_block(l);
     Block *o = l->out;
     l->out = x->yes;
-    Counter c = {l->loop, i, b, inclusive, many};
+    Counter c = {l->loop, i, b, coerce(l, at, whole(l, 1), t), false, false, many};
     l->loop = &c;
     if (l->fn->proven) {
         Node *le = mk_compare(l, at, of(i), "<=", b), *eq = mk_compare(l, at, of(i), "==", a);
@@ -109,10 +115,9 @@ static void counted(L *l, const Node *at, const char *s, Atom a, Atom b, bool in
         add_where(l, x,
                   node_new(l->ly, N_BINARY, at->line, at->col, 3, node_str(l->ly, "or", at->line, at->col), le, eq));
     }
-    leave_if(l, at, op2(l, at, inclusive ? O_GT : O_GE, t, FLAG, of(i), b));
+    leave_if(l, at, op2(l, at, O_GE, t, FLAG, of(i), b));
     if (where) facts(l, x, where);
     if (l->fn->proven) {
-        if (inclusive) AT(l, at, "a proven 'for' needs a range such as 0..<n");
         Node *args = node_new(l->ly, N_LIST, at->line, at->col, 1,
                               node_new(l->ly, N_BINARY, at->line, at->col, 3, node_str(l->ly, "-", at->line, at->col),
                                        mk_name(l, at, b), mk_name(l, at, of(i))));
@@ -175,8 +180,8 @@ static void take_apart(L *l, const Node *at, const Node *names, Atom v, bool var
     }
 }
 /* what a loop goes through: a list, or whatever the type of a container says is in it */
-static Atom gone_through(L *l, const Node *n) {
-    Atom a = expr(l, n, NULL), xs;
+static Atom gone_through(L *l, const Node *n, Atom a) {
+    Atom xs;
     sure(l, n, a);
     if (is_list(a.type)) return a;
     if (asked(l, n, "items", &a, 1, NULL, &xs) && is_list(xs.type)) return xs;
@@ -245,7 +250,7 @@ static void nest(L *l, const Node *loop, int gi, int ni, Each each, void *data, 
                 act(l, over, I_CHECK, "zip needs arrays of the same length", 1,
                     op2(l, over, O_EQ, size.type, FLAG, size, z));
         }
-        counted(l, loop, NULL, coerce(l, over, whole(l, 0), size.type), size, false, l->fn->proven ? where : NULL, many,
+        counted(l, loop, NULL, coerce(l, over, whole(l, 0), size.type), size, l->fn->proven ? where : NULL, many,
                 elements, &e);
     } else if (nm->kind != N_NAME && nm->kind != N_TUPLE) AT(l, nm, "names go here");
     else if (over->kind == N_NONE && nm->kind == N_TUPLE) AT(l, nm, "say what to go through, as in for (k, v) in d");
@@ -259,20 +264,24 @@ static void nest(L *l, const Node *loop, int gi, int ni, Each each, void *data, 
             act(l, nm, I_CHECK,
                 arena_fmt(ly->arena, "'%s' and '%s' have different lengths", str(found[0]), str(found[k])), 1,
                 op2(l, nm, O_EQ, size.type, FLAG, size, size_of(l, found[k], array(l, found[k]))));
-        counted(l, loop, str(nm), coerce(l, nm, whole(l, 0), size.type), size, false, where, many, inner, &next);
-    } else if (nm->kind == N_NAME && over->kind == N_BINARY &&
-               (is_same(over->kid[0]->text, "..") || is_same(over->kid[0]->text, "..<"))) {
-        Atom a = expr(l, over->kid[1], NULL), b = expr(l, over->kid[2], NULL);
-        counted(l, over, str(nm), a, b, over->kid[0]->text[2] == 0, where, many, inner, &next);
+        counted(l, loop, str(nm), coerce(l, nm, whole(l, 0), size.type), size, where, many, inner, &next);
+    } else if (walks(l, loop, nm, over, &next, where, many)) {
     } else if (nm->kind == N_NAME && over->kind == N_CALL && is_name(over->kid[0], "indices") && over->kid[1]->n == 1 &&
                !defined(l->g, "indices")) {
         Atom size = size_of(l, over, array(l, over->kid[1]->kid[0]));
-        counted(l, loop, str(nm), coerce(l, over, whole(l, 0), size.type), size, false, where, many, inner, &next);
+        counted(l, loop, str(nm), coerce(l, over, whole(l, 0), size.type), size, where, many, inner, &next);
     } else {
-        Atom xs = l->fn->proven ? array(l, over) : gone_through(l, over);
+        Atom a = l->fn->proven ? array(l, over) : expr(l, over, NULL);
+        sure(l, over, a);
+        if (in_base(l, a.type, "Range") || in_base(l, a.type, "Spaced")) {
+            walk_value(l, over, nm, a, &next, where, many);
+            ly->depth--;
+            return;
+        }
+        Atom xs = gone_through(l, over, a);
         Elements e = {&next, nm, over, &xs, 1, l->fn->proven ? NULL : where, nm->kind == N_TUPLE};
         Atom size = size_of(l, over, xs);
-        counted(l, loop, NULL, coerce(l, over, whole(l, 0), size.type), size, false, l->fn->proven ? where : NULL, many,
+        counted(l, loop, NULL, coerce(l, over, whole(l, 0), size.type), size, l->fn->proven ? where : NULL, many,
                 elements, &e);
     }
     ly->depth--;

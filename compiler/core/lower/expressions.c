@@ -1,55 +1,10 @@
 /* A part of lower.c. One case for each kind of expression. */
 
 /* ---- expressions */
-/* xs[1..], xs[2..<5], xs[..3]: a part of a list or a text, as a copy. It is written out as part(xs, from, to), where `last` is size(xs) - 1. */
-static Node *without_last(L *l, const Node *n, const Node *size) {
-    if (is_name(n, "last") && !find(l->env, "last"))
-        return node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, "-", n->line, n->col), size,
-                        node_new(l->ly, N_NUM, n->line, n->col, 1, node_str(l->ly, "1", n->line, n->col)));
-    if (n->kind != N_BINARY) return (Node *)n;
-    return node_new(l->ly, N_BINARY, n->line, n->col, 3, n->kid[0], without_last(l, n->kid[1], size),
-                    without_last(l, n->kid[2], size));
-}
-static Node *ask_base(L *l, const Node *at, const char *f, Node *args) {
-    return node_new(l->ly, N_CALL, at->line, at->col, 2,
-                    node_new(l->ly, N_NAME, at->line, at->col, 2, node_str(l->ly, f, at->line, at->col),
-                             node_str(l->ly, "base", at->line, at->col)),
-                    args);
-}
-static bool is_range(const Node *n) {
-    return n->kind == N_BINARY && (is_same(n->kid[0]->text, "..") || is_same(n->kid[0]->text, "..<"));
-}
-static Atom part_of(L *l, const Node *n, Atom xs, Type *want) {
-    Ly *ly = l->ly;
-    const Node *range = n->kid[1]->kid[0];
-    int line = n->line, col = n->col;
-    if (!is_text(xs.type) && !is_list(xs.type))
-        AT(l, range, "a range takes a part of a list or of a text, and '%s' is %s", show(l, n->kid[0]),
-           type_text(l, xs.type));
-    Bind *env = l->env;
-    const char *s = arena_fmt(ly->arena, " all of %d", l->temps++);
-    bind_atom(l, s, xs);
-    Node *all = node_new(ly, N_NAME, line, col, 1, node_str(ly, s, line, col));
-    Node *size = ask_base(l, n, "size", node_new(ly, N_LIST, line, col, 1, all));
-    Node *to = without_last(l, range->kid[2], size);
-    if (!range->kid[0]->text[2])
-        to = node_new(ly, N_BINARY, line, col, 3, node_str(ly, "+", line, col), to,
-                      node_new(ly, N_NUM, line, col, 1, node_str(ly, "1", line, col)));
-    Atom r = expr(
-        l, ask_base(l, n, "part", node_new(ly, N_LIST, line, col, 3, all, without_last(l, range->kid[1], size), to)),
-        want);
-    l->env = env;
-    return r;
-}
 /* x[i] for a type whose file says extend at(x: Mine, i: Int) = ... */
 static bool at_place(L *l, const Node *n, Atom xs, Type *want, Atom *out) {
-    Ly *ly = l->ly;
     const Node *args = n->kid[1];
     Bind *env = l->env;
-    const char *s = arena_fmt(ly->arena, " all of %d", l->temps++);
-    bind_atom(l, s, xs);
-    Node *all = node_new(ly, N_NAME, n->line, n->col, 1, node_str(ly, s, n->line, n->col));
-    Node *size = ask_base(l, n, "size", node_new(ly, N_LIST, n->line, n->col, 1, all));
     Atom v[9] = {xs};
     Block *now = l->out;
     int before = now->n;
@@ -67,7 +22,11 @@ static bool at_place(L *l, const Node *n, Atom xs, Type *want, Atom *out) {
             somebody = fits(l, p, xs.type, &e) >= 0;
             enter(l->g, here);
         }
-        for (int i = 0; somebody && i < args->n; i++) v[i + 1] = expr(l, without_last(l, args->kid[i], size), NULL);
+        for (int i = 0; somebody && i < args->n; i++) {
+            say_last(l, args->kid[i], xs, i, args->n);
+            v[i + 1] = expr(l, args->kid[i], NULL);
+            l->env = env;
+        }
         found = somebody && asked(l, n, "at", v, args->n + 1, want, out);
     }
     if (!found) {
@@ -142,6 +101,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
             }
             return expr(l, node_new(l->ly, N_CALL, n->line, n->col, 2, f, args), want);
         }
+        if (is_range(n, NULL)) return range_value(l, n, want);
         if (strlen(o) != 1) AT(l, n, "I can't do '%s' here yet", o);
         bool num = want && is_num(want);
         Atom a = expr(l, n->kid[1], num ? want : NULL), b = expr(l, n->kid[2], num && *o != '^' ? want : NULL);
@@ -161,7 +121,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         }
         Atom xs = expr(l, n->kid[0], NULL);
         sure(l, n->kid[0], xs);
-        if (n->kid[1]->n == 1 && is_range(n->kid[1]->kid[0])) return part_of(l, n, xs, want);
+        if (n->kid[1]->n == 1 && is_range(n->kid[1]->kid[0], NULL)) return part_of(l, n, xs, want);
         Atom got;
         if (xs.type && (xs.type->kind == T_STRUCT || can_be_several(xs.type)) && at_place(l, n, xs, want, &got))
             return got;
@@ -175,7 +135,13 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         if (is_text(xs.type)) array(l, n->kid[0]);
         if (!is_list(xs.type)) AT(l, n, "'%s' is not a list, and only a list works here", show(l, n->kid[0]));
         if (n->kid[1]->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
-        return op2(l, n, O_LOAD, NULL, xs.type->elem, xs, index_atom(l, n->kid[1]->kid[0], xs));
+        Atom i = index_atom(l, n->kid[1]->kid[0], xs);
+        if (in_base(l, i.type, "Range")) { /* xs[r], where r = 0..<3 */
+            Atom v[2] = {xs, i};
+            l->via = l->g->base;
+            return call(l, n, "part", v, NULL, 2, want, true);
+        }
+        return op2(l, n, O_LOAD, NULL, xs.type->elem, xs, i);
     }
     case N_FIELD: {
         if (asks_context(l, n) && !elsewhere_said(l, n)) return fact_atom(l, n);

@@ -11,7 +11,7 @@ public interpolate(g: Grid[Real], at: Array[Real]) -> Real:
     check(size(at) == n, "give a position in every dimension")
     base = for d in 0..<n: clamp(Int(floor(at[d])), 0, max(g.shape[d] - 2, 0))
     var corners = 1
-    for n times: corners *= 2
+    for _ in 1..n: corners *= 2
     var total = 0.0
     for k in 0..<corners:
         var factor = 1.0
@@ -81,5 +81,5 @@ public fit(as: Type[Polynomial[Real]], xs: Array[Real], ys: Array[Real], degree:
     Polynomial(try leastsquares(powers, ys))
 power(x: Real, k: Int) -> Real:
     var p = 1.0
-    for k times: p *= x
+    for _ in 1..k: p *= x
     p

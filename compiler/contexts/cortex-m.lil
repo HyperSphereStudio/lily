@@ -1,2 +1,2 @@
-use chip
-about = "a 32-bit ARM chip"
+context cortex_m on chip:
+    about = "a 32-bit ARM chip"

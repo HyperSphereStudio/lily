@@ -1,6 +1,13 @@
-# A context is an ordinary module that says these things about the place where code runs. It can say them itself, or stand on another
-# context that does. Whatever else it defines is its own: names that are public are there as context.lanes, or after `use`.
-# context.name needs no line, because it is the name of the file.
+# What can be said about a place where code runs. A context says some of it itself, and has the rest from the context it stands on:
+#
+#     context gpu on chip:
+#         extend type Pointer = u64       changes what chip left open
+#         open growing = false            says it first, and lets others change it
+#         public lanes = 8                a name of its own, context.lanes
+#         extend sqrt(x: Real) = ...      its better way for a function that is open
+#
+# Its lines follow the rules of every module: what is not open stays as it is, and what is not public or open is nobody else's business.
+# What nobody says is a mistake only where something needs it. context.name needs no line, because it is the name of the context.
 concept Context:
     type Int                    # whole numbers, if nobody says how wide: i32 or i64
     type Real                   # numbers with a dot: f32 or f64
@@ -12,4 +19,4 @@ concept Context:
     memory: Int = 0             # how many bytes there are for lists, or 0 if that is no concern. A program that needs more is refused
     constants: Int = 0          # the same for texts and tables that never change, which many chips keep apart
     growing: Bool = true        # can a list in a var get longer? Not where no memory is handed out while a program runs
-    about: Text = "a context"   # for people who choose one
+    about: Text = "a context"   # for people who choose one. It speaks of this context only, so no other has it from here

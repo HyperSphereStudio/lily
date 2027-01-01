@@ -108,7 +108,7 @@ static void write_value(L *l, const Node *at, Atom a) {
         Listing g = {a, at};
         Atom size = size_of(l, at, a);
         write_text(l, at, "[");
-        counted(l, at, NULL, coerce(l, at, whole(l, 0), size.type), size, false, NULL, true, write_element, &g);
+        counted(l, at, NULL, coerce(l, at, whole(l, 0), size.type), size, NULL, true, write_element, &g);
         write_text(l, at, "]");
     } else if (a.type->kind == T_STRUCT) {
         const char *open = a.type->nfield ? "%s(" : "%s";

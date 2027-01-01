@@ -24,7 +24,7 @@ Five folders, each with one job. `core` knows nothing of the modules or the comm
 | `modules/` | what is done with Core. Each folder is a module, and you choose which ones go in: see `modules/README.md` |
 | `command/` | the command `lily`. Everything it says and decides is in `main.lil` and `repl.lil` |
 | `library/` | the standard library, in Lily |
-| `contexts/` | the places a program can run in, such as `gpu.lil`. Each is a module that says what `interface.lil` asks for |
+| `contexts/` | the places a program can run in, such as `gpu.lil`. Each is a block, `context gpu on chip:`, that fills in what `interface.lil` asks for |
 
 **In `core/`, begin with the headers.** Each is short, and says what its part is for:
 
@@ -35,7 +35,7 @@ Five folders, each with one job. `core` knows nothing of the modules or the comm
 | `syntax.h` | tokens and the syntax tree | `lex.c`, `parse.c`, `tree.c` |
 | `packages.h` | files, the library, and approving packages | `packages.c` |
 | `system.h` | Windows, the others, and a bare chip | `system.c` |
-| `target.h` | a context: the place a program is compiled for, which may be another machine | `target.c` reads the modules in `contexts/` |
+| `target.h` | a context: the place a program is compiled for, which may be another machine | `target.c` reads the blocks in `contexts/` |
 | `base.h` | memory, text and messages | `base.c` |
 | `module.h` | how a module joins the command | |
 

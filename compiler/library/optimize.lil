@@ -16,7 +16,7 @@ public findroot(f, a: Real, b: Real) -> Real or NoRoot:
     var fz = fx
     var d = y - x
     var e = d
-    for 200 times:
+    for _ in 1..200:
         if (fy > 0.0) == (fz > 0.0):
             z = x
             fz = fx
@@ -64,14 +64,14 @@ public findroot(f, a: Real, b: Real) -> Real or NoRoot:
 public solveequations(f, start: Array[Real]) -> Array[Real] or NotFound:
     var x = copy(start)
     var y = f(copy(x))
-    for 100 times:
+    for _ in 1..100:
         if norm(y) == 0.0: return x
         step = match solve(jacobian(f, copy(x)), -y):
             (s: Array[Real]): s
             Singular: return NotFound(x)
         var t = 1.0
         var better = false
-        for 40 times:
+        for _ in 1..40:
             z = x + t * step
             fz = f(z)
             if norm(fz) < norm(y):
@@ -98,7 +98,7 @@ public minimize(f, start: Array[Real]) -> Lowest:
     var y = f(copy(x))
     var g = gradient(f, copy(x))
     var h = identity(n)
-    for 500 times:
+    for _ in 1..500:
         if norm(g) <= 1e-10 * (1.0 + abs(y)): break
         var step = -(h * g)
         if dot(step, g) >= 0.0:
@@ -107,7 +107,7 @@ public minimize(f, start: Array[Real]) -> Lowest:
         slope = dot(step, g)
         var t = 1.0
         var moved = false
-        for 60 times:
+        for _ in 1..60:
             z = x + t * step
             fz = f(z)
             if fz <= y + 0.0001 * t * slope:
@@ -196,13 +196,13 @@ public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
     var now = misses(model, xs, ys, copy(p))
     var cost = dot(now, now)
     var damping = 0.001
-    for 300 times:
+    for _ in 1..300:
         j = jacobian(q => misses(model, xs, ys, q), copy(p))
         jt = transpose(j)
         a = jt * j
         g = jt * now
         var stopped = true
-        for 30 times:
+        for _ in 1..30:
             damped = build(n, n, (i, k) => if i == k: a[i, k] * (1.0 + damping) + 1e-300 else: a[i, k])
             step = solve(damped, -g) catch filled(n, 0.0)
             q = p + step

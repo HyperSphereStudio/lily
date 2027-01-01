@@ -16,7 +16,7 @@ type Unsettled
 solve(f, guess: Real) -> Real or Unsettled:
     slope = slopeof(f)
     var x = guess
-    for 50 times:
+    for _ in 1..50:
         step = f(x) / slope(x)
         x -= step
         if abs(step) < 1e-12: return x

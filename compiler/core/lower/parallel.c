@@ -62,14 +62,13 @@ static Atom at_once(L *l, const Node *n, Type *want) {
     Node *steps = node_new(l->ly, N_LIST, body->line, body->col, 0);
     int k = 0;
     bool inclusive = false;
-    if (nm->kind == N_NAME && over->kind == N_BINARY && (is_same(over->kid[0]->text, "..") || is_same(over->kid[0]->text, "..<"))) {
-        first = expr(l, over->kid[1], NULL);
-        end = expr(l, over->kid[2], NULL);
-        Type *t = join(l, over, first, end, NULL);
-        if (!is_int(t)) AT(l, over, "a loop counts with whole numbers, not %s", type_text(l, t));
-        first = coerce(l, over, first, t);
-        end = coerce(l, over, end, t);
-        inclusive = over->kid[0]->text[2] == 0;
+    Span s;
+    if (nm->kind == N_NAME && is_range(over, &s) && !s.by) {
+        Atom two[4];
+        Type *t = span_type(l, over, &s, two, NULL);
+        first = coerce(l, over, two[0], t);
+        end = coerce(l, over, two[1], t);
+        inclusive = s.with;
         const Node *again;
         Def *d = nm->kind == N_NAME ? ready_made(l, nm, body, &again) : NULL;
         if (d && d->nparam <= MOST) {
@@ -88,9 +87,12 @@ static Atom at_once(L *l, const Node *n, Type *want) {
             AT(l, nm, "zip joins %d arrays, but there are %d names", lists, nm->kid[0]->n);
         place = symbol(l->ly, "parallel_place");
         for (int i = 0; i < lists; i++) {
-            v[k] = zip ? array(l, over->kid[1]->kid[i]) : gone_through(l, over);
+            v[k] = zip ? array(l, over->kid[1]->kid[i]) : expr(l, over, NULL);
+            const bool range = in_base(l, v[k].type, "Range") || in_base(l, v[k].type, "Spaced"); /* each pass works out its own number */
+            if (!zip && !range) v[k] = gone_through(l, over, v[k]);
             name[k] = symbol(l->ly, arena_fmt(l->ly->arena, "parallel_list_%d", i + 1));
-            Atom size = size_of(l, over, v[k]);
+            l->via = l->g->base;
+            Atom size = range ? call(l, over, "size", &v[k], NULL, 1, INT, true) : size_of(l, over, v[k]);
             if (!i) end = size;
             else act(l, over, I_CHECK, "zip needs arrays of the same length", 1, op2(l, over, O_EQ, size.type, FLAG, end, size));
             const Node *to = zip ? nm->kid[0]->kid[i] : nm; /* x = parallel_list_1[parallel_place] */

@@ -1,9 +1,9 @@
 /* A context: the place where a program is compiled and run, which need not be the computer that Lily runs on.
 
-   It is a module like any other, contexts/gpu.lil, that defines what Int is there, how wide an address is, and so on. A concept lists
-   what each has to say: contexts/interface.lil. It can stand on other contexts (use chip), has functions and names of its own, and
-   better ways for what is open in those below it. Anybody can write one for a device of their own: lily check FILE --for=mychip.lil.
-   Nothing in the compiler lists the contexts.
+   context gpu on chip: and its lines are those of a module. They say what Int is there, how wide an address is, and so on; what there is
+   to say is listed in contexts/interface.lil. Each fills in more of the one it stands on, and changes what is open there, with `extend`.
+   What nobody has said yet matters only when something needs it. Anybody can write one for a device of their own, in a file mychip.lil
+   or in the program itself. Nothing in the compiler lists the contexts.
 
    What was read of a program knows none of this. Int stays a word, and context.system stays a question, until something is to be done
    in a context. Then the names and the facts of that context go in. So very different contexts can work from the same source. */
@@ -29,12 +29,14 @@ typedef struct Target {
     bool growing;                                         /* can a list get longer? */
     Fact *fact; int nfact, capfact;                       /* all of them, those above too */
     Unit **layer; int nlayer, caplayer;                   /* the contexts it is made of, the lowest first and itself last, as files of a program */
-    const char *text; const struct Target *next;          /* where it was read from; and the one that was read before */
+    const char *text, *file; const struct Target *next;          /* where it was read from; and the one that was read before */
 } Target;                                                 /* never changes and never goes away, so compilers can share it */
 const Target *target_here(void);                          /* this computer */
 /* A name such as gpu, or a file such as mychip.lil. NULL if there is none, or if it leaves something open, and why */
 const Target *target_named(const char *, size_t n, Buf *why);
-const Target *target_read(const char *name, const char *text, Buf *why);      /* the same from a text */
+const Target *target_read(const char *name, const char *file, const char *text, Buf *why);      /* the same from a text, which stands in this file */
+/* Is it something that every context can be asked, but this one leaves it open? Then "type " or "", and else NULL */
+const char *target_lacks(const Target *, const char *name);
 const Fact *target_fact(const Target *, const char *name);      /* NULL if the machine says nothing about it */
 const Unit *target_layer(const Target *, const char *name);      /* one of the contexts it is made of, or NULL */
 bool target_is_name(const char *);                        /* is there a context of this name? */

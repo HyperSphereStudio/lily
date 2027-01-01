@@ -10,7 +10,7 @@ typedef struct Bind {
     const char *name;
     Value *v;
     Atom lit;
-    bool fixed, shared;
+    bool fixed, shared, ours; /* ours: `last` inside of xs[...] */
     const Node *expr, *type;
     Data *data;
     int state;
@@ -87,6 +87,9 @@ typedef struct Claim {
     const Node *node;
     Space *from;
     bool opaque;
+    const char **missing; /* what the concept asks for and nobody has written yet. It matters only where it is needed */
+    const Node **asked;   /* and the lines of the concept that ask for it */
+    int nmissing;
     TypeBind *types; /* the unknowns of a claim about many types, for the one it became */
 } Claim;
 struct Space {
@@ -142,8 +145,8 @@ typedef struct {
 typedef struct Counter {
     struct Counter *up;
     Value *i;
-    Atom last;
-    bool inclusive, whole;
+    Atom last, by;
+    bool down, reached, whole; /* down: by is taken off. reached: the loop ends after the pass with `last`, and not before it */
 } Counter;
 typedef struct {
     G *g;

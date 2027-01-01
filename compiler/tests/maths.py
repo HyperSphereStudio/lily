@@ -163,7 +163,7 @@ SMALL = {
     "log": (near(0.001, 2) + near(1, 32767), math.log),
     "exp": (near(-11, 10.39), math.exp),
 }
-roomy = write("use msp430\nmemory = 0\n", "roomy.lil")  # the lists of these tests are longer than that chip has room for
+roomy = write("context roomy on msp430:\n    extend memory = 0\n", "roomy.lil")  # the lists of these tests are longer than that chip has room for
 for name, (xs, true) in SMALL.items():
     raw = [round(x * 65536) for x in xs]                 # whole numbers, because a Real on the chip has fewer digits
     program = f"for x in {raw}: print({name}(Fixed(i32(x))).raw)\n"

@@ -36,8 +36,14 @@ static void not_both(L *l, const Node *w, const Node *fields) {
 }
 static int layout_number(L *l, const Node *w, int word) {
     const Node *a = w->kid[1]->kid[0];
-    if (word == W_BYTES && is_name(a, "pointer")) return BYTES_POINTER;
-    if (word == W_BYTES && is_name(a, "long")) return BYTES_LONG;
+    if (word == W_BYTES && is_name(a, "pointer")) {
+        need(l, a, "Pointer");
+        return BYTES_POINTER;
+    }
+    if (word == W_BYTES && is_name(a, "long")) {
+        need(l, a, "Long");
+        return BYTES_LONG;
+    }
     long long v = -1;
     if (!plain_int(a, &v) || v < (word != W_AT))
         AT(l, a,
@@ -93,11 +99,13 @@ static void note_layout(L *l, Type *t, const Node *on_type, const Node *fields) 
 /* ---- asking */
 static Type *type_named(L *l, const Node *n) { /* a type as the value of a function: sizeof(Header) */
     Type *t = resolve(l, n, false);
+    if (!t && asks_context(l, n)) need(l, n, n->kid[1]->text);
     if (!t) AT(l, n, "a type goes here, as in sizeof(Header)");
     return t;
 }
 static void in_c(L *l, const Node *n, const Type *t, int *size, int *align) {
     const char *wrong = NULL;
+    if (t->kind == T_STRUCT && !core_narrow(t)) need(l, n, "alignment");
     if (t->stands) *size = *align = 1;
     else if (!core_in_c(l->g->keep, t, size, align, &wrong))
         AT(l, n, strncmp(wrong, "the field", 9) && strncmp(wrong, t->name, strlen(t->name)) ? "%s %s" : "%.0s%s",
@@ -132,6 +140,7 @@ static const Type *bytes_of_what(L *l, const Node *n, const Type *t) { /* a valu
     const Type *w = is_list(t) ? t->elem : t;
     int size, align;
     in_c(l, n, w, &size, &align);
+    if (size > 1) need(l, n, "highfirst");
     return w;
 }
 /* Bytes come from outside, so they can be wrong: then the answer is BadBytes, a failure like any other. */

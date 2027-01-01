@@ -130,6 +130,15 @@ void node_show(Buf *b, const Node *n) {
         buf_fmt(b, "?");
         break;
     case N_BINARY:
+        if (!strcmp(n->kid[0]->text, "by") || !strncmp(n->kid[0]->text, "..", 2)) { /* 0..10 by 2 */
+            const bool by = n->kid[0]->text[0] == 'b';
+            for (int i = 1; i < 3; i++) {
+                if (i == 2) buf_fmt(b, by ? " %s " : "%s", n->kid[0]->text);
+                if (by || n->kid[i]->kind == N_UNARY) node_show(b, n->kid[i]);
+                else wrap(b, n->kid[i]);
+            }
+            break;
+        }
         wrap(b, n->kid[1]);
         buf_fmt(b, " %s ", n->kid[0]->text);
         wrap(b, n->kid[2]);

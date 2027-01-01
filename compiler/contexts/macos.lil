@@ -1,3 +1,2 @@
-# macOS
-use system
-system = "macos"
+context macos on system:
+    system = "macos"

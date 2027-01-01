@@ -265,9 +265,12 @@ static Atom placed(L *l, const Node *n, Atom m, const Node *args) {
            type_text(l, m.type));
     Atom *v = arena_get(l->ly->arena, ((size_t)args->n + 1) * sizeof *v);
     v[0] = m;
+    Bind *env = l->env;
     for (int i = 0; i < args->n; i++) {
+        say_last(l, args->kid[i], m, i, args->n);
         v[i + 1] =
             expr(l, args->kid[i], arg_wanted(l, "place", m.type->home, v, i + 1, args->n + 1, args->kid[i], NULL));
+        l->env = env;
         sure(l, args->kid[i], v[i + 1]);
     }
     l->via = m.type->home;

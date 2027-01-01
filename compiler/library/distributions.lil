@@ -90,7 +90,7 @@ searched(d, p: Real) -> Real:
     var high = if e.low < 0.0: 0.0 else if isfinite(e.high): e.high else: 1.0
     while e.low < 0.0 and below(d, low) > p: low *= 2.0
     while not isfinite(e.high) and e.low == 0.0 and below(d, high) < p: high *= 2.0
-    for 200 times:
+    for _ in 1..200:
         middle = 0.5 * (low + high)
         if middle <= low or middle >= high: break
         if below(d, middle) < p: low = middle else: high = middle

@@ -192,7 +192,7 @@ The questions you can ask:
 ## 8. Do something many times
 
 ```
-for 3 times:
+for _ in 1..3:
     print("knock")
 ```
 
@@ -220,7 +220,23 @@ It shows:
 4 times 7 is 28
 ```
 
-`1..4` means from 1 to 4. The name `i` is 1 the first time, then 2, and so on.
+`1..4` means from 1 to 4. The name `i` is 1 the first time, then 2, and so on. In the first example nobody asks for the number, so its name is just `_`.
+
+With `by` you say how far each step goes. Below 0, it counts down:
+
+```
+for i in 10..1 by -3:
+    print(i)
+```
+
+It shows:
+
+``` text
+10
+7
+4
+1
+```
 
 And if you don't know how often, use `while`. It goes on as long as the answer is yes:
 

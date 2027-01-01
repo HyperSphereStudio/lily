@@ -27,7 +27,7 @@ check(
 [print(w[0], w[2], w[3]) for w in wrong[:1]]
 r, why = outcome(
     write(
-        "type Full\nsave(x: Int) -> nothing or Full:\n    if x > 3: return Full\nmain() -> nothing or Full:\n    try save(1)\n    for 2 times: print(1)\n    try save(5)\n"
+        "type Full\nsave(x: Int) -> nothing or Full:\n    if x > 3: return Full\nmain() -> nothing or Full:\n    try save(1)\n    for _ in 1..2: print(1)\n    try save(5)\n"
     )
 )
 check(

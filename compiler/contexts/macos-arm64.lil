@@ -1,2 +1,2 @@
-use macos
-about = "a Mac"
+context macos_arm64 on macos:
+    about = "a Mac"

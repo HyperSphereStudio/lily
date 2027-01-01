@@ -33,17 +33,11 @@ static Atom make(L *l, const Node *n, Type *t, Atom *v) { /* a value from its pa
     return of(x->out);
 }
 static Atom index_atom(L *l, const Node *n, Atom xs) {
-    if (is_name(n, "last") && !find(l->env, "last")) {
-        Atom z = size_of(l, n, xs);
-        return op2(l, n, O_SUB, z.type, z.type, z, coerce(l, n, whole(l, 1), z.type));
-    }
-    if (n->kind == N_BINARY && is_name(n->kid[1], "last") && !find(l->env, "last") &&
-        strchr("+-", n->kid[0]->text[0])) {
-        Atom z = index_atom(l, n->kid[1], xs);
-        return op2(l, n, n->kid[0]->text[0] == '-' ? O_SUB : O_ADD, z.type, z.type, z,
-                   coerce(l, n->kid[2], expr(l, n->kid[2], z.type), z.type));
-    }
+    Bind *env = l->env;
+    say_last(l, n, xs, 0, 1);
     Atom i = settle(l, n, expr(l, n, l->fn->proven ? &ly_type[T_I32] : INT), l->fn->proven ? &ly_type[T_I32] : INT);
+    l->env = env;
+    if (in_base(l, i.type, "Range")) return i;
     if (i.type->kind != T_I32 && i.type->kind != T_I64)
         AT(l, n, "an index is a whole number of type i32 or Int, not %s", type_text(l, i.type));
     return i;
@@ -1072,6 +1066,7 @@ static bool rounding(const Node *w) {
     return w->kind == N_FIELD && is_name(w->kid[0], "rounding") && is_same(w->kid[1]->text, "allowed");
 }
 static Concept *concept_of(L *, const Node *);
+static void promised_only(L *, const Node *, const char *, const Atom *, int);
 static int asks(L *, const Def *, TypeBind *, const char **missing);
 static bool exact_word(const Node *w) {
     return w->kind == N_FIELD && is_name(w->kid[0], "arithmetic") && is_same(w->kid[1]->text, "exact");
@@ -1322,6 +1317,7 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
             }
         }
         if (lacking) AT(l, at, "'%s' needs %s, and nothing claims that", s, missing);
+        promised_only(l, at, s, v, n);
         Buf b = {0};
         for (int i = 0; i < n; i++) {
             if (i) buf_fmt(&b, ", ");

@@ -24,6 +24,7 @@
 #include "lower/operators.c"      /* + and its friends, comparing, and the conditions a type puts on its fields. */
 #include "lower/calls.c"          /* Fields and calls: which definition a call means, and what the built-in functions become. */
 #include "lower/early.c"          /* Functions as values, and running things while compiling. */
+#include "lower/ranges.c"         /* a..b by c: what stays of it in a loop, and as a value. */
 #include "lower/quotes.c"         /* Code as a value: quote(a + 1). */
 #include "lower/expressions.c"    /* One case for each kind of expression. */
 #include "lower/statements.c"     /* One case for each kind of statement. */
