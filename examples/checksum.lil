@@ -16,6 +16,6 @@ reverse(xs: var Array[T, n]):
 var bytes: Array[u8] = [97, 98, 99, 100, 101]
 print(fletcher(bytes))
 reverse(var bytes)
-print(bytes, first(bytes), bytes[last], bytes[last - 1], size(bytes))
+print(bytes, bytes[0], bytes[last], bytes[last - 1], size(bytes))
 for (i, x) in zip([1, 2, 3], [0.5, 0.25, 0.125]): print(i, x)
 print(i64(bytes[0]) - 200, max(3, 7), min(2.5, 1), 2.0^0.5, 5 in 1..5, 5 in 1..<5)

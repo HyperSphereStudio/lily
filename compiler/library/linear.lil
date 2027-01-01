@@ -145,7 +145,7 @@ sumover(w: Array[T], m: Array[T], from: Int) -> T:
 # r * x == b for an upper triangular r
 public solveupper(r: Grid[T], b: Array[T]) -> Array[T] or Singular:
     n = r.shape[1]
-    var x = part(b, 0, n)
+    var x = slice(b, 0, n)
     for k in 0..<n:
         i = n - 1 - k
         for j in i + 1..<n: x[i] = x[i] - r[i, j] * x[j]
@@ -154,7 +154,7 @@ public solveupper(r: Grid[T], b: Array[T]) -> Array[T] or Singular:
     x
 public solvelower(l: Grid[T], b: Array[T]) -> Array[T] or Singular:
     n = l.shape[1]
-    var x = part(b, 0, n)
+    var x = slice(b, 0, n)
     for i in 0..<n:
         for j in 0..<i: x[i] = x[i] - l[i, j] * x[j]
         if weight(l[i, i]) == 0.0: return Singular

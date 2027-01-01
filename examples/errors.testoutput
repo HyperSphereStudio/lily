@@ -13,6 +13,6 @@ no such account: 3
 at 3
 12.0 6.0 0.0
 197.0
-errors.lil:59: Closed(id: 2)
+errors.lil:62: Closed(id: 2)
   failed in balance, line 8
   passed on by move, line 19

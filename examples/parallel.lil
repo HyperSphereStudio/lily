@@ -3,7 +3,7 @@
 # how long does it take until this many steps of z = z^2 + c leave the circle? One row of the picture for each pass
 row(y: Int, wide: Int, high: Int) -> Text:
     letters = " .:-=+*#%@"
-    "{join(for x in 0..<wide: part(letters, depth(x, y, wide, high), depth(x, y, wide, high) + 1), "")}"
+    "{join(for x in 0..<wide: slice(letters, depth(x, y, wide, high), depth(x, y, wide, high) + 1), "")}"
 depth(x: Int, y: Int, wide: Int, high: Int) -> Int:
     a = 3.0 * Real(x) / Real(wide) - 2.1
     b = 2.4 * Real(y) / Real(high) - 1.2

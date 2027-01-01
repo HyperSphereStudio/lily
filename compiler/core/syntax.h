@@ -5,7 +5,7 @@
 
 /* ---- tokens */
 typedef enum { K_NAME, K_WORD, K_NUM, K_STR, K_OP, K_NL, K_INDENT, K_DEDENT, K_EOF } TokKind;
-typedef struct { TokKind kind; const char *text; int line, col; bool in_brace; int n; char level; } Tok;      /* n: how long the text is */
+typedef struct { TokKind kind; const char *text; int line, col; int n; char level; } Tok;      /* n: how long the text is */
 const char *ly_value_end(const char *s, const char *end, int deep);       /* s is at a { in a text: just after its }, or NULL */
 void ly_know_words(Ly *);                                /* before anything else, while ly->arena is the one that lasts longest */
 Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);

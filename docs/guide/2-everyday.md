@@ -78,7 +78,8 @@ It shows:
 - A `for` that is used as a value makes a list. It is the only kind of loop there is.
 - `1..3` includes the 3, and `1..<3` does not. In brackets, a range takes a part of a list or a text, as a copy.
 - `0..10 by 2` takes bigger steps, and `10..0 by -1` counts down. `5..1` alone would be empty, so Lily tells you. Real numbers need a step: `0.0..1.0 by 0.1`. If you know how many values you want instead, write `spaced(0.0, 1.0, 11)`.
-- Inside of `[...]`, `last` is the last place: `xs[last - 1]`, `xs[0..last by 2]`, `xs[last..0 by -1]`, and `g[last, 0]` in a grid.
+- `first(xs)` and `last(xs)` also work for what has no positions, such as a set.
+- Inside of `[...]`, `first` and `last` are the first and the last place: `xs[last - 1]`, `xs[0..last by 2]`, `xs[last..0 by -1]`, and `g[last, 0]` in a grid.
 - A range can have a name: `r = 0..20 by 5`. It never becomes a list, however long it is, but goes wherever a list does: `sum(r)`, `r[2]`, `10 in r`, `xs[r]`, `map(f, r)`. `items(r)` makes the list.
 - `break` leaves a loop, and `continue` goes on with the next one.
 
@@ -182,7 +183,7 @@ Every kind needs its line, so Lily tells you if you forget one. `_` is for a par
 
 ## When something can go wrong
 
-Some things can fail: a file may be missing, a text may not be a number. In Lily a failure is an ordinary result, and a function says so with `or`. `Int?` means "an `Int`, or `none`".
+Some things can fail: a file may be missing, a text may not be a number. In Lily a failure is an ordinary result, and a function says so with `or`. `Int?` means "an `Int`, or `none`", and is short for `Int or none`.
 
 ```
 type TooYoung:

@@ -300,7 +300,7 @@ static bool sees(const Space *a, const Space *b) {
 static bool is_operator(const char *s) { return (strchr("+-*/%", *s) && !s[1]) || is_same(s, "negative"); }
 /* What the compiler itself knows, without a definition in the library */
 static bool is_builtin(const char *s) {
-    static const char *const f[] = {"print", "pass",   "write",   "check",    "hash",      "before",
+    static const char *const f[] = {"print", "pass",   "write",   "check",    "hash",      "before", "same",
                                     "add",   "filled", "sizeof", "alignof", "offsetof", "layout"};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++)
         if (is_same(f[i], s)) return true;

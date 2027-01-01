@@ -65,8 +65,8 @@ public integrate(f, from: Array[Real], to: Array[Real], tolerance: Real) -> Inte
     for _ in 1..20000:
         if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
         w = argmax(errors)
-        var c = part(centers, w * n, (w + 1) * n)
-        var h = part(halves, w * n, (w + 1) * n)
+        var c = slice(centers, w * n, (w + 1) * n)
+        var h = slice(halves, w * n, (w + 1) * n)
         d = ways[w]
         h[d] /= 2.0
         c[d] -= h[d]

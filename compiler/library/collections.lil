@@ -13,12 +13,12 @@ public take(q: var Queue[T]) -> T:          # and now they leave
     x = next(q)
     q.front += 1
     if 2 * q.front > size(q.data):
-        q.data = part(q.data, q.front, size(q.data))
+        q.data = slice(q.data, q.front, size(q.data))
         q.front = 0
     x
 extend example(xs: Array[T]) -> Queue[T] = queue(xs)
 extend size(q: Queue[T]) = size(q.data) - q.front
-extend items(q: Queue[T]) -> Array[T] = part(q.data, q.front, size(q.data))
+extend items(q: Queue[T]) -> Array[T] = slice(q.data, q.front, size(q.data))
 (a: Queue[T]) == (b: Queue[T]) -> Bool = items(a) == items(b)
 extend hash(q: Queue[T]) -> u64 = hash(items(q))
 extend show(q: Queue[T]) = write("Queue({items(q)})")

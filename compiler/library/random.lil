@@ -85,6 +85,6 @@ public choose(dice: var Array[u64, 4], xs: Array[T]) -> T = xs[whole(var dice, 0
 # k different places from the list
 public sample(dice: var Array[u64, 4], xs: Array[T], k: Int) -> Array[T]:
     check(k >= 0 and k <= size(xs), "there are not that many values")
-    part(shuffle(var dice, xs), 0, k)
+    slice(shuffle(var dice, xs), 0, k)
 # n values, where the same one may come back
 public resample(dice: var Array[u64, 4], xs: Array[T], n: Int) -> Array[T] = for i in 0..<n: choose(var dice, xs)

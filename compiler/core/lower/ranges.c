@@ -227,19 +227,25 @@ static bool walks(L *l, const Node *loop, const Node *name, const Node *over, Ne
     l->dead = false;
     return true;
 }
-/* Inside of xs[...], `last` is the place of the last one. */
-static bool says_last(const Node *n) {
-    if (n->kind == N_NAME) return n->n == 1 && is_same(str(n), "last");
-    if (n->kind == N_INDEX) return says_last(n->kid[0]); /* what is in there speaks of another list */
+/* Inside of xs[...], `first` and `last` are the places of the first and the last one. */
+static bool says(const Node *n, const char *which) {
+    if (n->kind == N_NAME) return n->n == 1 && is_same(str(n), which);
+    if (n->kind == N_INDEX) return says(n->kid[0], which); /* what is in there speaks of another list */
     if (n->kind == N_QUOTE) return false;
     for (int i = n->kind == N_NAMED || (n->kind == N_CALL && n->kid[0]->kind == N_NAME); i < n->n; i++)
-        if (says_last(n->kid[i])) return true;
+        if (says(n->kid[i], which)) return true;
     return false;
 }
+static bool says_last(const Node *n) { return says(n, "last") || says(n, "first"); }
 /* The name stays until the caller puts l->env back. which: the how-manieth of `many` places this is, for a grid */
 static void say_last(L *l, const Node *n, Atom xs, int which, int many) {
-    if (!says_last(n)) return;
-    const Bind *b = find(l->env, "last");
+    const Bind *b = find(l->env, "first");
+    if (says(n, "first") && (!b || b->ours)) {
+        bind_atom(l, "first", coerce(l, n, whole(l, 0), l->fn->proven ? &ly_type[T_I32] : INT));
+        l->env->ours = true;
+    }
+    if (!says(n, "last")) return;
+    b = find(l->env, "last");
     if (b && !b->ours) return;
     const int shape = xs.type && xs.type->kind == T_STRUCT ? field_of(xs.type, "shape") : -1;
     Atom z;
@@ -273,5 +279,5 @@ static Atom part_of(L *l, const Node *n, Atom xs, Type *want) {
     }
     l->env = env;
     l->via = l->g->base;
-    return call(l, n, "part", v, NULL, s.by ? 2 : 3, want, true);
+    return call(l, n, "slice", v, NULL, s.by ? 2 : 3, want, true);
 }

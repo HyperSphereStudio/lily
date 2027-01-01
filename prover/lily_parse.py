@@ -1,4 +1,4 @@
-"""Lily grammar prototype (step 2): source text -> syntax tree, and back in either block style.
+"""Lily grammar prototype (step 2): source text -> syntax tree, and back.
 Throwaway code for testing the grammar, not the compiler's real front end."""
 
 import re, sys
@@ -14,7 +14,7 @@ TOKEN = re.compile(
 BINARY = [["|>"], ["or"], ["and"], ["COMPARE"], ["..", "..<"], ["+", "-", ".+", ".-"], ["*", "/", "%", ".*", "./"]]
 COMPARE = ("==", "!=", "<", "<=", ">", ">=", "in")
 MARKS = ("public", "open", "extend", "proven")
-OPERATORS = {"+", "-", "*", "/", "%", "^", ".+", ".-", ".*", "./", ".^", *COMPARE[:-1]}
+OPERATORS = {"+", "-", "*", "/", "%", "^", ".+", ".-", ".*", "./", ".^", "and", "or", "not", *COMPARE}
 
 
 class LilyError(Exception):
@@ -22,10 +22,10 @@ class LilyError(Exception):
 
 
 class Tok:
-    __slots__ = "kind val line in_brace".split()
+    __slots__ = "kind val line".split()
 
-    def __init__(s, kind, val, line, in_brace=False):
-        s.kind, s.val, s.line, s.in_brace = kind, val, line, in_brace
+    def __init__(s, kind, val, line):
+        s.kind, s.val, s.line = kind, val, line
 
     def __repr__(s):
         return f"{s.kind}:{s.val}"
@@ -71,11 +71,11 @@ def value_end(s, i, deep):
 
 
 def lex(src):
-    """Tokens with layout. Inside ( ) and [ ] newlines mean nothing. Inside { } they only separate
-    statements. Elsewhere indentation gives INDENT and DEDENT."""
+    """Tokens with layout. Inside ( ) and [ ] newlines mean nothing. Elsewhere indentation gives INDENT
+    and DEDENT."""
     out, levels, brackets, pos, line = [], [0], [], 0, 1
     fresh, col = True, 0
-    closes = {")": "(", "]": "[", "}": "{"}
+    closes = {")": "(", "]": "["}
     while pos < len(src):
         e = text_end(src, pos, 0) if src[pos] == '"' else 0
         if e:
@@ -85,6 +85,8 @@ def lex(src):
             if not m:
                 fail(line, f"unexpected character {src[pos]!r}")
             kind, val, pos = m.lastgroup, m.group(), m.end()
+            if val in ("{", "}", ";"):
+                fail(line, "a block is ':' and indented lines, one step per line")
         if kind == "ws":
             if fresh:
                 if "\t" in val and not brackets:
@@ -97,25 +99,23 @@ def lex(src):
             line += 1
             fresh, col = True, 0
             continue
-        inner = brackets[-1][0] if brackets else None
-        if fresh and out and inner not in ("(", "["):
-            joins = val in (".", "|>", "where", "or", "and") and (inner == "{" or col > levels[-1])
+        if fresh and out and not brackets:
+            joins = val in (".", "|>", "where", "or", "and") and col > levels[-1]
             if not joins:
-                if out[-1].kind != "NL" and not (inner == "{" and out[-1].val == "{"):
-                    out.append(Tok("NL", "newline", line, inner == "{"))
-                if inner is None:
-                    if col > levels[-1]:
-                        levels.append(col)
-                        out.append(Tok("INDENT", "indent", line))
-                    while col < levels[-1]:
-                        levels.pop()
-                        out.append(Tok("DEDENT", "dedent", line))
-                    if col != levels[-1]:
-                        fail(line, "this indentation matches no open block")
+                if out[-1].kind != "NL":
+                    out.append(Tok("NL", "newline", line))
+                if col > levels[-1]:
+                    levels.append(col)
+                    out.append(Tok("INDENT", "indent", line))
+                while col < levels[-1]:
+                    levels.pop()
+                    out.append(Tok("DEDENT", "dedent", line))
+                if col != levels[-1]:
+                    fail(line, "this indentation matches no open block")
         elif fresh and not out and col:
             fail(line, "the first line must not be indented")
         fresh = False
-        if val in "([{" and kind == "op":
+        if val in "([" and kind == "op":
             brackets.append((val, line))
         elif val in closes and kind == "op":
             if not brackets:
@@ -123,7 +123,7 @@ def lex(src):
             b, at = brackets.pop()
             if b != closes[val]:
                 fail(line, f"'{val}' does not match '{b}' opened on line {at}")
-        out.append(Tok("kw" if val in KEYWORDS and kind == "name" else kind, val, line, inner == "{"))
+        out.append(Tok("kw" if val in KEYWORDS and kind == "name" else kind, val, line))
     if brackets:
         fail(brackets[-1][1], f"'{brackets[-1][0]}' is never closed")
     out.append(Tok("NL", "newline", line))
@@ -186,37 +186,22 @@ class Parser:
         return ("program", out)
 
     def end(s):
-        if s.kind("NL") or s.take(";"):
-            while s.kind("NL") or s.take(";"):
+        if s.kind("NL"):
+            while s.kind("NL"):
                 pass
             return
-        if s.t[s.i - 1].kind == "DEDENT" or s.at("}") or s.tok.kind in ("DEDENT", "EOF"):
+        if s.t[s.i - 1].kind == "DEDENT" or s.tok.kind in ("DEDENT", "EOF"):
             return
         fail(s.tok.line, f"expected the end of the statement, found {s.tok.val!r}")
 
-    def body(s, item):  # one block, whichever way it is written
+    def body(s, item):  # one block
         line, out = s.tok.line, []
-        if s.take("{"):
-            while s.kind("NL") or s.take(";"):
-                pass
-            while not s.take("}"):
-                out.append(item())
-                s.end()
-            return out
-        s.need(":", " or '{' to open a block")
+        s.need(":", " to open a block")
         if s.tok.kind != "NL":
             return [item()]  # one statement on the same line
-        braces = s.tok.in_brace
         s.i += 1
         if not s.kind("INDENT"):
-            fail(
-                line,
-                (
-                    "inside braces, a block of several lines needs braces too"
-                    if braces
-                    else "expected an indented block after ':'"
-                ),
-            )
+            fail(line, "expected an indented block after ':'")
         while not s.kind("DEDENT"):
             out.append(item())
             s.end()
@@ -270,21 +255,21 @@ class Parser:
                 on.append(("name", s.name()))
                 while s.take(","):
                     on.append(("name", s.name()))
-            return ("context", n, on, s.block() if s.at(":", "{") else None)
+            return ("context", n, on, s.block() if s.at(":") else None)
         lib = s.soft("library") and s.peek().kind == "name"
         if lib or s.at("type", "concept", "claim"):
             k = s.tok.val
             s.i += 1
             head = s.postfix()
             w = s.where()
-            b = s.value() if s.take("=") else s.block() if s.at(":", "{") else None
+            b = s.value() if s.take("=") else s.block() if s.at(":") else None
             return (k, marks, head, w, b)
         if s.take("while"):
             c = s.expr()
             w = s.where()
             return ("while", c, s.block(), w)
         if s.take("return"):
-            return ("return", None if s.tok.kind == "NL" or s.at("}", ";") else s.expr())
+            return ("return", None if s.tok.kind == "NL" else s.expr())
         if s.at("break", "continue"):
             return (s.take("break", "continue"),)
         if s.at("var") and s.peek().kind == "name" and s.peek(2).val == ":":
@@ -305,7 +290,7 @@ class Parser:
         if defines(e) and (marks or typed(e) or s.at("->", "where", "=", ":", "{")):
             ret = s.expr() if s.take("->") else None
             w = s.where()
-            b = s.value() if s.take("=") else s.block() if s.at(":", "{") else None
+            b = s.value() if s.take("=") else s.block() if s.at(":") else None
             return ("define", marks + ["extend"] if order and b else marks, e, ret, w, b)
         op = s.take("=", "+=", "-=", "*=", "/=")
         if op:
@@ -327,9 +312,9 @@ class Parser:
             if s.at("return", "break", "continue"):
                 l = ("try", l, [(None, [], ("block", [s.stmt()]))], None)
                 continue
-            h = None if s.at(":", "{") else s.binary(0)
+            h = None if s.at(":") else s.binary(0)
             if h is None or (
-                s.at(":", "{") and (h[0] in ("call", "named") or (h[0] == "name" and h[1] not in ("true", "false")))
+                s.at(":") and (h[0] in ("call", "named") or (h[0] == "name" and h[1] not in ("true", "false")))
             ):
                 l = ("try", l, [(h, [], s.block())], None)
             else:
@@ -337,7 +322,7 @@ class Parser:
         return ("arrow", l, s.expr()) if arrow and s.take("->") else l
 
     def lam(s, ps):
-        return ("lambda", ps, s.block() if s.at("{") else s.expr())
+        return ("lambda", ps, s.expr())
 
     def binary(s, lvl):
         if lvl == len(BINARY):
@@ -376,7 +361,7 @@ class Parser:
             s.i += 1
             return ("unary", "any", s.unary())
         for k in ("-", "try", "var"):
-            if not (k == "try" and s.peek().val in (":", "{")) and s.take(k):
+            if not (k == "try" and s.peek().val == ":") and s.take(k):
                 return ("unary", k, s.unary())
         l = s.postfix()
         o = s.take("^", ".^")
@@ -402,7 +387,7 @@ class Parser:
     def args(s, close):
         out = []
         while not s.take(close):
-            if s.tok.kind == "op" and s.tok.val in OPERATORS and s.peek().val in (",", close):
+            if s.tok.kind in ("op", "kw") and s.tok.val in OPERATORS and s.peek().val in (",", close):
                 out.append(("operator", s.tok.val))
                 s.i += 1
             elif s.tok.kind == "name" and s.peek().val == ":":
@@ -423,7 +408,7 @@ class Parser:
                 names = [("tuple", s.args(")"))]
             else:
                 names = [("name", s.name())]
-            while s.at(",") and s.t[s.i + 2].val in (",", "in", ":", "{"):
+            while s.at(",") and s.t[s.i + 2].val in (",", "in", ":"):
                 s.i += 1
                 names.append(("name", s.name()))
             groups.append((names, s.expr() if s.take("in") else None))
@@ -521,7 +506,7 @@ class Parser:
                     break
                 if not s.take("catch"):
                     break
-                p = None if s.at(":", "{") else s.expr()
+                p = None if s.at(":") else s.expr()
                 arms.append((p, s.where(), s.block()))
             return ("try", b, arms, last)
         if s.take("match"):
@@ -532,8 +517,6 @@ class Parser:
                 s.need(")")
                 return ("quote", e)
             return ("quote", s.block())
-        if s.at("{"):
-            fail(t.line, "braces only hold blocks; use [ ] for lists or name(...) for records")
         fail(t.line, f"expected a value, found {t.val!r}")
 
     def arm(s):
@@ -565,21 +548,18 @@ def parse(src):
 
 
 class Printer:
-    """style 'indent' or 'braces'. Inside ( ) an indented block is impossible, so braces are used there."""
-
-    def __init__(s, style):
-        s.style = style
+    """Inside ( ) a block has one step, so that it goes on the same line."""
 
     def lines(s, xs, f, d, inl):
-        i = s.style == "indent" and not inl
-        body = "".join("    " * (d + 1) + f(x, d + 1, not i) + "\n" for x in xs)
-        return ":\n" + body.rstrip("\n") if i else " {\n" + body + "    " * d + "}"
+        if inl and len(xs) == 1:
+            return ": " + f(xs[0], d, True)
+        return ":\n" + "\n".join("    " * (d + 1) + f(x, d + 1, False) for x in xs)
 
     def block(s, b, d, inl):
         return s.lines(b[1], s.stmt, d, inl)
 
     def program(s, p):
-        return "\n".join(s.stmt(x, 0, s.style == "braces") for x in p[1]) + "\n"
+        return "\n".join(s.stmt(x, 0, False) for x in p[1]) + "\n"
 
     def args(s, xs, d):
         return ", ".join(s.e(x, d, True) for x in xs)
@@ -691,7 +671,7 @@ class Printer:
             return "not " + s.w(x[1], d)
         if k == "lambda":
             h = x[1][0][1] if len(x[1]) == 1 and x[1][0][0] == "name" else "(" + s.args(x[1], d) + ")"
-            return h + " =>" + (s.block(x[2], d, True) if x[2][0] == "block" else " " + s.e(x[2], d, True))
+            return h + " =>" + " " + s.e(x[2], d, True)
         if k in ("for", "for each", "for all"):
             return (
                 k
@@ -701,11 +681,11 @@ class Printer:
                 + s.block(x[2], d, inl)
             )
         if k == "if":
-            gap = "\n" + "    " * d if s.style == "indent" and not inl else " "
+            gap = "\n" + "    " * d if not inl else " "
             out = (gap + "else ").join("if " + s.e(c, d, True) + s.block(b, d, inl) for c, b in x[1])
             return out + (gap + "else" + s.block(x[2], d, inl) if x[2] else "")
         if k == "try" and x[1][0] == "block":
-            gap = "\n" + "    " * d if s.style == "indent" and not inl else " "
+            gap = "\n" + "    " * d if not inl else " "
             arms = "".join(
                 gap + "catch" + (" " + s.pattern(p, d) if p else "") + s.where(w, d) + s.block(b, d, inl)
                 for p, w, b in x[2]
@@ -734,8 +714,8 @@ class Printer:
         raise ValueError(k)
 
 
-def show(tree, style):
-    return Printer(style).program(tree)
+def show(tree):
+    return Printer().program(tree)
 
 
 if __name__ == "__main__":

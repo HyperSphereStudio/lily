@@ -45,7 +45,11 @@ static void as_a_call(P *p) {
 }
 static void need(P *p, const char *s) {
     if (!at(p, s)) as_a_call(p);
-    if (!take(p, s)) FAIL(p, "I was hoping for '%s' here, but found '%s'", s, cur(p)->text);
+    if (take(p, s)) return;
+    if (p->i && cur(p)->line > p->t[p->i - 1].line && (!strcmp(s, ")") || !strcmp(s, "]")))
+        FAIL(p, "I was hoping for a ',' or '%s' here, but found '%s'. Inside ( ) and [ ] a block has room for one step; a longer one goes before this line, with a name for its result",
+             s, cur(p)->text);
+    FAIL(p, "I was hoping for '%s' here, but found '%s'", s, cur(p)->text);
 }
 static Node *mk(P *p, const Tok *t, NodeKind k, int n, Node *a, Node *b, Node *c, Node *d) {
     switch (n) {
@@ -128,51 +132,41 @@ static void habit(P *p) {
     }
 }
 static void end(P *p) {
-    if (take_kind(p, K_NL) || take(p, ";")) {
-        while (take_kind(p, K_NL) || take(p, ";")) {}
+    if (take_kind(p, K_NL)) {
+        while (take_kind(p, K_NL)) {}
         return;
     }
-    if (after_block(p) || at(p, "}") || cur(p)->kind == K_DEDENT || cur(p)->kind == K_EOF) return;
+    if (after_block(p) || cur(p)->kind == K_DEDENT || cur(p)->kind == K_EOF) return;
     habit(p);
     if (at(p, "=")) FAIL(p, "one '=' gives a name its value, and there is one already; to compare, write '=='");
     as_a_call(p);
     FAIL(p, "this line seemed finished, but then I found '%s'", cur(p)->text);
 }
-/* One block, whichever way it is written: braces, indentation, or a single statement after ':' */
+/* One block: indented lines, or a single statement after ':' */
 static Node *body(P *p, Node *(*item)(P *)) {
     Tok *t = cur(p);
     Node *out = N0(N_LIST);
-    if (take(p, "{")) {
-        while (take_kind(p, K_NL) || take(p, ";")) {}
-        while (!take(p, "}")) {
-            node_add(p->ly, out, item(p));
-            end(p);
-        }
-        return out;
-    }
     if (at(p, "=")) FAIL(p, "'=' gives a name its value; to compare, write '=='");
     if (!take(p, ":")) {
         habit(p);
         if (p->i && p->t[p->i - 1].kind == K_WORD) FAIL(p, "'%s' needs a ':' after it", p->t[p->i - 1].text);
-        FAIL(p, "a block starts with ':' or '{', but I found '%s'", t->text);
+        FAIL(p, "a block starts with ':', but I found '%s'", t->text);
     }
     if (cur(p)->kind != K_NL) {
         node_add(p->ly, out, item(p));
         return out;
     }
-    bool braces = cur(p)->in_brace;
     p->i++;
     if (!take_kind(p, K_INDENT))
         ly_fail(p->ly, t->line, t->col,
-                braces ? "inside braces, a block of several lines needs braces of its own"
-                       : "the lines after ':' need to be indented, so I can tell they belong to it");
+                "the lines after ':' need to be indented, so I can tell they belong to it");
     while (!take_kind(p, K_DEDENT)) {
         node_add(p->ly, out, item(p));
         end(p);
     }
     return out;
 }
-static bool opens_at(P *p, int k) { return is(ahead(p, k), ":") || is(ahead(p, k), "{"); }
+static bool opens_at(P *p, int k) { return is(ahead(p, k), ":"); }
 static Node *block(P *p) {
     Tok *t = cur(p);
     return N1(N_BLOCK, body(p, stmt));
@@ -234,7 +228,7 @@ static Node *stmt_inner(P *p) {
             do node_add(ly, on, N1(N_NAME, name_str(p)));
             while (take(p, ","));
         }
-        return N3(N_CONTEXT, name, on, at(p, ":") || at(p, "{") ? block(p) : NULL);
+        return N3(N_CONTEXT, name, on, at(p, ":") ? block(p) : NULL);
     }
     const bool lib = soft(p, "library") && ahead(p, 1)->kind == K_NAME; /* library m: */
     NodeKind k = lib                ? N_LIBRARY
@@ -245,7 +239,7 @@ static Node *stmt_inner(P *p) {
     if (k != N_NONE) {
         p->i++;
         Node *head = postfix(p), *w = where(p);
-        Node *b = take(p, "=") ? value(p) : at(p, ":") || at(p, "{") ? block(p) : NULL;
+        Node *b = take(p, "=") ? value(p) : at(p, ":") ? block(p) : NULL;
         return N4(k, marks, head, w, b);
     }
     if (take(p, "while")) {
@@ -253,7 +247,7 @@ static Node *stmt_inner(P *p) {
         Node *b = block(p);
         return N3(N_WHILE, c, b, w);
     }
-    if (take(p, "return")) return N1(N_RETURN, cur(p)->kind == K_NL || at(p, "}") || at(p, ";") ? NULL : expr(p));
+    if (take(p, "return")) return N1(N_RETURN, cur(p)->kind == K_NL ? NULL : expr(p));
     if (take(p, "break")) return N0(N_BREAK);
     if (take(p, "continue")) return N0(N_CONTINUE);
     if (at(p, "var") && ahead(p, 1)->kind == K_NAME && is(ahead(p, 2), ":")) {
@@ -279,9 +273,9 @@ static Node *stmt_inner(P *p) {
         e = N2(N_CALL, N1(N_NAME, STR(first ? "before" : "same")), e->kid[1]);
     }
     if ((e->kind == N_CALL || typed(e)) &&
-        (marks->n || typed(e) || at(p, "->") || at(p, "where") || at(p, "=") || at(p, ":") || at(p, "{"))) {
+        (marks->n || typed(e) || at(p, "->") || at(p, "where") || at(p, "=") || at(p, ":"))) {
         Node *ret = take(p, "->") ? expr(p) : NULL, *w = where(p);
-        Node *b = take(p, "=") ? value(p) : at(p, ":") || at(p, "{") ? block(p) : NULL;
+        Node *b = take(p, "=") ? value(p) : at(p, ":") ? block(p) : NULL;
         if (order && b) node_add(ly, marks, STR("extend"));
         return node_new(ly, N_DEFINE, t->line, t->col, 5, marks, e, ret, w, b);
     }
@@ -302,11 +296,10 @@ static Node *stmt(P *p) {
 
 /* ---- expressions */
 static Node *lambda(P *p, const Tok *t, Node *params) {
-    Node *b = at(p, "{") ? block(p) : expr(p);
-    return N2(N_LAMBDA, params, b);
+    return N2(N_LAMBDA, params, expr(p));
 }
 /* What follows 'catch' after a value: another value; return, break or continue; or a name (or pattern) and a block. */
-static bool opens(P *p) { return at(p, ":") || at(p, "{"); }
+static bool opens(P *p) { return at(p, ":"); }
 static bool pattern(const Node *e) {
     return (e->kind == N_NAME && strcmp(e->kid[0]->text, "true") && strcmp(e->kid[0]->text, "false")) ||
            e->kind == N_CALL || e->kind == N_NAMED;
@@ -401,7 +394,7 @@ static Node *unary(P *p) {
         return n;
     }
     for (int i = 0; i < 3; i++)
-        if (!(i == 1 && (is(ahead(p, 1), ":") || is(ahead(p, 1), "{"))) && take(p, marks[i])) {
+        if (!(i == 1 && (is(ahead(p, 1), ":"))) && take(p, marks[i])) {
             enter(p);
             Node *n = N2(N_UNARY, STR(marks[i]), unary(p));
             leave(p);
@@ -417,7 +410,7 @@ static Node *unary(P *p) {
 }
 static Node *args(P *p, const char *close) {
     static const char *const ops[] = {"+",  "-",  "*",  "/",  "%", "^",  ".+", ".-", ".*",
-                                      "./", ".^", "==", "!=", "<", "<=", ">",  ">="};
+                                      "./", ".^", "==", "!=", "<", "<=", ">",  ">=", "and", "or", "not", "in"};
     Tok *t = cur(p);
     Node *out = N0(N_LIST);
     while (!take(p, close)) {
@@ -425,7 +418,7 @@ static Node *args(P *p, const char *close) {
         Node *a = NULL;
         if (at(p, "var") && ahead(p, 1)->kind == K_NAME && is(ahead(p, 2), ":"))
             FAIL(p, "almost: 'var' goes with the type, as in %s: var Int", ahead(p, 1)->text);
-        if (t->kind == K_OP && (is(ahead(p, 1), ",") || is(ahead(p, 1), close)))
+        if ((t->kind == K_OP || t->kind == K_WORD) && (is(ahead(p, 1), ",") || is(ahead(p, 1), close)))
             for (size_t i = 0; i < sizeof ops / sizeof *ops; i++)
                 if (!a && at(p, ops[i])) {
                     a = N1(N_OPERATOR, STR(ops[i]));
@@ -464,7 +457,7 @@ static Node *loop(P *p, const Tok *t, NodeKind k) {
         Node *names = N0(N_LIST);
         node_add(p->ly, names, take(p, "(") ? N1(N_TUPLE, args(p, ")")) : N1(N_NAME, name_str(p)));
         while (at(p, ",") &&
-               (is(ahead(p, 2), ",") || is(ahead(p, 2), "in") || is(ahead(p, 2), ":") || is(ahead(p, 2), "{"))) {
+               (is(ahead(p, 2), ",") || is(ahead(p, 2), "in") || is(ahead(p, 2), ":"))) {
             p->i++;
             node_add(p->ly, names, N1(N_NAME, name_str(p)));
         }
@@ -589,7 +582,6 @@ static Node *primary(P *p) {
         }
         return N1(N_QUOTE, block(p));
     }
-    if (at(p, "{")) FAIL(p, "braces hold blocks of steps; use [ ] for a list, or name(...) for a value with fields");
     if (t->kind == K_WORD)
         FAIL(p, "a value goes here, but '%s' is one of my own words; if it was meant as a name, please pick another",
              t->text);

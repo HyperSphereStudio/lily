@@ -81,7 +81,7 @@ public convolve(a: Grid[Real], b: Grid[Real]) -> Grid[Real]:
     shape = for d in indices(a.shape): a.shape[d] + b.shape[d] - 1
     big = map(n => nextpower(n), shape)
     c = inversefft(map((x, y) => x * y, fft(widened(a, big)), fft(widened(b, big))))
-    part(map(z => z.re, c), for n in shape: 0, shape)
+    slice(map(z => z.re, c), for n in shape: 0, shape)
 widened(g: Grid[Real], shape: Array[Int]) -> Grid[Real] = build(shape, at => if inside(at, g.shape): g[at] else: 0.0)
 inside(at: Array[Int], shape: Array[Int]) -> Bool:
     for d in indices(at):
@@ -89,4 +89,4 @@ inside(at: Array[Int], shape: Array[Int]) -> Bool:
     true
 # fades both ends out, so that a cut-off signal does not smear its spectrum
 public hann(n: Int) -> Array[Real] = for k in 0..<n: 0.5 - 0.5 * cos(2.0 * pi * Real(k) / Real(max(n - 1, 1)))
-public powerspectrum(xs: Array[Real]) -> Array[Real] = for z in part(fft(xs), 0, size(xs) / 2 + 1): (z.re * z.re + z.im * z.im) / Real(size(xs))
+public powerspectrum(xs: Array[Real]) -> Array[Real] = for z in slice(fft(xs), 0, size(xs) / 2 + 1): (z.re * z.re + z.im * z.im) / Real(size(xs))

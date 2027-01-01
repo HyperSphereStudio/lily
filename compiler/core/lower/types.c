@@ -426,25 +426,32 @@ static Type *make_choice(L *l, const Node *at, Type **alt, int n, const char *na
     PUSH(a, l->g->m->structs, l->g->m->nstruct, l->g->m->capstruct, t);
     return t;
 }
-static int parts(const Node *n, const Node **out, int k, int most) { /* A or B or C -> A, B, C */
+static int parts_of_or(const Node *n, const Node **out, int k, int most) {
     if (n->kind == N_BINARY && is_same(n->kid[0]->text, "or")) {
-        k = parts(n->kid[1], out, k, most);
+        k = parts_of_or(n->kid[1], out, k, most);
         n = n->kid[2];
     }
     if (k < most) out[k] = n;
     return k + 1;
 }
+/* A or B or C -> A, B, C. none goes last wherever it stands, so Int?, Int or none, and none or Int are one type */
+static int parts(const Node *n, const Node **out, int k, int most) {
+    k = parts_of_or(n, out, k, most);
+    for (int i = 0; i + 1 < k && k <= most; i++)
+        if (is_name(out[i], "none")) {
+            const Node *none = out[i];
+            memmove(out + i, out + i + 1, (size_t)(k - i - 1) * sizeof *out);
+            out[k - 1] = none;
+            break;
+        }
+    return k;
+}
 static Type *resolve_choice(L *l, const Node *n, bool must) {
     Type *t[256];
     const Node *p[256];
-    int k = 1;
-    if (n->kind == N_MAYBE) {
-        p[0] = n->kid[0];
-        t[1] = &ly_none;
-    } else {
-        k = parts(n, p, 0, 256);
-        if (k > 256) AT(l, n, "a choice can have at most 200 parts");
-    }
+    int k = parts(n->kind == N_MAYBE ? n->kid[0] : n, p, 0, 256); /* (A or B)? is A, B or none */
+    if (k > 200) AT(l, n, "a choice can have at most 200 parts");
+    if (n->kind == N_MAYBE) t[k] = &ly_none;
     for (int i = 0; i < k; i++)
         if (!(t[i] = !i && is_name(p[i], "nothing") ? NOTHING : resolve(l, p[i], must))) return NULL;
     return make_choice(l, n, t, k + (n->kind == N_MAYBE), NULL, NULL);
@@ -552,10 +559,9 @@ static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
     }
     if (has_letter(l, p) && (p->kind == N_MAYBE || p->kind == N_BINARY)) { /* T or E, with unknowns in it */
         const Node *q[256];
-        int n = p->kind == N_MAYBE ? 1 : parts(p, q, 0, 256);
-        if (p->kind == N_MAYBE) q[0] = p->kid[0];
+        int n = parts(p->kind == N_MAYBE ? p->kid[0] : p, q, 0, 256);
         if (!can_fail(t) || n > 256 || t->nfield != n + (p->kind == N_MAYBE) ||
-            (p->kind == N_MAYBE && t->ftype[1] != &ly_none))
+            (p->kind == N_MAYBE && t->ftype[n] != &ly_none))
             return -1;
         for (int i = 0; i < n; i++)
             if (fits(l, q[i], t->ftype[i], env) < 0) return -1;

@@ -11,7 +11,7 @@ SAY = r"""name = "Zoë"
 greet(who: Text) = "hello, {who}"
 var t = greet(name) + "!"
 t += " again"
-print(t, size(name), letters(name), part(name, 1, 3))
+print(t, size(name), letters(name), slice(name, 1, 3))
 print(split("a,b,,c", ","), size(split("a,b,,c", ",")), lines("x\ny\n"), trim("  hi \n"), replace("aXbX", "X", "--"))
 print(find("héllo", "l"), find("abc", "z"), contains("abc", "bc"), startswith("abc", "ab"), endswith("abc", "abc"), repeated("ab", 3))
 type P:

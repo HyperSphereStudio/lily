@@ -156,7 +156,7 @@ heardwide(n: Int) -> Array[u16]:               # what a person typed on Windows;
     var units = filled(n, u16(0))
     var got: u32 = 0
     if kernel32.ReadConsoleW(keyboard(), var units, u32(n), var got, nowhere) == 0: return []
-    part(units, 0, Int(got))
+    slice(units, 0, Int(got))
 nextbyte() -> Int:
     if not iskeyboard(): return Int(c.getchar())
     var raw = [u8(0)]
@@ -195,7 +195,7 @@ pasted() -> Text:                               # everything up to the mark that
         c = nextpoint()
         if c < 0: break
         add(got, if c == 13: "\n" else: letter(c))
-        if c == 126 and size(got) >= 6 and part(got, size(got) - 6, size(got)) == end: return join(part(got, 0, size(got) - 6), "")
+        if c == 126 and size(got) >= 6 and slice(got, size(got) - 6, size(got)) == end: return join(slice(got, 0, size(got) - 6), "")
     join(got, "")
 heardkey() -> Key:
     b = nextpoint()
@@ -227,21 +227,21 @@ public ask(question: Text) -> Text?:
     raw = bytes(line)
     var n = size(raw)
     while n > 0 and (raw[n - 1] == 10 or raw[n - 1] == 13): n -= 1
-    Text.words(part(raw, 0, n))
+    Text.words(slice(raw, 0, n))
 typedline() -> Text:                           # with its end, so that an empty line is not the same as no line
     if iswindows():
         var found: Array[u16] = []
-        while size(found) == 0 or last(found) != 10:
+        while size(found) == 0 or found[last] != 10:
             more = heardwide(1024)
             if size(more) == 0: break
             found = join(found, more)
         return read(Text, found)
     var found: Array[u8] = []
-    while size(found) == 0 or last(found) != 10:
+    while size(found) == 0 or found[last] != 10:
         var raw = filled(4096, u8(0))
         n = Int(c.read(0, var raw, 4096))
         if n < 1: break
-        found = join(found, part(raw, 0, n))
+        found = join(found, slice(raw, 0, n))
     Text.words(found)
 nextline() -> Text:                            # the same from a file
     var found: Array[u8] = []
@@ -249,7 +249,7 @@ nextline() -> Text:                            # the same from a file
         var raw = filled(4096, u8(0))
         if c.scanf("%4095[^\n]", var raw) == 1:
             n = find(b => b == 0, raw) catch 0
-            found = join(found, part(raw, 0, n))
+            found = join(found, slice(raw, 0, n))
             if n == 4095: continue
         c = c.getchar()
         if c < 0: break
@@ -274,8 +274,8 @@ draw(d: var Draft, question: Text, asks: Int):
     moveright(before % columns)
     d.row = before / columns
 backword(d: var Draft):
-    while size(d.left) > 0 and last(d.left) == " ": d.left = part(d.left, 0, size(d.left) - 1)
-    while size(d.left) > 0 and last(d.left) != " ": d.left = part(d.left, 0, size(d.left) - 1)
+    while size(d.left) > 0 and d.left[last] == " ": d.left = slice(d.left, 0, size(d.left) - 1)
+    while size(d.left) > 0 and d.left[last] != " ": d.left = slice(d.left, 0, size(d.left) - 1)
 # A line that can be edited: the arrow keys, Home and End, Delete, and up and down for the lines in `history`, the newest last.
 # What is pasted comes back at once, even if it has many lines.
 public editline(question: Text, history: Array[Text]) -> Line:
@@ -306,14 +306,14 @@ public editline(question: Text, history: Array[Text]) -> Line:
                     if not contains(d.left, "\n"):
                         draw(var d, question, asks)
                         break
-            Back: if size(d.left) > 0: d.left = part(d.left, 0, size(d.left) - 1)
-            Delete: if size(d.right) > 0: d.right = part(d.right, 1, size(d.right))
+            Back: if size(d.left) > 0: d.left = slice(d.left, 0, size(d.left) - 1)
+            Delete: if size(d.right) > 0: d.right = slice(d.right, 1, size(d.right))
             Left: if size(d.left) > 0:
-                d.right = join([last(d.left)], d.right)
-                d.left = part(d.left, 0, size(d.left) - 1)
+                d.right = join([d.left[last]], d.right)
+                d.left = slice(d.left, 0, size(d.left) - 1)
             Right: if size(d.right) > 0:
                 add(d.left, d.right[0])
-                d.right = part(d.right, 1, size(d.right))
+                d.right = slice(d.right, 1, size(d.right))
             Home:
                 d.right = join(d.left, d.right)
                 d.left = []
@@ -337,7 +337,7 @@ public editline(question: Text, history: Array[Text]) -> Line:
                     break
                 if c == "d":
                     if size(d.left) + size(d.right) == 0: break
-                    if size(d.right) > 0: d.right = part(d.right, 1, size(d.right))
+                    if size(d.right) > 0: d.right = slice(d.right, 1, size(d.right))
                 if c == "a":
                     d.right = join(d.left, d.right)
                     d.left = []

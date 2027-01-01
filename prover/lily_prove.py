@@ -17,7 +17,7 @@ RANGE = {
 FLOATS = ("f32", "f64")
 EXACT = ("field", ("name", "arithmetic"), "exact")
 TIMEOUT = 20000
-text = lambda e: Printer("braces").e(e, 0, True)
+text = lambda e: Printer().e(e, 0, True)
 
 
 class Refused(Exception):

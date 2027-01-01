@@ -105,8 +105,8 @@ static void check_name(const Lexer *x, const char *s, size_t n, int col) {
                 "in a name",
                 (unsigned)other);
 }
-static void push(Lexer *x, TokKind k, const char *text, int col, bool in_brace, int n, char level) {
-    Tok t = {k, text, x->line, col, in_brace, n, level};
+static void push(Lexer *x, TokKind k, const char *text, int col, int n, char level) {
+    Tok t = {k, text, x->line, col, n, level};
     PUSH(x->ly->scratch, x->out, x->n, x->cap, t);
 }
 static size_t number(const Lexer *x) {
@@ -242,12 +242,15 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
                 if (x->at + k <= len && !memcmp(src + x->at, ops[i], k)) n = k;
             }
             if (!n) {
-                if (!strchr("-+*/%^<>=.,:;()[]{}@$?", c))
+                if (!strchr("-+*/%^<>=.,:()[]@$?", c))
                     ly_fail(ly, x->line, col,
                             c == '&'    ? "here it's written 'and', not '&&'"
                             : c == '|'  ? "here it's written 'or', not '||'"
                             : c == '!'  ? "here it's written 'not', not '!'"
                             : c == '\'' ? "text goes between double quotes, \"like this\""
+                            : c == ';'  ? "one step per line: what follows the ';' goes on a line of its own"
+                            : c == '{' || c == '}'
+                                ? "a block has no braces here: write ':' and indent the lines that belong to it. A list is [1, 2], and a value with fields is Name(...)"
                                         : "I don't know what to do with '%c' here",
                             c < 32 ? '?' : c);
                 n = 1;
@@ -256,52 +259,47 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
         const Symbol *known = kind == K_NAME || kind == K_OP ? symbol_entry(ly, src + x->at, n) : NULL;
         const char *text = known ? known->text : arena_text(ly->arena, src + x->at, n);
         if (known && kind == K_NAME && known->word) kind = K_WORD;
-        char inner = no ? open[no - 1].c : 0;
-        if (fresh && x->n && inner != '(' && inner != '[') {
+        if (fresh && x->n && !no) {
             static const char *const joining[] = {".", "|>", "where", "or", "and"};
             bool joins = false;
             for (int i = 0; i < 5; i++) joins |= is_same(joining[i], text);
-            joins = joins && (inner == '{' || indent > level[nl - 1]);
+            joins = joins && indent > level[nl - 1];
             if (!joins) {
-                const Tok *last = &x->out[x->n - 1];
-                if (last->kind != K_NL && !(inner == '{' && last->kind == K_OP && last->text[0] == '{'))
-                    push(x, K_NL, "end of line", col, inner == '{', 0, 0);
-                if (!inner) {
-                    if (indent > level[nl - 1]) {
-                        PUSH(ly->arena, level, nl, cl, indent);
-                        push(x, K_INDENT, "indentation", col, false, 0, 0);
-                    }
-                    while (indent < level[nl - 1]) {
-                        nl--;
-                        push(x, K_DEDENT, "end of block", col, false, 0, 0);
-                    }
-                    if (indent != level[nl - 1])
-                        ly_fail(ly, x->line, col,
-                                "this line sits between two blocks; line it up with one of the lines above");
+                if (x->out[x->n - 1].kind != K_NL) push(x, K_NL, "end of line", col, 0, 0);
+                if (indent > level[nl - 1]) {
+                    PUSH(ly->arena, level, nl, cl, indent);
+                    push(x, K_INDENT, "indentation", col, 0, 0);
                 }
+                while (indent < level[nl - 1]) {
+                    nl--;
+                    push(x, K_DEDENT, "end of block", col, 0, 0);
+                }
+                if (indent != level[nl - 1])
+                    ly_fail(ly, x->line, col,
+                            "this line sits between two blocks; line it up with one of the lines above");
             }
         } else if (fresh && !x->n && indent)
             ly_fail(ly, x->line, col, "the first line starts at the left edge, without spaces");
         fresh = false;
-        if (kind == K_OP && n == 1 && strchr("([{", c)) {
+        if (kind == K_OP && n == 1 && strchr("([", c)) {
             struct Open o = {(char)c, x->line, col};
             PUSH(ly->arena, open, no, co, o);
-        } else if (kind == K_OP && n == 1 && strchr(")]}", c)) {
+        } else if (kind == K_OP && n == 1 && strchr(")]", c)) {
             if (!no) ly_fail(ly, x->line, col, "this '%c' has nothing to close; is there one too many?", c);
             struct Open o = open[--no];
-            if (o.c != (c == ')' ? '(' : c == ']' ? '[' : '{'))
+            if (o.c != (c == ')' ? '(' : '['))
                 ly_fail(ly, x->line, col, "this '%c' cannot close the '%c' opened on line %d", c, o.c, o.line);
         }
-        push(x, kind, text, col, inner == '{', (int)n, known ? known->level : 0);
+        push(x, kind, text, col, (int)n, known ? known->level : 0);
         x->at += n;
     }
     if (no)
         ly_fail(ly, open[no - 1].line, open[no - 1].col, "this '%c' is still open at the end; it needs its partner",
                 open[no - 1].c);
     int col = (int)(x->at - x->line_start) + 1;
-    push(x, K_NL, "end of line", col, false, 0, 0);
-    while (nl-- > 1) push(x, K_DEDENT, "end of block", col, false, 0, 0);
-    push(x, K_EOF, "end of file", col, false, 0, 0);
+    push(x, K_NL, "end of line", col, 0, 0);
+    while (nl-- > 1) push(x, K_DEDENT, "end of block", col, 0, 0);
+    push(x, K_EOF, "end of file", col, 0, 0);
     *count = x->n;
     return x->out;
 }

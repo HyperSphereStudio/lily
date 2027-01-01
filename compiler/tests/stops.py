@@ -245,5 +245,23 @@ check(
 r, why = outcome(write('print("a\\x41\\x7e", size("\\x1b\\x00"))'))
 check("a character can be written as its number", r and r[0] == "aA~ 2\n", why or r)
 
+r = sh(CHECKED, "run", write("""type A
+type B:
+    x: Int
+f(n: Int) -> (A or B)?: if n == 0: A else if n == 1: B(7) else: none
+h(t: (T or B)?) = match t:
+    B(x): x
+    none: -1
+    else: -2
+type C = A or none or B
+c: C = none
+print(f(0), f(1), f(2), h(f(0)), h(f(1)), c)
+k(n: Int) -> none or Int: if n > 0: n else: none
+m: Int or none = k(3)
+j: Int? = m
+print(j, k(0))
+"""))
+check("one of several types, or nothing at all", r.returncode == 0 and r.stdout == "A B(x: 7) none -2 7 none\n3 none\n", r.stdout + r.stderr)
+
 if __name__ == "__main__":
     finish()

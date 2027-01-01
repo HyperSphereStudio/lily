@@ -13,10 +13,10 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 
 | Module | What is in it |
 |---|---|
-| base (no `use`) | `copy` for a value of its own; lists, sorting and searching; `Grid[T]` with any number of dimensions: `build`, `permute`, `slice`, `part`, `join`, `tile`, `roll`, `reshape`, `collapse`, `eachline`, `contract`, `outer`, stretching `map`; `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
+| base (no `use`) | `copy` for a value of its own; lists, sorting and searching; `Grid[T]` with any number of dimensions: `build`, `permute`, `slice`, `selectdim`, `join`, `tile`, `roll`, `reshape`, `collapse`, `eachline`, `contract`, `outer`, stretching `map`; `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
 | base, for keys and sets | `Dict`, `dict`, `get`, `remove`, `keys`, `values`, `merge`, `mapvalues`, `counts`, `groupby`; `Set`, `set`, `add`, `union`, `common`, `without`, `issubset`; `map` and `filter` on both; `numbered`, `pairs`, `sortby`, `takelast`, `insert`, `removeat` |
 | `collections` | `Queue` and `Heap`: `queue`, `heap`, `add`, `next`, `take` |
-| base, for text | `letters`, `part`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeated`, `bytes`; `\x1b` for the character with that number; `fixed(x, 2)` for a number with two digits after the dot |
+| base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeated`, `bytes`; `\x1b` for the character with that number; `fixed(x, 2)` for a number with two digits after the dot |
 | base, for reading | `read(Int, "42")`, `read(Real, "2.5")`, `read(Header, bytes)`, `Stream` and `rest` for bytes that are read one thing after another |
 | base, for whole numbers | `bitand`, `bitor`, `bitxor`, `shiftleft`, `shiftright`, `wrapadd`, `wrapmul` |
 | base, for a fixed dot | `Fixed`: real numbers for chips that have only whole ones, with 16 bits after the dot, and `sin`, `exp`, `sqrt` and others made by shifting and adding. `Fixed8`, `Fixed4`, `Fixed2`: from -1 to just below 1 in 8, 4 or 2 bits, for machine learning. `fixed(x)`, `fixed8(x)`, `fixed4(x)`, `fixed2(x)` make them; `nearest(Fixed4, x)` never stops, but takes the closest there is |

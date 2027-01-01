@@ -130,7 +130,7 @@ public warn(t: Text):
     raw = bytes(t + "\n")
     var at = 0
     while at < size(raw):
-        rest = part(raw, at, size(raw))
+        rest = slice(raw, at, size(raw))
         n = if iswindows(): Int(c._write(2, rest, u32(size(rest)))) else: Int(c.write(posix.STDERR, rest, size(rest)))
         if n < 1: break
         at += n

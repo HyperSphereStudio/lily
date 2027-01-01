@@ -37,7 +37,7 @@ public divide(a: Polynomial[T], b: Polynomial[T]) -> Division[T]:
         q = rest[k + d] / b.terms[d]
         quotient[k] = q
         for i in 0..d: rest[k + i] = rest[k + i] - q * b.terms[i]
-    Division(Polynomial(quotient), Polynomial(part(rest, 0, max(d, 1))))
+    Division(Polynomial(quotient), Polynomial(slice(rest, 0, max(d, 1))))
 times(x: T, n: Int) -> T:                     # works for numbers that cannot be mixed with Int
     var out = zero(x)
     for _ in 1..n: out = out + x

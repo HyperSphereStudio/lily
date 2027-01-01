@@ -419,8 +419,7 @@ To see what Lily makes of your program, type `lily core file.lil`. That is the l
 - A line that hands over `var n` cannot use `n` elsewhere in the same expression.
 - A failure is a number and a branch: nothing is allocated or unwound. So `try`, `catch` and `if try` also work on a chip without an operating system.
 - `try:` with several lines, `catch SomeFailure(x):` and `finally:` work as you would expect. `finally` always runs when you leave the block, but not when a mistake stops the program.
-- Blocks can also be written with braces: `if x > 3 { print("big") }`.
 - `x^k` needs a whole `k`, except for real numbers.
 - Dividing whole numbers rounds down. A real number divided by zero gives `inf`.
 - If you leave out the result type, Lily works it out, including every way to fail. For others, write it down: they can then see how it can fail.
-- A library function can be handed over as a value, such as `map(sqrt, xs)`. If several files have one of that name, say which: `base.sqrt`.
+- A library function can be handed over as a value, such as `map(sqrt, xs)`. So can an operator: `fold(+, xs, 0)`, `sort(>, xs)`, and with a name `add2 = (+)`. Each has a named function too: `plus`, `minus`, `times`, `divide`, `modulo`, `pow`, `same`, `different`, `less`, `atmost`, `more`, `atleast`, `both` for `and`, `anyof` for `or`, `opposite` for `not`, and `within` for `in`. If several files have one of that name, say which: `base.sqrt`.

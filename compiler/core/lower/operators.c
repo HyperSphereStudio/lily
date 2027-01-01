@@ -58,6 +58,7 @@ static Atom arithmetic(L *l, const Node *n, const char *o, Atom a, Atom b, Type 
     return op2(l, n, op, t, t, a, b);
 }
 /* x^k is x * x * ... for everything that has *, with a whole k. Only a real number can also have a real one. */
+static bool asked(L *, const Node *, const char *, Atom *, int, Type *, Atom *);
 static Atom power(L *l, const Node *n, Atom a, Atom b, Type *want) {
     bool whole_k = b.type ? is_int(b.type) : b.kind == A_INT;
     if (!special(a.type)) a = settle(l, n->kid[1], a, want ? want : b.type);
@@ -78,6 +79,8 @@ static Atom power(L *l, const Node *n, Atom a, Atom b, Type *want) {
         if (b.type && whole_k) b = op1(l, n->kid[2], O_FROM, a.type, a.type, b);
         return op2(l, n, O_POW, a.type, a.type, a, coerce(l, n->kid[2], b, a.type));
     }
+    Atom both[2] = {a, b}, said;
+    if (!whole_k && special(a.type) && asked(l, n, "pow", both, 2, NULL, &said)) return said; /* a complex number to the power of a real one */
     if (!whole_k)
         AT(l, n, "only a real number can have '%s' as its power; for %s it has to be a whole one", show(l, n->kid[2]),
            type_text(l, a.type));

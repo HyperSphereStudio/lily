@@ -161,7 +161,7 @@ public minimizerough(f, start: Array[Real]) -> Lowest:
         values = pick(copy(values), o)
         if abs(values[n] - values[0]) <= 1e-14 * (abs(values[0]) + 1e-14) and spread(points, n) < 1e-9: break
         middle = for j in 0..<n: sum(for i in 0..<n: points[i * n + j]) / Real(n)
-        worst = part(points, n * n, n * n + n)
+        worst = slice(points, n * n, n * n + n)
         away = 2.0 * middle - worst
         fa = f(away)
         var new = copy(away)
@@ -186,7 +186,7 @@ public minimizerough(f, start: Array[Real]) -> Lowest:
         for j in 0..<n: points[n * n + j] = new[j]
         values[n] = fnew
     best = argmin(values)
-    Lowest(part(points, best * n, best * n + n), values[best])
+    Lowest(slice(points, best * n, best * n + n), values[best])
 spread(points: Array[Real], n: Int) = max(for i in 0..<size(points): abs(points[i] - points[i % n]))
 # the numbers p that bring model(p, x) closest to every y (Levenberg and Marquardt)
 public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:

@@ -38,7 +38,7 @@ static void know_all(L *l, Known **k, const Node *n) {
     for (int i = 0; i < n->n; i++) know_all(l, k, n->kid[i]);
 }
 static bool means_something(L *l, const Known *k, const char *s) {
-    static const char *const own[] = {"true",     "false",   "none",    "pi",     "last",        "nothing",
+    static const char *const own[] = {"true",     "false",   "none",    "pi",     "first", "last",        "nothing",
                                       "_",        "...",     "foreign", "gather", "either",      "leave",
                                       "trail",    "divert",  "stop",    "host",   "writewords", "frombytes",
                                       "tobytes", "shorten", "load",    "store",  "room",   "context"};

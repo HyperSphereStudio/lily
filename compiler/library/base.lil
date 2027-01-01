@@ -17,6 +17,8 @@ public open min(x)
 public open max(x)
 public open pow(x, y)
 public open size(x)
+public open first(x)
+public open last(x)
 public open copy(x)                             # a value of its own, so that changing one leaves the other alone
 extend copy(x: T) -> T = x                      # what a function gives back belongs to whoever called it
 public open sum(x)
@@ -102,8 +104,12 @@ public open scaled(x: f32, by: Real) = x * f32(by)
 public bytes(t: Text) -> Array[u8] = Text.bytes(t)
 (a: Text) + (b: Text) -> Text = "{a}{b}"
 begins(b: u8) = b < 128 or b > 191            # does a letter begin here?
-cut(raw: Array[u8], from: Int, to: Int) -> Text = Text.words(part(raw, from, to))
+cut(raw: Array[u8], from: Int, to: Int) -> Text = Text.words(slice(raw, from, to))
 extend size(x) = size(items(x))                 # whoever has items has a size
+extend first(x) = items(x)[first]               # and a first and a last one, also where x[0] means nothing, as in a set
+extend last(x) = items(x)[last]
+extend first(t: Text) -> Text = letters(t)[first]
+extend last(t: Text) -> Text = letters(t)[last]
 # the bytes of a text in UTF-8, or of a struct as C has it
 public bytes(x: T) -> Array[u8] = tobytes(x)
 extend size(t: Text) -> Int = count(begins, bytes(t))
@@ -116,7 +122,7 @@ public letters(t: Text) -> Array[Text]:
             add(found, cut(raw, start, i))
             start = i
     found
-public part(t: Text, from: Int, to: Int) -> Text:
+public slice(t: Text, from: Int, to: Int) -> Text:
     check(0 <= from and from <= to, "this part lies outside the text")
     raw = bytes(t)
     start = letterat(raw, 0, from)
@@ -150,7 +156,7 @@ public find(t: Text, wanted: Text) -> Int?:
     raw = bytes(t)
     i = nextplace(raw, bytes(wanted), 0)
     if i == size(raw) and size(bytes(wanted)) > 0: return none
-    count(begins, part(raw, 0, i))
+    count(begins, slice(raw, 0, i))
 public contains(t: Text, wanted: Text) -> Bool = wanted == "" or nextplace(bytes(t), bytes(wanted), 0) < size(bytes(t))
 public split(t: Text, by: Text) -> Array[Text]:
     check(by != "", "split needs something to split at; for single letters, say letters")
@@ -166,7 +172,7 @@ public split(t: Text, by: Text) -> Array[Text]:
     found
 public lines(t: Text) -> Array[Text]:
     if t == "": return []
-    split(if endswith(t, "\n"): part(t, 0, size(t) - 1) else: t, "\n")
+    split(if endswith(t, "\n"): slice(t, 0, size(t) - 1) else: t, "\n")
 public join(parts: Array[Text], between: Text) -> Text:
     gather()                                   # what is written from here on becomes a text
     for i in 0..<size(parts):
@@ -357,6 +363,28 @@ powerof(x: T, k: Int) -> T:
     if k == 0: return one(x)
     half = powerof(x, k / 2)
     if k == 1: x else if k % 2 == 0: half * half else: half * half * x
+
+# ---- the operators by name, for handing over and for working on many values at once. fold(+, xs, 0) is fold(plus, xs, 0).
+# x^k is pow(x, k), and a == b is same(a, b). both and anyof work out both sides, where `and` and `or` may stop after the first.
+public plus(a, b) = a + b
+public minus(a, b) = a - b
+public minus(a) = -a
+public times(a, b) = a * b
+public divide(a, b) = a / b
+public modulo(a, b) = a % b
+public different(a, b) -> Bool = a != b
+public less(a, b) -> Bool = a < b               # before(a, b) is the order for sorting, where nan comes last
+public atmost(a, b) -> Bool = a <= b
+public more(a, b) -> Bool = a > b
+public atleast(a, b) -> Bool = a >= b
+public both(a: Bool, b: Bool) -> Bool = a and b
+public anyof(a: Bool, b: Bool) -> Bool = a or b
+public opposite(a: Bool) -> Bool = not a
+public within(x, xs) -> Bool = x in xs          # contains(xs, x), with the sides as they are in `x in xs`
+public range(from, to) = from..to               # and without the end: from..<to
+public range(from, to, by) = from..to by by
+extend at(xs: Array[T], i: Int) -> T = xs[i]
+extend put(xs: var Array[T], i: Int, value: T): xs[i] = value
 
 # ---- whole numbers bit by bit, and arithmetic that starts again at 0 instead of stopping when a number gets too large
 public bitand(a: T, b: T) -> T = T.bitand(a, b)
@@ -562,7 +590,7 @@ public argmin(xs: Array[T]) -> Int:
 public reverse(xs: Array[T]) -> Array[T] = for i in indices(xs): xs[size(xs) - 1 - i]
 public join(xs: Array[T], ys: Array[T]) -> Array[T] = for i in 0..<size(xs) + size(ys): if i < size(xs): xs[i] else: ys[i - size(xs)]
 # from the position `from` up to, but not with, `to`
-public part(xs: Array[T], from: Int, to: Int) -> Array[T]:
+public slice(xs: Array[T], from: Int, to: Int) -> Array[T]:
     check(from >= 0 and from <= to and to <= size(xs), "this part lies outside the list")
     for i in from..<to: xs[i]
 # the values at these positions
@@ -844,18 +872,18 @@ public contains(r: Range[T], x: T) -> Bool =
     else if r.by > T(0): x >= r.first and x <= r.last and x % r.by == r.first % r.by
     else: x <= r.first and x >= r.last and x % r.by == r.first % r.by
 # from the place `from` up to, but not with, `to`; and the places that a range names
-public part(r: Range[T], from: Int, to: Int) -> Range[T]:
+public slice(r: Range[T], from: Int, to: Int) -> Range[T]:
     check(from >= 0 and from <= to and to <= size(r), "this part lies outside the range")
     if from == to: Range(T(1), T(0), T(1)) else: Range(r[from], r[to - 1], if to - from == 1: T(1) else: r.by)
-public part(r: Spaced[T], from: Int, to: Int) -> Array[T] = part(items(r), from, to)
-public part(r: Range[T], at: Range[Int]) -> Range[T]:
+public slice(r: Spaced[T], from: Int, to: Int) -> Array[T] = slice(items(r), from, to)
+public slice(r: Range[T], at: Range[Int]) -> Range[T]:
     n = size(at)
     if n == 0: Range(T(1), T(0), T(1)) else: Range(r[at.first], r[at.last], if n == 1: T(1) else: T(Int(r.by) * at.by))
-public part(r: Spaced[T], at: Range[Int]) -> Array[T] = for i in at: r[i]
-public part(xs: Array[T], at: Range[Int]) -> Array[T]:
+public slice(r: Spaced[T], at: Range[Int]) -> Array[T] = for i in at: r[i]
+public slice(xs: Array[T], at: Range[Int]) -> Array[T]:
     if size(at) > 0: check(min(at.first, at.last) >= 0 and max(at.first, at.last) < size(xs), "this part lies outside the list")
     for i in at: xs[i]
-public part(t: Text, at: Range[Int]) -> Text = join(part(letters(t), at), "")
+public slice(t: Text, at: Range[Int]) -> Text = join(slice(letters(t), at), "")
 public reverse(r: Range[T]) -> Range[T] = if size(r) < 2: r else: Range(r.last, r.first, T(0) - r.by)
 extend sum(r: Range[T]) -> T:                 # half the number of values times the first and last together, and one of the two is even
     n = size(r)
@@ -1078,17 +1106,17 @@ public transpose(g: Grid[T]) -> Grid[T]:
     m = g.shape[1]
     Grid(for i in 0..<n, j in 0..<m: g.data[i + j * n], [m, n])
 # the part where dimension d is at i. It has one dimension less
-public slice(g: Grid[T], d: Int, i: Int) -> Grid[T]:
+public selectdim(g: Grid[T], d: Int, i: Int) -> Grid[T]:
     axis(g, d)
     check(i >= 0 and i < g.shape[d], "this is outside the grid")
-    beforeit = cells(part(g.shape, 0, d))
-    afterit = cells(part(g.shape, d + 1, size(g.shape)))
+    beforeit = cells(slice(g.shape, 0, d))
+    afterit = cells(slice(g.shape, d + 1, size(g.shape)))
     Grid(for b in 0..<afterit, a in 0..<beforeit: g.data[a + beforeit * (i + g.shape[d] * b)], without(g.shape, d))
-without(shape: Array[Int], d: Int) -> Array[Int] = join(part(shape, 0, d), part(shape, d + 1, size(shape)))
-public row(g: Grid[T], i: Int) -> Array[T] = flatten(slice(g, 0, i))
-public column(g: Grid[T], j: Int) -> Array[T] = flatten(slice(g, 1, j))
+without(shape: Array[Int], d: Int) -> Array[Int] = join(slice(shape, 0, d), slice(shape, d + 1, size(shape)))
+public row(g: Grid[T], i: Int) -> Array[T] = flatten(selectdim(g, 0, i))
+public column(g: Grid[T], j: Int) -> Array[T] = flatten(selectdim(g, 1, j))
 # the block from the position `from` up to, but not with, `to`
-public part(g: Grid[T], from: Array[Int], to: Array[Int]) -> Grid[T]:
+public slice(g: Grid[T], from: Array[Int], to: Array[Int]) -> Grid[T]:
     check(size(from) == size(g.shape) and size(to) == size(g.shape), "give a start and an end for every dimension")
     for d in indices(from): check(from[d] >= 0 and from[d] <= to[d] and to[d] <= g.shape[d], "this part lies outside the grid")
     build(to - from, at => g[at + from])
@@ -1117,16 +1145,16 @@ public tile(g: Grid[T], times: Array[Int]) -> Grid[T]:
 public collapse(f, g: Grid[T], along: Int):
     axis(g, along)
     n = g.shape[along]
-    a = cells(part(g.shape, 0, along))
-    b = cells(part(g.shape, along + 1, size(g.shape)))
+    a = cells(slice(g.shape, 0, along))
+    b = cells(slice(g.shape, along + 1, size(g.shape)))
     data = for j in 0..<b, i in 0..<a: f(for k in 0..<n: g.data[i + a * (k + n * j)])
     Grid(data, without(g.shape, along))
 # eachline(sort, g, 1): f gets every line along that dimension and gives a list back; all must be equally long
 public eachline(f, g: Grid[T], along: Int):
     axis(g, along)
     n = g.shape[along]
-    a = cells(part(g.shape, 0, along))
-    b = cells(part(g.shape, along + 1, size(g.shape)))
+    a = cells(slice(g.shape, 0, along))
+    b = cells(slice(g.shape, along + 1, size(g.shape)))
     check(a * b > 0, "this grid has no lines")
     firstline = f(for k in 0..<n: g.data[k * a])
     m = size(firstline)

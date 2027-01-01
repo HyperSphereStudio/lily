@@ -23,7 +23,9 @@ catch e:
 finally:
     close(log)
 
-r = try { f(x) } catch e { g(e) } finally { h() }
+r = try: f(x)
+catch e: g(e)
+finally: h()
 
 var tries = 0
 while (ready(server) catch false) and tries < 3:

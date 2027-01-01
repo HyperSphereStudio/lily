@@ -113,7 +113,7 @@ def cases():
     for d in range(3):
         C(
             f"sum along {d}",
-            f"q = {lit(a)}\nprint(sum(q, {d}), max(q, {d}), collapse(median, q, {d}), eachline(runningsum, q, {d}), reverse(q, {d}), roll(q, {d}, 3), slice(q, {d}, 1))",
+            f"q = {lit(a)}\nprint(sum(q, {d}), max(q, {d}), collapse(median, q, {d}), eachline(runningsum, q, {d}), reverse(q, {d}), roll(q, {d}, 3), selectdim(q, {d}, 1))",
             np.concatenate(
                 [
                     x.ravel()
@@ -131,7 +131,7 @@ def cases():
         )
     C(
         "tile and join",
-        f"q = {lit(a)}\nprint(tile(q, [2, 1, 3]), join(q, q, 1), part(q, [1, 0, 1], [3, 2, 2]))",
+        f"q = {lit(a)}\nprint(tile(q, [2, 1, 3]), join(q, q, 1), slice(q, [1, 0, 1], [3, 2, 2]))",
         np.concatenate([x.ravel() for x in (np.tile(a, (2, 1, 3)), np.concatenate([a, a], 1), a[1:3, 0:2, 1:2])]),
     )
     C("kronecker", f"print(kronecker({lit(a[0])}, {lit(b)}))", np.kron(a[0], b))

@@ -17,14 +17,14 @@ compress(input: Array[u8]) -> Array[u8] or CompressError:
     var out = filled(Int(written), u8(0))
     code = z.compress(var out, var written, input, n)
     if code != 0: return CompressError(code)
-    part(out, 0, Int(written))
+    slice(out, 0, Int(written))
 
 expand(input: Array[u8], length: Int) -> Array[u8] or CompressError:
     var out = filled(length, u8(0))
     var written = u64(length)
     code = z.uncompress(var out, var written, input, u64(size(input)))
     if code != 0: return CompressError(code)
-    part(out, 0, Int(written))
+    slice(out, 0, Int(written))
 
 text = repeated("Lily says it twice. ", 20)
 small = try compress(bytes(text))

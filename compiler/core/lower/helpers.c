@@ -136,7 +136,7 @@ static const char *known(const char *s) { /* the same thing under its name elsew
         {"println", "print"},   {"printf", "print"}, {"puts", "print"},   {"echo", "print"},
         {"int", "Int"},         {"integer", "Int"},  {"float", "Real"},   {"double", "Real"},
         {"number", "Real"},     {"bool", "Bool"},    {"boolean", "Bool"}, {"string", "Text"},
-        {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
+        {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"begin", "first"}, {"part", "slice"}, {"substring", "slice"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
         {"toString", "\"{x}\""}};
     for (size_t i = 0; i < sizeof same / sizeof *same; i++)
         if (is_same(same[i][0], s)) return same[i][1];
@@ -209,12 +209,16 @@ void type_say(Buf *b, const Type *t) {
         buf_fmt(b, "%s", type_said(t));
         return;
     }
-    bool maybe = t->nfield == 2 && t->ftype[1] == &ly_none;
-    for (int i = 0; i < t->nfield - maybe; i++) {
-        if (i) buf_fmt(b, " or ");
+    bool maybe = false;
+    for (int i = 0; i < t->nfield; i++) maybe |= t->ftype[i] == &ly_none;
+    const bool several = maybe && t->nfield > 2; /* (A or B)?, as it is written */
+    if (several) buf_fmt(b, "(");
+    for (int i = 0, said = 0; i < t->nfield; i++) {
+        if (t->ftype[i] == &ly_none) continue;
+        if (said++) buf_fmt(b, " or ");
         type_say(b, t->ftype[i]);
     }
-    if (maybe) buf_fmt(b, "?");
+    buf_fmt(b, "%s%s", several ? ")" : "", maybe ? "?" : "");
 }
 static const char *type_text(L *l, const Type *t) {
     Buf b = {0};

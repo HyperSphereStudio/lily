@@ -13,7 +13,7 @@ choose(title: Text, options: Array[Text]) -> Int?:
         moveup(size(options))
         match key:
             Up: if at > 0: at -= 1
-            Down: if at < last(indicesof(options)): at += 1
+            Down: if at < indicesof(options)[last]: at += 1
             Enter: break
             Escape:
                 at = -1

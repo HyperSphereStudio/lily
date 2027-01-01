@@ -139,5 +139,18 @@ says("outside the list", "xs = [1, 2]\nprint(xs[0..4 by 2])", "outside the list"
 says("no changing of several places", "var xs = [1, 2, 3]\nr = 0..1\nxs[r] = 5", "one place")
 says("two names", "for (a, b) in 1..3: print(a)", "one number for each pass")
 
+r = sh(CHECKED, "run", write("""type A
+type B
+xs = [3, 1, 2]
+var ys = copy(xs)
+ys[first] += 10
+m = build(2, 3, (i, j) => 10 * i + j)
+print(xs[first], xs[first + 1], xs[first..1], xs[last..first by -1], ys, m[first, last], (4..9)[first])
+print("abc"[first..1])
+one(first: Int, xs: Array[Int]) = xs[first]
+print(one(2, xs), slice(xs, 1, 3), selectdim(m, 0, 1))
+"""))
+check("first is a place, as last is", r.returncode == 0 and r.stdout.startswith("3 1 [3, 1] [2, 1, 3] [13, 1, 2] 2 4\nab\n2 [1, 2] "), r.stdout + r.stderr)
+
 if __name__ == "__main__":
     finish()

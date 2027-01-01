@@ -139,7 +139,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         if (in_base(l, i.type, "Range")) { /* xs[r], where r = 0..<3 */
             Atom v[2] = {xs, i};
             l->via = l->g->base;
-            return call(l, n, "part", v, NULL, 2, want, true);
+            return call(l, n, "slice", v, NULL, 2, want, true);
         }
         return op2(l, n, O_LOAD, NULL, xs.type->elem, xs, i);
     }
@@ -274,7 +274,16 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         return of(x->out);
     }
     case N_LAMBDA: return in_place(l, n);
+    case N_OPERATOR: { /* fold(+, xs, 0): every operator has a function of the same meaning in the base library */
+        static const char *const named[][2] = {{"+", "plus"}, {"-", "minus"}, {"*", "times"}, {"/", "divide"}, {"%", "modulo"}, {"^", "pow"},
+            {"==", "same"}, {"!=", "different"}, {"<", "less"}, {"<=", "atmost"}, {">", "more"}, {">=", "atleast"},
+            {"and", "both"}, {"or", "anyof"}, {"not", "opposite"}, {"in", "within"}};
+        for (size_t i = 0; i < sizeof named / sizeof *named; i++)
+            if (is_same(named[i][0], n->kid[0]->text)) return function_value(l, n, named[i][1], built_in(named[i][1]) || is_same(named[i][1], "same") ? NULL : l->g->base);
+        AT(l, n, "'%s' can't be handed over", n->kid[0]->text);
+    }
     case N_TUPLE: {
+        if (n->kid[0]->n == 1 && n->kid[0]->kid[0]->kind == N_OPERATOR) return expr(l, n->kid[0]->kid[0], want); /* f = (+) */
         TypeDef *d = named_type(l, pair_name(l, n));
         return construct(l, n, d, NULL, n->kid[0], want);
     }

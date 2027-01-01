@@ -211,7 +211,7 @@ type Spot:
     x: Meters
     n: Count
 type Place = Spot
-type Maybe = Place or none
+type Maybe = Place?
 type Two[T] = Pair[T, T]
 far(p: Place) -> Meters = p.x + Meters(1)
 twice(t: Two[Int]) = t.first + t.second

@@ -311,6 +311,11 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         *out = ordered(l, n, coerce(l, a0, a, t), coerce(l, args->kid[1], b, t), true);
         return true;
     }
+    if (free && is_same(s, "same") && k == 2) {
+        Node *what = node_new(l->ly, N_LIST, n->line, n->col, 1, node_str(l->ly, "==", n->line, n->col));
+        *out = expr(l, node_new(l->ly, N_COMPARE, n->line, n->col, 2, what, args), FLAG);
+        return true;
+    }
     static const char *const inner[] = {"write", "either", "leave", "trail", "divert", "stop", "gather"};
     for (int i = 0; i < 7; i++)
         if (i && !l->g->now->unit->root && !(l->g->now->unit->std && i == 6) && is_same(s, inner[i]))
@@ -493,16 +498,16 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         *out = op1(l, n, O_ABS, a.type, a.type, a);
         return true;
     }
-    if ((is_same(s, "min") || is_same(s, "max") || is_same(s, "pow")) && k == 2) {
+    if (is_same(s, "pow") && k == 2) { /* x^y by name, so the two never differ */
+        *out = expr(l, node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, "^", n->line, n->col), a0, args->kid[1]), want);
+        return true;
+    }
+    if ((is_same(s, "min") || is_same(s, "max")) && k == 2) {
         Atom a = expr(l, a0, want), b = expr(l, args->kid[1], want);
         Type *t = join(l, n, a, b, want);
-        bool p = s[0] == 'p';
-        if (p && is_int(t)) t = REAL;
         if (!is_num(t)) AT(l, n, "I don't know how to use %s on %s", s, type_text(l, t));
         *out = op2(l, n,
-                   p             ? O_POW
-                   : s[1] == 'i' ? O_MIN
-                                 : O_MAX,
+                   s[1] == 'i' ? O_MIN : O_MAX,
                    t, t, coerce(l, a0, a, t), coerce(l, args->kid[1], b, t));
         return true;
     }
@@ -611,7 +616,7 @@ static void from_want(L *l, const Def *d, Type *want, TypeBind **env) {
     if (!want || r->kind == N_NONE || !open_type(l, r, *env)) return;
     const Node *q[256];
     if (r->kind == N_MAYBE) r = r->kid[0];
-    else if (r->kind == N_BINARY && parts(r, q, 0, 256) <= 256) r = q[0];
+    if (r->kind == N_BINARY && parts(r, q, 0, 256) <= 256) r = q[0];
     if (can_fail(want)) want = want->ftype[0];
     TypeBind *more = *env;
     if (fits(l, r, want, &more) >= 0) *env = more;
@@ -743,6 +748,10 @@ static bool known_or_open(L *l, const Node *n, const char *s, const Node *args, 
                 b = b->kid[1];
             }
             v[i] = expr(l, b, NULL);
+        }
+        if (is_same(s, "pow") && args->n == 2 && home != l->g->now && (v[1].type ? is_int(v[1].type) : v[1].kind == A_INT)) { /* z^2: whole powers are products, for every type */
+            *out = power(l, node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, "^", n->line, n->col), a0, args->kid[1]), v[0], v[1], want);
+            return true;
         }
         l->via = home;
         *out = call(l, n, s, v, label, args->n, want, true);
@@ -1179,7 +1188,7 @@ static int compiler_fits(const char *s, const Atom *v, int n) {
     static const char *const of_types[] = {"sizeof", "alignof", "offsetof", "layout"};
     for (size_t i = 0; i < sizeof of_types / sizeof *of_types; i++)
         if (is_same(s, of_types[i])) return 0; /* these ask about a type, and here are values */
-    return is_builtin(s) && (n == (is_same(s, "before") ? 2 : 1) || is_same(s, "print"));
+    return is_builtin(s) && (n == (is_same(s, "before") || is_same(s, "same") ? 2 : 1) || is_same(s, "print"));
 }
 /* Is this type made by that file, or made of one that is? */
 static bool made_by(const Type *t, const Space *home) {

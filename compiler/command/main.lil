@@ -26,9 +26,9 @@ refuse(why: Text) -> Int:
 ask(work: Text, name: Text, program: Text) -> Text = host(0, "{work}\n{name}\n{program}")
 afterletter(t: Text) -> Text:
     at = find(b => b == 10, bytes(t)) catch size(bytes(t)) - 1
-    Text.words(part(bytes(t), at + 1, size(bytes(t))))
-reason(t: Text) -> Text = Text.words(part(bytes(t), 1, size(bytes(t))))
-endless(t: Text) -> Text = if endswith(t, "\n"): Text.words(part(bytes(t), 0, size(bytes(t)) - 1)) else: t
+    Text.words(slice(bytes(t), at + 1, size(bytes(t))))
+reason(t: Text) -> Text = Text.words(slice(bytes(t), 1, size(bytes(t))))
+endless(t: Text) -> Text = if endswith(t, "\n"): Text.words(slice(bytes(t), 0, size(bytes(t)) - 1)) else: t
 tell(t: Text): if t != "": warn(endless(t))
 showanswer(t: Text): if t != "": print(endless(t))
 
@@ -53,7 +53,7 @@ tree(names: Array[Text]) -> Int:
                 else if size(names) == 1:
                     tell(afterletter(got))
                     return 1
-                else: print("ERR {reason(first(lines(got)))}")
+                else: print("ERR {reason(lines(got)[0])}")
     0
 
 tested(got: Text):
@@ -88,7 +88,7 @@ workon(what: Text, name: Text, machines: Text) -> Int:
 trust(words: Array[Text]) -> Int:
     var allow: Array[Text] = []
     var version = "unnamed"
-    for w in part(words, 3, size(words)):
+    for w in slice(words, 3, size(words)):
         power = replace(w, "--allow=", "")
         if startswith(w, "--allow=") and contains(["print", "terminal", "files", "foreign"], power): add(allow, power)
         else if startswith(w, "--version="): version = replace(w, "--version=", "")
@@ -121,8 +121,8 @@ lily(words: Array[Text]) -> Int:
         machines = replace(words[n - 1], "--for=", "")
         if contains(machines, ",") and what != "check": return refuse("lily {what} works for one machine at a time; lily check takes several")
         n -= 1
-    for w in part(words, 1, n): if startswith(w, "-"): return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
-    if what == "tree": return tree(part(words, 1, n))
+    for w in slice(words, 1, n): if startswith(w, "-"): return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
+    if what == "tree": return tree(slice(words, 1, n))
     if n > 2: return refuse("I don't know what to do with '{words[2]}' here; lily help lists what I can do")
     if try find(e => e.command == what, extras(), var i): ownpart(extras()[i].script)
     else: workon(what, words[1], machines)

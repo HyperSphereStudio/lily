@@ -191,9 +191,10 @@ static Atom name(L *l, const Node *n) {
     const Space *home = whose(l, n, s);
     if (home == l->g->every) /* without values there is nothing to decide by */
         AT(l, n, "several files here have a function '%s'; to hand one over, say which, as in base.%s", s, s);
-    if (home && !(home == l->g->base && l->g->now != home && built_in(s)) && defines(l->g, home, s, false))
+    const bool ours = built_in(s) || is_same(s, "same") || is_same(s, "before") || is_same(s, "hash"); /* the compiler knows these for every type */
+    if (home && !(home == l->g->base && ours) && defines(l->g, home, s, false))
         return function_value(l, n, s, home);
-    if (built_in(s)) return function_value(l, n, s, NULL);
+    if (ours) return function_value(l, n, s, NULL);
     AT(l, n, "I don't know '%s' here%s", s, mean(l, s, true, true, true));
 }
 static void bind(L *l, const char *s, Value *v, bool fixed) {

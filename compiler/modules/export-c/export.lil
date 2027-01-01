@@ -36,7 +36,7 @@ type Function:
     beforedots: Int
 
 # ---- reading what Lily says about the program
-cut(t: Text, from: Int, to: Int) -> Text = Text.words(part(bytes(t), from, to))
+cut(t: Text, from: Int, to: Int) -> Text = Text.words(slice(bytes(t), from, to))
 length(t: Text) = size(bytes(t))
 place(t: Text, wanted: Text) -> Int:            # in bytes; the end if it is not there
     size(bytes(split(t, wanted)[0]))
@@ -219,7 +219,7 @@ declared(said: Said, f: Function) -> Text:
     kinds = for p in f.takes: handover(passing(said, p.kind))
     gives = crossing(said, unfailing(f.gives))
     dots = f.beforedots < size(kinds)
-    takes = if dots: join(part(kinds, 0, f.beforedots), ["..."]) else: kinds
+    takes = if dots: join(slice(kinds, 0, f.beforedots), ["..."]) else: kinds
     "extern {if gives == "nothing": "void" else: handover(gives)} {f.symbol}({if size(takes) == 0: "void" else: join(takes, ", ")});\n"
 # every struct that one of these functions takes or gives back as a whole
 structsfor(said: Said, functions: Array[Function]) -> Text:
@@ -309,13 +309,13 @@ code(said: Said, mine: Array[Function], source: Text, program: Text, file: Text)
         known += guarded(f, "        lily_bridge(\"{knownas(f)}\", bridge_{size(seen)}_{f.symbol});\n")
     add(out, "\nstatic const char source[] =\n    {quoted(source)};\n")
     var carried = ""
-    here = cut(file, 0, length(file) - length(last(split(file, "/"))))
+    here = cut(file, 0, length(file) - length(split(file, "/")[last]))
     for i in indices(said.files):
         f = said.files[i]
         add(out, "static const char file{i}[] =\n    {quoted(f.text)};\n")
         path = if here != "" and startswith(f.path, here): cut(f.path, length(here), length(f.path)) else: f.path
         carried += "        lily_carry({quoted(path)}, file{i});\n"
-    add(out, "static Lily *lily;\nstatic bool ready(void) \{\n    static bool prepared;\n    if (!prepared) \{\n        prepared = true;\n{known}{carried}    \}\n    if (!lily) lily = lily_open(source, {quoted(last(split(file, "/")))});\n    return lily_usable(lily);\n\}\n")
+    add(out, "static Lily *lily;\nstatic bool ready(void) \{\n    static bool prepared;\n    if (!prepared) \{\n        prepared = true;\n{known}{carried}    \}\n    if (!lily) lily = lily_open(source, {quoted(split(file, "/")[last])});\n    return lily_usable(lily);\n\}\n")
     add(out, "int {program}_run(void) \{ return ready() ? lily_run(lily) : 1; \}\nconst char *{program}_error(void) \{ return lily ? lily_error(lily) : NULL; \}\nvoid {program}_close(void) \{ lily_close(lily); lily = NULL; \}\n\n")
     for f in mine: add(out, stub(said.shapes, f, program))
     join(out, "")
@@ -332,7 +332,7 @@ libraryname(f: Function) -> Text:
     plain = filter(l => not contains(l, ".") and not contains(l, "/"), names)
     if size(plain) > 0: return plain[0]
     if size(names) == 0: return "c"
-    file = split(last(split(names[0], "/")), ".")[0]
+    file = split(split(names[0], "/")[last], ".")[0]
     if startswith(file, "lib"): cut(file, 3, length(file)) else: file
 
 export(file: Text) -> nothing or NoFile:
@@ -340,7 +340,7 @@ export(file: Text) -> nothing or NoFile:
     answer = host(0, "export-c\n{file}\n{source}")
     if not startswith(answer, "F"): return NoFile(file, cut(answer, 1, length(answer)))
     said = readall(behind(answer, "\n"))
-    program = cname(replace(last(split(file, "/")), ".lil", ""))
+    program = cname(replace(split(file, "/")[last], ".lil", ""))
     offered = filter(f => f.library == "", said.functions)
     mine = filter(f => crosses(said, f), offered)
     leftout = filter(f => not crosses(said, f), offered)

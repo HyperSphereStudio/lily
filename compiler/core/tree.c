@@ -180,12 +180,11 @@ void node_show(Buf *b, const Node *n) {
                 node_show(b, g->kid[i]->kid[1]);
             }
         }
-        buf_fmt(b, " { ");
+        buf_fmt(b, ": ");
         for (int i = 0; i < body->n; i++) {
             if (i) buf_fmt(b, "; ");
             node_show(b, body->kid[i]);
         }
-        buf_fmt(b, " }");
         break;
     }
     default: buf_fmt(b, "%s ...", node_name[n->kind]);
