@@ -1,0 +1,12 @@
+Circle(r: 1.0) 3.141592653589793 something of 3.141592653589793
+Box(w: 2.0, h: 3.0) 6.0 a box
+Dot 0.0 something of 0.0
+true false something of 12.566370614359172
+9.141592653589793 5.0
+Scene(title: all, parts: [Circle(r: 1.0), Box(w: 2.0, h: 3.0), Dot])
+[two shapes, round meets square, two shapes]
+[two shapes, two boxes, two shapes]
+[two shapes, two shapes, two shapes]
+[Dot, Circle(r: 1.0), Box(w: 2.0, h: 3.0)]
+6 [1, 2, 3] 3 [4, 2, 3] 3 [3, 2] true
+9 3 Ring(xs: [1, 9, 3]) 13

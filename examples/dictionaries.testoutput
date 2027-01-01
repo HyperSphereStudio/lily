@@ -1,0 +1,32 @@
+{ann: 32, bob: 25} 2 32 true false
+0 25
+ann 32
+bob 25
+true
+false
+{bob: 25}
+[bob, cy] [25, 7]
+true
+{h: 1, e: 1, l: 2, o: 1}
+{1: [a, c], 2: [bb, dd]}
+[bob25, cy7] {bob: 25} {bob: 25.0, cy: 7.0}
+{a: 3, c: 3}
+{3, 1, 4} 3 true false true
+{3, 1, 4, 9} {1, 4} {3, 4} true
+500 1999 false
+{(1, a): {x: [5]}}
+3
+[1, 2]
+[1, 9, 2]
+1
+[9, 2]
+[(0, a), (1, b)] [(1, 0.5), (2, 1.5)]
+{{1, 2}}
+{a, b, c} 5
+{Some(value: 1): Some(value: one), Empty: Empty} Some(value: one) true
+8.0
+5
+[1, 4, 1] [false, true]
+{a: [[1.0, 9.0],
+ [3.0, 4.0]]}
+{3: 3.0} true true

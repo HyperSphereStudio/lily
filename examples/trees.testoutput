@@ -1,0 +1,10 @@
+[[], [0], [0, 1], [0, 1, 4], [0, 1, 4, 9]] 5
+[[5], [0], [0, 77], [-1, 1, 4], [0, 1, 4, 9], [0, 1, 4]]
+[0, 1, 4, 9] [[5], [0], [0, 77], [-1, 1, 4], [9], [0, 1, 4]]
+Bin(name: 1, items: [[1.0, 12.0], [3.0, 4.5], [7.0, 8.0]])
+[Bin(name: 5, items: [[1.0, 12.0], [3.0, 4.5], [0.0]]), Bin(name: 2, items: [[1.5]])] Bin(name: 1, items: [[1.0, 12.0], [3.0, 4.5], [7.0, 8.0]])
+[1, 0, 1, 2] 1 [Bin(name: 42, items: [[1.0, 12.0], [3.0, 4.5], [0.0], [42.0]]), Bin(name: 3, items: [[1.5]])] [[5, 0, 1], [0], [0, 77], [-1, 1, 4], [9], [0, 1, 4]]
+20 Tree(value: 1, kids: [Tree(value: 2, kids: [Tree(value: 10, kids: [])]), Tree(value: 3, kids: [Tree(value: 4, kids: [])])]) true false
+6 Link(head: 5, tail: Link(head: 4, tail: Link(head: 3, tail: Link(head: 2, tail: Link(head: 1, tail: Link(head: 0, tail: End))))))
+502
+[5, 0, 1, 0, 0, 77, -1, 1, 4, 9, 0, 1, 4]

@@ -1,0 +1,4 @@
+3 0 5
+true true false 10 2147483647
+285 95
+proven.lil:10: clamp needs 'low <= high'

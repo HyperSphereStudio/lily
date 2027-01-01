@@ -9,7 +9,7 @@ from common import LILY, check, finish, outcome, sh, write
 
 for f in sorted(glob.glob("../examples/*.lil")):
     want, why = outcome(f)
-    saved = f[:-4] + ".out"
+    saved = f[:-4] + ".testoutput"
     text = want and want[0] + want[1]
     if want and "--save" in sys.argv:
         open(saved, "w").write(text)
