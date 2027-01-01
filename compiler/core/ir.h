@@ -16,11 +16,12 @@
 #ifndef LILY_IR_H
 #define LILY_IR_H
 #include "syntax.h"
+#include "target.h"
 
 /* ---- types. Two types are the same if they are the same address. */
 typedef enum {
-    T_I8, T_I16, T_I32, T_I64, T_U8, T_U16, T_U32, T_U64, /* whole numbers. Int is i64 */
-    T_F32, T_F64,                                         /* real numbers. Real is f64 */
+    T_I8, T_I16, T_I32, T_I64, T_U8, T_U16, T_U32, T_U64, /* whole numbers. Int is i64, or i32 on small machines */
+    T_F32, T_F64,                                         /* real numbers. Real is f64, or f32 there; see target.h */
     T_BOOL,
     T_WORDS,                                              /* only the place of Text in ly_type; its kind is T_ARRAY */
     T_NOTHING,                                            /* what a function gives that gives nothing */
@@ -60,6 +61,8 @@ struct Type {
 extern Type ly_type[T_NOTHING + 1], ly_none;               /* ly_none: the only value of the type `none` */
 /* Text is a list of bytes that nobody can change, in UTF-8. Being a list, it is kept, copied and let go like one. */
 #define ly_text (&ly_type[T_WORDS])
+#define ly_int (&ly_type[ly_target->whole])
+#define ly_real (&ly_type[ly_target->real])
 static inline bool is_list(const Type *t) { return t && t->kind == T_ARRAY && t != ly_text; }     /* a list to the people who write programs */
 const char *core_words(Arena *, const char *s, size_t n); /* text as the interpreter wants it: in front of the letters is the list */
 int core_types_aside(void);                               /* sets the types aside while another program is made; the answer is for */

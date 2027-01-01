@@ -69,6 +69,7 @@ void c_load_number(const Type *t, const void *from, Cell *c) {
 
 /* ---- any value that has a place in C: a number, a struct, or a list of them */
 void c_store(const Trip *trip, const Type *t, const Cell *c, unsigned char *to, int order) {
+    if (!order) order = ly_target->high_first ? HIGH_FIRST : LOW_FIRST; /* as the machine it is made for has them */
     Arena *keep = trip->r->m->ly->arena;
     if (t->kind != T_STRUCT) {
         c_store_number(t, c, to);
@@ -104,6 +105,7 @@ void c_store(const Trip *trip, const Type *t, const Cell *c, unsigned char *to, 
 }
 /* fresh: c has no lists yet, so they get room on the list stack. Otherwise the ones that are there are filled. */
 void c_load(const Trip *trip, const Type *t, const unsigned char *from, Cell *c, int order, bool fresh) {
+    if (!order) order = ly_target->high_first ? HIGH_FIRST : LOW_FIRST;
     Arena *keep = trip->r->m->ly->arena;
     if (t->kind != T_STRUCT || core_narrow(t)) {
         unsigned char one[8];

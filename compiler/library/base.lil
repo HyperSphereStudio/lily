@@ -34,14 +34,14 @@ public open write(x, to)                        # write("hello", File("notes.txt
 public open example()                           # for trying laws: how to make one from parts of any kind, as in extend example(xs: Array[T]) -> Set[T] = set(xs)
 
 # ---- more functions of one real number
-public open tan(x: Real) = f64.tan(x)
-public open asin(x: Real) = f64.asin(x)
-public open acos(x: Real) = f64.acos(x)
-public open atan(x: Real) = f64.atan(x)
-public open sinh(x: Real) = f64.sinh(x)
-public open cosh(x: Real) = f64.cosh(x)
-public open tanh(x: Real) = f64.tanh(x)
-public open cbrt(x: Real) = f64.cbrt(x)
+public open tan(x: f64) = f64.tan(x)
+public open asin(x: f64) = f64.asin(x)
+public open acos(x: f64) = f64.acos(x)
+public open atan(x: f64) = f64.atan(x)
+public open sinh(x: f64) = f64.sinh(x)
+public open cosh(x: f64) = f64.cosh(x)
+public open tanh(x: f64) = f64.tanh(x)
+public open cbrt(x: f64) = f64.cbrt(x)
 public open tan(x: f32) = f32.tan(x)
 public open asin(x: f32) = f32.asin(x)
 public open acos(x: f32) = f32.acos(x)
@@ -52,12 +52,12 @@ public open tanh(x: f32) = f32.tanh(x)
 public open cbrt(x: f32) = f32.cbrt(x)
 
 # the angle of the point (x, y), from -pi to pi
-public angle(x: Real, y: Real) = f64.atan2(y, x)
+public angle(x: Real, y: Real) = Real.atan2(y, x)
 # the length of the hypotenuse, without overflow on the way
-public hypot(x: Real, y: Real) = f64.hypot(x, y)
+public hypot(x: Real, y: Real) = Real.hypot(x, y)
 # exp(x) - 1 and log(1 + x), exact for small x
-public expm1(x: Real) = f64.expm1(x)
-public log1p(x: Real) = f64.log1p(x)
+public expm1(x: Real) = Real.expm1(x)
+public log1p(x: Real) = Real.log1p(x)
 public log2(x: Real) = log(x) / 0.6931471805599453
 public log10(x: Real) = log(x) / 2.302585092994046
 public ceil(x: Real) = -floor(-x)
@@ -80,18 +80,18 @@ public expectclose(got, wanted, tolerance: Real):
     check(false, "these are not close enough")
 
 # ---- what general code needs to know about a kind of number
-public open zero(x: Real) = 0.0
+public open zero(x: f64) -> f64 = 0
 public open zero(x: f32) -> f32 = 0
-public open zero(x: Int) = 0
+public open zero(x: i64) -> i64 = 0
 public open zero(x: i32) -> i32 = 0
-public open one(x: Real) = 1.0
+public open one(x: f64) -> f64 = 1
 public open one(x: f32) -> f32 = 1
-public open one(x: Int) = 1
+public open one(x: i64) -> i64 = 1
 public open one(x: i32) -> i32 = 1
 public open conjugate(x) = x
 # how good a number is to divide by, as a Real. 0 means that it cannot be done
 public open weight(x) = if x == zero(x): 0.0 else: 1.0
-public open weight(x: Real) = abs(x)
+public open weight(x: f64) = Real(abs(x))
 public open weight(x: f32) = abs(Real(x))
 
 # x times a plain real number
@@ -248,14 +248,14 @@ extend read(as: Type[Real], t: Text) -> Real?:
         if sign == 2 and raw[i + 2] == 45: return none
         point += min(max(power, -100000), 100000)
     x = closest(digits, point)
-    if minus: -x else: x
-# 0.digits * 10^point as a real number, rounded once
-closest(digits: Array[Int], point: Int) -> Real:
+    Real(if minus: -x else: x)
+# 0.digits * 10^point as a real number, rounded once. In 64 bits, also where Real and Int have fewer
+closest(digits: Array[Int], point: Int) -> f64:
     if size(digits) == 0 or point < -330: return 0.0
     if point > 310: return 1.0 / 0.0
     if size(digits) <= 15 and point - size(digits) >= -22 and point - size(digits) <= 22:      # both exact, so one rounding
-        whole = Real(fold((n, d) => 10 * n + d, digits, 0))
-        ten = 10.0^abs(point - size(digits))
+        whole = f64(fold((n, d) => 10 * n + i64(d), digits, i64(0)))
+        ten = f64(10.0)^abs(point - size(digits))
         return if point < size(digits): whole / ten else: whole * ten
     var d = Digits(copy(digits), point)
     var twos = 0
@@ -268,17 +268,18 @@ closest(digits: Array[Int], point: Int) -> Real:
     while not hasfraction(d) and d.point >= 16 and rounded(d) >= 9007199254740992:
         halve(var d)
         twos += 1
-    n = Real(rounded(d))
-    if twos > 971: 1.0 / 0.0 else if twos < -1000: n * 2.0^(twos + 100) * 2.0^(-100) else: n * 2.0^twos
+    n = f64(rounded(d))
+    two = f64(2.0)
+    if twos > 971: 1.0 / 0.0 else if twos < -1000: n * two^(twos + 100) * two^(-100) else: n * two^twos
 hasfraction(d: Digits) -> Bool = d.point < 16 or (d.point == 16 and wholepart(d) < 4503599627370496)
 
 # a number with all its digits: 0.list * 10^point
 type Digits:
     list: Array[Int]
     point: Int
-wholepart(d: Digits) -> Int:
-    var n = 0
-    for i in 0..<max(d.point, 0): n = 10 * n + digit(d, i)
+wholepart(d: Digits) -> i64:
+    var n: i64 = 0
+    for i in 0..<max(d.point, 0): n = 10 * n + i64(digit(d, i))
     n
 digit(d: Digits, i: Int) = if i < size(d.list): d.list[i] else: 0
 rising(d: Digits) -> Bool:                   # to the nearest whole number; exactly in the middle, to the even one
@@ -286,7 +287,7 @@ rising(d: Digits) -> Bool:                   # to the nearest whole number; exac
     next = d.list[d.point]
     middle = next == 5 and every(x => x == 0, d.list[d.point + 1..])
     if middle: d.point > 0 and digit(d, d.point - 1) % 2 == 1 else: next >= 5
-rounded(d: Digits) -> Int = wholepart(d) + (if rising(d): 1 else: 0)
+rounded(d: Digits) -> i64 = wholepart(d) + (if rising(d): i64(1) else: i64(0))
 double(d: var Digits):
     var carry = 0
     for k in 0..<size(d.list):

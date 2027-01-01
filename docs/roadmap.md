@@ -16,10 +16,10 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 | | |
 |---|---|
 | Linux on Intel and AMD | every test |
-| Windows | under Wine only. Never on a real one |
+| Windows | under Wine, and the examples on a real one |
 | macOS | never on a real one. Only its rules for calling C were tested, in an emulation |
 | ARM, 64 and 32 bits | calling C in both directions, emulated, also on a Cortex-M7 without an operating system |
-| GPUs | not at all. Nothing in the language stands in the way, but there is no module for them |
+| GPUs and 16-bit chips | `--for=gpu` and `--for=msp430` act as if on one, with its sizes of numbers. There is no module that makes programs for them yet |
 
 ## Known weaknesses
 
@@ -44,4 +44,4 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 8. **Units,** such as `3 [m] / 2 [s]`. The parser reads them already.
 9. **The parser in Lily,** as the first step to a compiler without C. `tests/parity.py` can already compare it.
 
-Before a first public release: an address for reporting security holes, a test run on real Windows and macOS machines, and a promise about what will not change any more.
+Before a first public release: an address for reporting security holes, a run of every test on real Windows and macOS machines, and a promise about what will not change any more.

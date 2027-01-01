@@ -108,3 +108,24 @@ bool program_laws_hold(const Program *of, Buf *tell, bool tips) {
     buf_free(&why);
     return good;
 }
+
+/* The same program for one more machine. What was read is used again; the functions made for this machine are in an arena of their
+   own, which is gone at the end. So ten machines take no more memory than the largest of them, only more time. */
+bool program_also(const Program *of, const Target *machine, Buf *why) {
+    static Program w;
+    static int kept;
+    static bool good;
+    program_begin(&w, of->ly.file, of->ly.src, of->ly.len, of->core.runner);
+    w.core.host = of->core.host;
+    w.core.forget = true;
+    kept = core_types_aside();
+    ly_target = machine;
+    good = !setjmp(w.ly.escape);
+    if (good) {
+        core_lower(&w.core, of->unit, of->units);
+        good = program_laws_hold(of, why, false);
+    } else ly_tell(&w.ly, why);
+    core_types_back(kept);
+    program_end(&w);
+    return good;
+}

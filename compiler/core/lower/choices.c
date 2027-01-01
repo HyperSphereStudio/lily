@@ -195,7 +195,7 @@ static Atom merge(L *l, const Node *e, Choice *c, Type *want) {
     Type *t = NULL;
     for (int i = 0; i < c->n && !t; i++) t = c->r[i].a.type;
     for (int i = 0; i < c->n && !t; i++)
-        if (c->r[i].a.kind == A_FLOAT) t = want && is_float(want) ? want : &ly_type[T_F64];
+        if (c->r[i].a.kind == A_FLOAT) t = want && is_float(want) ? want : REAL;
     if (!t) t = want && is_num(want) ? want : INT;
     bool same = true;
     for (int i = 0; i < c->n; i++) same &= !c->r[i].a.type || c->r[i].a.type == t;

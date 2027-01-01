@@ -1,0 +1,127 @@
+"""Lily acts as if it were on another machine: sizes as the C compilers for it have them, numbers as wide as there, and no more
+memory for many machines than for one."""
+
+import concurrent.futures
+import glob
+import os
+import random
+import re
+import shutil
+import sys
+
+from common import CHECKED, LILY, check, finish, sh, tmp, write
+
+# ---- layouts, judged by compilers. clang knows the smallest chips without needing anything else installed
+JUDGES = {
+    "linux-x64": ["clang", "--target=x86_64-linux-gnu"],
+    "linux-x86": ["clang", "--target=i686-linux-gnu"],
+    "linux-arm64": ["clang", "--target=aarch64-linux-gnu"],
+    "linux-s390x": ["clang", "--target=s390x-linux-gnu"],
+    "macos-arm64": ["clang", "--target=arm64-apple-macos13"],
+    "windows-x64": ["clang", "--target=x86_64-w64-mingw32"],
+    "gpu": ["clang", "--target=nvptx64-nvidia-cuda"],
+    "cortex-m": ["clang", "--target=thumbv7em-none-eabi"],
+    "msp430": ["clang", "--target=msp430"],
+    "avr": ["clang", "--target=avr"],
+}
+C = {
+    "u8": "unsigned char",
+    "i16": "__INT16_TYPE__",
+    "i32": "__INT32_TYPE__",
+    "i64": "__INT64_TYPE__",
+    "f32": "float",
+    "f64": "double",
+    "Long": "long",
+    "Address": "void *",
+}
+R = random.Random(7)
+shapes = [[R.choice(list(C)) for _ in range(R.randint(1, 7))] for _ in range(40)]
+
+
+def judged(name):
+    use = [[t for t in s if name != "avr" or t != "f64"] or ["u8"] for s in shapes]  # there a double in C has 4 bytes
+    program = "use foreign\ntype Long where bytes(long):\n    value: i64\n"
+    program += "".join(f"type S{i}:\n" + "".join(f"    f{k}: {t}\n" for k, t in enumerate(s)) for i, s in enumerate(use))
+    program += "".join(f"print(sizeof(S{i}), alignof(S{i}))\n" for i in range(len(use)))
+    r = sh(CHECKED, "run", write(program, f"{name}.lil"), f"--for={name}")
+    sizes = [line.split() for line in r.stdout.splitlines()]
+    if len(sizes) != len(use):
+        return name, False, r.stderr[:400]
+    c = ""
+    for i, s in enumerate(use):
+        c += f"struct S{i} {{ {' '.join(f'{C[t]} f{k};' for k, t in enumerate(s))} }};\n"
+        c += f'_Static_assert(sizeof(struct S{i}) == {sizes[i][0]} && _Alignof(struct S{i}) == {sizes[i][1]}, "{s}");\n'
+    path = write(c, f"{name}.c")
+    r = sh(*JUDGES[name], "-std=c11", "-fsyntax-only", path)
+    return name, r.returncode == 0, r.stderr[:400]
+
+
+if shutil.which("clang"):
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for name, good, why in pool.map(judged, JUDGES):
+            check(f"structs for {name} lie as its C compiler has them", good, why)
+else:
+    print("skip the layouts of other machines, because there is no clang here")
+names = re.findall(r"^  (\S+)", sh(LILY, "check", write("x = 1"), "--for=toaster").stderr, re.M)
+check("every machine has a judge", sorted(names) == sorted(JUDGES), names)
+
+# ---- numbers
+source = write("""print(sizeof(Int), sizeof(Real), 0.1 + 0.2, read(Real, "0.1"), bytes(i32(258)), sum([1.5, 2.5]), sin(1.0), hypot(3.0, 4.0))
+var d = dict(["b", "a"], [2, 1])
+d["c"] = 3
+print(d, sort([3, 1, 2]))
+twice(n: Int) = n * 2
+print(twice(2000000000))
+""")
+for name, want, stops in (
+    ("here", "8 8 0.30000000000000004 0.1 [2, 1, 0, 0] 4.0 0.8414709848078965 5.0", False),
+    ("windows-x64", "8 8 0.30000000000000004 0.1 [2, 1, 0, 0] 4.0 0.8414709848078965 5.0", False),
+    ("linux-s390x", "8 8 0.30000000000000004 0.1 [0, 0, 1, 2] 4.0 0.8414709848078965 5.0", False),
+    ("gpu", "4 4 0.3 0.1 [2, 1, 0, 0] 4.0 0.84147096 5.0", True),
+    ("msp430", "4 4 0.3 0.1 [2, 1, 0, 0] 4.0 0.84147096 5.0", True),
+):
+    r = sh(CHECKED, "run", source, f"--for={name}")
+    lines = r.stdout.splitlines() + [""] * 3
+    check(
+        f"numbers are as wide as on {name}",
+        lines[0] == want
+        and lines[1].endswith("[1, 2, 3]")
+        and ("does not fit in" in r.stderr if stops else lines[2] == "4000000000"),
+        r.stdout + r.stderr,
+    )
+
+# ---- several at once
+every = ",".join(JUDGES)
+bad = write("x = 3000000000\nprint(x)", "bad.lil")
+r = sh(CHECKED, "check", bad, "--for=linux-x64,gpu,windows-x64,avr")
+check(
+    "only the machines where something does not fit are named",
+    r.returncode == 1 and re.findall(r"^for (\S+):", r.stderr, re.M) == ["gpu", "avr"] and "does not fit in" in r.stderr,
+    r.stderr,
+)
+r = sh(CHECKED, "check", write("use foreign\nlibrary c:\n    abs(x: i32) -> i32\nprint(c.abs(-5))"), f"--for={every}")
+check("a program that calls C can be checked for every machine", r.returncode == 0, r.stderr)
+r = sh(CHECKED, "run", write("use foreign\nlibrary c:\n    abs(x: i32) -> i32\nprint(c.abs(-5))"), "--for=gpu")
+check("but not run as if on another", r.returncode == 1 and "only acts as if" in r.stderr, r.stdout + r.stderr)
+needs_system = {"menu.lil", "asking.lil"}  # they ask for the time or the keyboard
+wrong = {}
+
+
+def everywhere(f):
+    return f, sh(CHECKED, "check", f, f"--for={every}")
+
+
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    for f, r in pool.map(everywhere, sorted(glob.glob("../examples/*.lil"))):
+        if r.returncode and os.path.basename(f) not in needs_system:
+            wrong[os.path.basename(f)] = r.stderr[:300]
+check("the examples fit every machine", not wrong, wrong)
+
+ASK = "import resource, subprocess, sys; subprocess.run(sys.argv[1:], capture_output=True); print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)"
+if os.name != "nt":
+    most = lambda for_: int(sh(sys.executable, "-c", ASK, LILY, "check", "../examples/science.lil", f"--for={for_}").stdout)
+    two, ten = most("linux-x64,gpu"), most(every)
+    check("ten machines take hardly more memory than two", ten < two * 1.15, f"{two // 1024} MB and {ten // 1024} MB")
+
+if __name__ == "__main__":
+    finish()

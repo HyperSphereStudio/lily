@@ -11,6 +11,7 @@ It goes through Core one instruction at a time. What it does is, by definition, 
 | `lists.c` | the memory of lists |
 | `values.c` | reading a value, or a place in a var |
 | `operations.c` | one case for each operation |
+| `maths.h`, `maths.c`, `maths.inc` | `sin`, `exp` and the others, with the same digits on every machine; `tools/maths.py` makes their tables |
 | `run.c` | one case for each instruction; calls; starting and stopping |
 | `output.c`, `digits.inc` | printing, and writing numbers |
 | `to_c.c` | **Lily calls C**, step by step. Start here |

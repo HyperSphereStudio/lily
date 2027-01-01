@@ -16,7 +16,7 @@ added() -> Text:                                # what they say about themselves
     "from modules:\n" + join(for e in found: "  lily {e.command} FILE{repeated(" ", max(1, 9 - size(e.command)))}{e.about}\n", "") + "\n"
 knownmodules = [Extra("export", "export-c", "writing C for other programs to call")]      # known, but not in here
 
-help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nYour first program can be one line:  print(\"hello\")\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
+help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nEach of them can act as if it were on another machine: lily check FILE --for=gpu,msp430\n\nYour first program can be one line:  print(\"hello\")\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
 
 # what was typed may hold characters that a terminal obeys
 visible(t: Text) -> Text = read(Text, for b in bytes(t): if (b < 32 and b != 10) or b == 127: u8(63) else: b) catch "?"
@@ -65,19 +65,19 @@ tested(got: Text):
     else if n > 1: print("all {n} tests passed. Nice work.")
     else if numbers[2] == "0": print("there is nothing to test here yet. A function whose name starts with test is all it takes, such as testarea().")
 
-workon(what: Text, name: Text) -> Int:
+workon(what: Text, name: Text, machines: Text) -> Int:
     match programin(name):
         NoFile(n, why):
             refuse(why)
             1
         program:
-            got = ask(what, name, program)
+            got = ask(if machines == "": what else: what + " " + machines, name, program)
             if not startswith(got, "F"):
                 tell(reason(got))
                 return 1
             if what == "check":
                 tell(afterletter(got))
-                print("{visible(name)} looks good")
+                print("{visible(name)} looks good{if machines == "": "" else: " for " + join(split(machines, ","), ", ")}")
             if what == "core": showanswer(afterletter(got))
             if what == "test":
                 tested(got)
@@ -108,7 +108,7 @@ nothere(what: Text) -> Int:
 lily(words: Array[Text]) -> Int:
     if size(words) == 0: return ownpart("repl")
     what = words[0]
-    n = size(words)
+    var n = size(words)
     if what == "help" or what == "--help" or what == "-h":
         print(help())
         return 0
@@ -116,11 +116,16 @@ lily(words: Array[Text]) -> Int:
     if what == "trust" and n >= 3: return trust(words)
     if not contains(["run", "check", "core", "tree", "test"], what) and not some(e => e.command == what, extras()): return nothere(what)
     if n < 2: return refuse("which file? For example: lily {what} hello.lil")
+    var machines = ""                           # lily check FILE --for=gpu,msp430: as if it were there
+    if startswith(words[n - 1], "--for=") and contains(["run", "check", "core", "test"], what):
+        machines = replace(words[n - 1], "--for=", "")
+        if contains(machines, ",") and what != "check": return refuse("lily {what} works for one machine at a time; lily check takes several")
+        n -= 1
     for w in part(words, 1, n): if startswith(w, "-"): return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
     if what == "tree": return tree(part(words, 1, n))
     if n > 2: return refuse("I don't know what to do with '{words[2]}' here; lily help lists what I can do")
     if try find(e => e.command == what, extras(), var i): ownpart(extras()[i].script)
-    else: workon(what, words[1])
+    else: workon(what, words[1], machines)
 
 typed = host(2)
 code = lily(filter(w => w != "", split(typed, "\n")))

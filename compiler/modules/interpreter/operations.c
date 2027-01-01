@@ -1,5 +1,6 @@
 /* What each operation of Core does: one case for each, in the order of ir.h. */
 #include "inside.h"
+#include "maths.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -142,7 +143,7 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
             run_stop_in(r, f->f,
                         "%s:%d: this asks the computer something, which is only possible while the program runs",
                         f->f->file, x->line);
-        if (x->slot == SYSTEM) buf_fmt(got, "%s", sys_name());
+        if (x->slot == SYSTEM) buf_fmt(got, "%s", ly_target->system ? ly_target->system : sys_name());
         else if (x->slot == LAST_ERROR) buf_fmt(got, "%lld", (long long)run_last_error);
         else if (r->m->host) {
             Arena *h = arena_new();
@@ -265,29 +266,29 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
         REAL(O_MAX, p != p || p > q ? p : q, p != p || p > q ? p : q)      /* not a number stays that way */
         REAL(O_ABS, fabs(p), fabsf(p))
         REAL(O_SQRT, sqrt(p), sqrtf(p))
-        REAL(O_SIN, sin(p), sinf(p))
-        REAL(O_COS, cos(p), cosf(p))
-        REAL(O_EXP, exp(p), expf(p))
-        REAL(O_LOG, log(p), logf(p))
+        REAL(O_SIN, real_sin(p), single_sin(p))
+        REAL(O_COS, real_cos(p), single_cos(p))
+        REAL(O_EXP, real_exp(p), single_exp(p))
+        REAL(O_LOG, real_log(p), single_log(p))
         REAL(O_FLOOR, floor(p), floorf(p))
         REAL(O_ROUND, round(p), roundf(p))
-        REAL(O_TAN, tan(p), tanf(p))
-        REAL(O_ASIN, asin(p), asinf(p))
-        REAL(O_ACOS, acos(p), acosf(p))
-        REAL(O_ATAN, atan(p), atanf(p))
-        REAL(O_SINH, sinh(p), sinhf(p))
-        REAL(O_COSH, cosh(p), coshf(p))
-        REAL(O_TANH, tanh(p), tanhf(p))
-        REAL(O_EXPM1, expm1(p), expm1f(p))
-        REAL(O_LOG1P, log1p(p), log1pf(p))
-        REAL(O_CBRT, cbrt(p), cbrtf(p))
-        REAL(O_ERF, erf(p), erff(p))
-        REAL(O_ERFC, erfc(p), erfcf(p))
-        REAL(O_GAMMA, tgamma(p), tgammaf(p))
-        REAL(O_LGAMMA, lgamma(p), lgammaf(p))
-        REAL(O_ATAN2, atan2(p, q), atan2f(p, q))
-        REAL(O_HYPOT, hypot(p, q), hypotf(p, q))
-        REAL(O_POW, pow(p, q), powf(p, q))
+        REAL(O_TAN, real_tan(p), single_tan(p))
+        REAL(O_ASIN, real_asin(p), single_asin(p))
+        REAL(O_ACOS, real_acos(p), single_acos(p))
+        REAL(O_ATAN, real_atan(p), single_atan(p))
+        REAL(O_SINH, real_sinh(p), single_sinh(p))
+        REAL(O_COSH, real_cosh(p), single_cosh(p))
+        REAL(O_TANH, real_tanh(p), single_tanh(p))
+        REAL(O_EXPM1, real_expm1(p), single_expm1(p))
+        REAL(O_LOG1P, real_log1p(p), single_log1p(p))
+        REAL(O_CBRT, real_cbrt(p), single_cbrt(p))
+        REAL(O_ERF, real_erf(p), single_erf(p))
+        REAL(O_ERFC, real_erfc(p), single_erfc(p))
+        REAL(O_GAMMA, real_gamma(p), single_gamma(p))
+        REAL(O_LGAMMA, real_lgamma(p), single_lgamma(p))
+        REAL(O_ATAN2, real_atan2(p, q), single_atan2(p, q))
+        REAL(O_HYPOT, real_hypot(p, q), single_hypot(p, q))
+        REAL(O_POW, real_pow(p, q), single_pow(p, q))
         /* clang-format on */
         default: abort(); /* the checker has ruled this out */
         }

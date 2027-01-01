@@ -15,7 +15,7 @@ public timesmod(a: Int, b: Int, m: Int) -> Int:
     check(m > 0, "the modulus must be positive")
     var x = a % m
     var y = b % m
-    if x < 3000000000 and y < 3000000000: return x * y % m
+    if i64(m) < 3000000000: return Int(i64(x) * i64(y) % i64(m))
     var sum = 0
     while y > 0:
         if y % 2 == 1: sum = if sum >= m - x: sum - (m - x) else: sum + x
@@ -77,7 +77,7 @@ public factor(n: Int) -> Array[Int]:
         while left % p == 0:
             add(found, p)
             left /= p
-        if left > 1000000000000 and isprime(left): break
+        if Real(left) > 1.0e12 and isprime(left): break
         p += if p == 2: 1 else: 2
     if left > 1: add(found, left)
     found

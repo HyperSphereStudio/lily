@@ -17,7 +17,7 @@ Type *type_base(const char *s) {
     for (int i = 0; i < T_NOTHING; i++)
         if (!strcmp(ly_type[i].name, s)) return &ly_type[i];
     if (!strcmp(s, "none")) return &ly_none;
-    return !strcmp(s, "Int") ? &ly_type[T_I64] : !strcmp(s, "Real") ? &ly_type[T_F64] : NULL;
+    return !strcmp(s, "Int") ? ly_int : !strcmp(s, "Real") ? ly_real : NULL;
 }
 #define A(k) [k] = {.kind = T_ARRAY, .name = "Array", .elem = &ly_type[k]}
 static Type array_of_base[T_NOTHING + 1] = {
@@ -38,6 +38,7 @@ Type *type_array(Ly *ly, Type *elem) {
 /* Types are kept in one place for the whole compiler, so a second program starts with its own and gives them back. */
 typedef struct {
     Type base[T_NOTHING + 1], lists[T_NOTHING + 1], none;
+    const Target *target;
 } Types;
 static Types types_kept[8];
 static int types_deep;
@@ -58,6 +59,7 @@ int core_types_aside(void) {
     memcpy(t->base, ly_type, sizeof ly_type);
     memcpy(t->lists, array_of_base, sizeof array_of_base);
     t->none = ly_none;
+    t->target = ly_target; /* the program inside is for the same machine, unless somebody says otherwise */
     memcpy(ly_type, first.base, sizeof ly_type);
     memcpy(array_of_base, first.lists, sizeof array_of_base);
     ly_none = first.none;
@@ -68,6 +70,7 @@ void core_types_back(int level) {
     memcpy(ly_type, t->base, sizeof ly_type);
     memcpy(array_of_base, t->lists, sizeof array_of_base);
     ly_none = t->none;
+    ly_target = t->target;
 }
 const char *core_words(Arena *a, const char *s, size_t n) {
     uint64_t *at = arena_get(a, (n + 2) * sizeof *at + n + 1);
@@ -104,7 +107,7 @@ void core_print_type(Buf *b, const Type *t) {
     buf_fmt(b, "]");
 }
 /* The name a reader knows a type by, for messages: Int and Real rather than i64 and f64. */
-const char *type_said(const Type *t) { return t->kind == T_I64 ? "Int" : t->kind == T_F64 ? "Real" : t->name; }
+const char *type_said(const Type *t) { return t == ly_int ? "Int" : t == ly_real ? "Real" : t->name; }
 static void atom(Buf *b, const Atom *a) { buf_fmt(b, "%s", a->kind == A_VALUE ? a->v->name : a->text); }
 static void atoms(Buf *b, const Instr *x, int from) {
     for (int i = from; i < x->narg; i++) {

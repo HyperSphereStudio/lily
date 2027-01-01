@@ -286,7 +286,7 @@ static const Type *operation(C *c, const Instr *x) {
     case O_FILL:
         count(c, x, 2);
         if (t->kind != T_ARRAY || (c->f->proven && !in_frame(x, c->f))) break;
-        expect(c, x, 0, &ly_type[T_I64]);
+        expect(c, x, 0, ly_int);
         expect(c, x, 1, t->elem);
         given_away(c, x);
         return t;
@@ -472,7 +472,7 @@ static bool block(C *c, const Block *b) {
             const Type *t = place(c, x, v, x->path, x->npath);
             if (t->kind != T_ARRAY || (!x->npath && !v->grows))
                 BAD(c, x, "Core error in %s: only a list made with room can get shorter", c->f->name);
-            expect(c, x, 1, &ly_type[T_I64]);
+            expect(c, x, 1, ly_int);
             changes(c, v);
             break;
         }

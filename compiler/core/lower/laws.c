@@ -2,11 +2,12 @@
 
 /* ---- values to test laws with: small, and including the awkward ones */
 static Atom draw(L *l, const Node *at, Value *seed, int most) { /* 0 to most - 1 */
-    Atom s = op2(l, at, O_MOD, INT, INT, op2(l, at, O_MUL, INT, INT, of(seed), coerce(l, at, whole(l, 48271), INT)),
-                 coerce(l, at, whole(l, 2147483647), INT));
+    Type *w = &ly_type[T_I64];                             /* the same values on every machine, also where Int is smaller */
+    Atom s = op2(l, at, O_MOD, w, w, op2(l, at, O_MUL, w, w, of(seed), coerce(l, at, whole(l, 48271), w)),
+                 coerce(l, at, whole(l, 2147483647), w));
     set(l, at, seed, s);
-    return op2(l, at, O_MOD, INT, INT, op2(l, at, O_DIV, INT, INT, s, coerce(l, at, whole(l, 64), INT)),
-               coerce(l, at, whole(l, most), INT));
+    Atom k = op2(l, at, O_MOD, w, w, op2(l, at, O_DIV, w, w, s, coerce(l, at, whole(l, 64), w)), coerce(l, at, whole(l, most), w));
+    return w == INT ? k : op1(l, at, O_FROM, INT, INT, k);
 }
 static Atom sample(L *, const Node *, Value *, Type *, int deep);
 /* A type whose file says how to make one: extend example(xs: Array[T]) -> Set[T] = set(xs) */
@@ -329,13 +330,13 @@ static void write_tests(G *g, const Node *program) {
     l->out = f->body = new_block(l);
     int n = 0;
     bool some = false;
-    Value *seed = temp(l, INT, true);
+    Value *seed = temp(l, &ly_type[T_I64], true);
     Instr *x = emit(l, program, I_LET);
     x->op = O_COPY;
-    x->type = INT;
+    x->type = seed->type;
     x->out = seed;
     x->arg = arena_get(ly->arena, sizeof(Atom));
-    x->arg[0] = coerce(l, program, whole(l, 20261231), INT);
+    x->arg[0] = coerce(l, program, whole(l, 20261231), seed->type);
     x->narg = 1;
     Atom good = of(let(l, program, O_COPY, FLAG, FLAG, 1, truth(true))->out);
     good.v->var = true;

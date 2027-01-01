@@ -1,9 +1,9 @@
 # Special functions of mathematics
-public erf(x: Real) = f64.erf(x)
-public erfc(x: Real) = f64.erfc(x)
-public gamma(x: Real) = f64.gamma(x)
+public erf(x: Real) = Real.erf(x)
+public erfc(x: Real) = Real.erfc(x)
+public gamma(x: Real) = Real.gamma(x)
 # of the size of gamma(x)
-public loggamma(x: Real) = f64.lgamma(x)
+public loggamma(x: Real) = Real.lgamma(x)
 public beta(a: Real, b: Real) = exp(logbeta(a, b))
 public logbeta(a: Real, b: Real) = loggamma(a) + loggamma(b) - loggamma(a + b)
 public factorial(n: Int) -> Int:

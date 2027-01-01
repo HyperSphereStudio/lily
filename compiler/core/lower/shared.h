@@ -188,7 +188,8 @@ typedef struct Bound {
 typedef enum { DROP, RETURN, VALUE } Mode;
 #define NOTHING (&ly_type[T_NOTHING])
 #define FLAG (&ly_type[T_BOOL])
-#define INT (&ly_type[T_I64])
+#define INT ly_int
+#define REAL ly_real
 #define AT(l, node, ...) ly_fail((l)->ly, (node)->line, (node)->col, __VA_ARGS__)
 
 typedef struct Exit {

@@ -149,6 +149,20 @@ static int run_tests(Program *w, Buf *b) {
     buf_fmt(b, "%d %d %d", n, bad, w->core.laws);
     return bad;
 }
+/* check, for the other machines: what does not fit one of them is said with its name */
+enum { MOST_MACHINES = 16 };
+static bool others(const Program *w, const Target *const *machine, int n, Buf *why) {
+    bool good = true;
+    for (int i = 1; i < n; i++) {
+        Buf said = {0};
+        if (!program_also(w, machine[i], &said)) {
+            good = false;
+            buf_fmt(why, "for %s:\n%s", machine[i]->name, said.data ? said.data : "");
+        }
+        buf_free(&said);
+    }
+    return good;
+}
 enum { DEEPEST = 4 }; /* main.lil runs repl.lil, and that runs what you type */
 typedef struct {
     Buf answer, program, file, kind, names, why;
@@ -181,6 +195,24 @@ static Buf *work(const char *s, size_t n) {
 #define IS(k) !strcmp(j->kind.data, k)
     volatile char how = 'F';
     depth++;
+    /* "check gpu,avr": the work, and the machines it is for */
+    const Target *machine[MOST_MACHINES] = {NULL};
+    int machines = 0;
+    char *names_of = strchr(j->kind.data, ' ');
+    if (names_of) {
+        *names_of++ = 0;
+        for (char *s2 = names_of, *e; s2; s2 = *e ? e + 1 : NULL) {
+            e = s2 + strcspn(s2, ",");
+            const Target *t = target_named(s2, (size_t)(e - s2));
+            if (!t || machines == MOST_MACHINES) {
+                if (t) buf_fmt(b, "R%d machines at a time are the most I can do\n", MOST_MACHINES);
+                else buf_fmt(b, "RI don't know a machine named '%.*s'. These are the ones I know:\n", (int)(e - s2), s2), target_names(b);
+                depth = level;
+                return b;
+            }
+            machine[machines++] = t;
+        }
+    }
     bool packing = IS("look") || IS("trust");
     program_begin(w, packing ? NULL : j->file.data, packing ? NULL : j->program.data, packing ? 0 : j->program.len - 1,
                   runner);
@@ -188,9 +220,11 @@ static Buf *work(const char *s, size_t n) {
     w->ly.will_run = IS("run") || IS("test") || IS("talk");
     sys_stopped = 0;
     j->kept = core_types_aside();
+    if (machines) ly_target = machine[0];
     if (setjmp(w->ly.escape)) {
         how = 'R';
         if (IS("tree")) buf_fmt(why, "%d\n", w->ly.line);
+        if (machines > 1) buf_fmt(why, "for %s:\n", machine[0]->name);
         ly_tell(&w->ly, why);
     } else if (IS("tree")) node_dump(names, ly_parse(&w->ly, w->ly.src, w->ly.len));
     else if (IS("look")) pack_look(&w->ly, j->file.data);
@@ -228,7 +262,8 @@ static Buf *work(const char *s, size_t n) {
                 buf_add(why, names->data, names->len);
                 names->len = 0;
             }
-        } else if ((run || test || (talk && w->core.entry)) && runner->run(&w->core, NULL, why, 0)) how = 'S';
+        } else if (check && !others(w, machine, machines, why)) how = 'R';
+        else if ((run || test || (talk && w->core.entry)) && runner->run(&w->core, NULL, why, 0)) how = 'S';
         else if (test) run_tests(w, names);
     }
     depth = level;

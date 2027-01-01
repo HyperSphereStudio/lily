@@ -34,6 +34,7 @@ Four folders, each with one job. `core` knows nothing of the modules or the comm
 | `syntax.h` | tokens and the syntax tree | `lex.c`, `parse.c`, `tree.c` |
 | `packages.h` | files, the library, and approving packages | `packages.c` |
 | `system.h` | Windows, the others, and a bare chip | `system.c` |
+| `target.h` | the machine a program is made for, which may be another one | `target.c` |
 | `base.h` | memory, text and messages | `base.c` |
 | `module.h` | how a module joins the command | |
 

@@ -94,7 +94,7 @@ static Atom convert(L *l, const Node *n, Type *t, const Node *arg) {
         l->via = l->g->base;
         return call(l, n, "convert", v, NULL, 2, t, true);
     }
-    if (!a.type && a.kind == A_FLOAT && is_int(t)) a = coerce(l, arg, a, &ly_type[T_F64]);
+    if (!a.type && a.kind == A_FLOAT && is_int(t)) a = coerce(l, arg, a, REAL);
     if (!a.type) return coerce(l, arg, a, t);
     sure(l, arg, a);
     if (!is_num(t) || !is_num(a.type)) AT(l, n, "%s cannot be converted to %s", type_text(l, a.type), t->name);
@@ -486,7 +486,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
     for (int i = 0; i < 7; i++)
         if (is_same(s, maths[i]) && k == 1) {
             Atom a = expr(l, a0, want);
-            if (!a.type) a = coerce(l, a0, a, want && is_float(want) ? want : &ly_type[T_F64]);
+            if (!a.type) a = coerce(l, a0, a, want && is_float(want) ? want : REAL);
             if (!is_float(a.type))
                 AT(l, a0, "%s works on real numbers, f32 and f64, not on %s", s, type_text(l, a.type));
             *out = op1(l, n, math_op[i], a.type, a.type, a);
@@ -503,7 +503,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         Atom a = expr(l, a0, want), b = expr(l, args->kid[1], want);
         Type *t = join(l, n, a, b, want);
         bool p = s[0] == 'p';
-        if (p && is_int(t)) t = &ly_type[T_F64];
+        if (p && is_int(t)) t = REAL;
         if (!is_num(t)) AT(l, n, "I don't know how to use %s on %s", s, type_text(l, t));
         *out = op2(l, n,
                    p             ? O_POW

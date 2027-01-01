@@ -1,4 +1,4 @@
-/* Where C keeps each part of a struct: on this machine, and with what the program asks for.
+/* Where C keeps each part of a struct: on the machine it is made for, and with what the program asks for.
 
        type Header where packed:                 no gaps between the fields. packed(2): none wider than 2 bytes
            kind: u8
@@ -8,24 +8,14 @@
            name: Array[u8, 16]                   16 letters inside the struct
        type Block where bytes(64), aligned(16)   the size of the whole, and what its address is a multiple of
 
-   Without any of this, the layout is what the C compiler for this machine would choose. */
+   Without any of this, the layout is what the C compiler for that machine would choose. */
 #include "ir.h"
-#include <stddef.h>
 #include <string.h>
 
-#define ALIGNED(t)                                                                                                     \
-    (int)offsetof(                                                                                                     \
-        struct {                                                                                                       \
-            char c;                                                                                                    \
-            t x;                                                                                                       \
-        },                                                                                                             \
-        x)
 int core_word_size(int word) {
-    return word == BYTES_POINTER ? (int)sizeof(void *) : word == BYTES_LONG ? (int)sizeof(long) : word;
+    return word == BYTES_POINTER ? ly_target->pointer : word == BYTES_LONG ? ly_target->longs : word;
 }
-static int whole_align(int size) {
-    return size == 1 ? 1 : size == 2 ? ALIGNED(int16_t) : size == 4 ? ALIGNED(int32_t) : ALIGNED(int64_t);
-}
+static int whole_align(int size) { return size < ly_target->align ? size : ly_target->align; }
 Layout *core_asked(Arena *a, Type *t) {
     if (t->layout) return t->layout;
     size_t n = (size_t)(t->nfield > 0 ? t->nfield : 0) + 1;
@@ -44,8 +34,8 @@ bool core_narrow(const Type *t) {
 }
 static bool fits_in(Arena *a, const Type *t, int *size, int *align, const char **wrong) {
     if (t->kind == T_BOOL) *size = *align = 1;
-    else if (t->kind == T_F32) *size = 4, *align = ALIGNED(float);
-    else if (t->kind == T_F64) *size = 8, *align = ALIGNED(double);
+    else if (t->kind == T_F32) *size = 4, *align = whole_align(4);
+    else if (t->kind == T_F64) *size = 8, *align = whole_align(8);
     else if (is_int(t)) *size = type_bits(t) / 8, *align = whole_align(*size);
     else if (t->kind == T_STRUCT && t->nfield > 0 && !t->calls && !t->arrow && !t->loops && !t->stands) {
         const Layout *k = core_layout(a, (Type *)t);

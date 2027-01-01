@@ -19,7 +19,7 @@ static void as_number(L *l, const Node *at, Atom *a, Type *t) {
         Type *as = make_struct(l, type_in(l->g->base, "Type"), arg, at);
         Block *now = l->out;
         int before = now->n;
-        Atom v[2] = {of(let(l, at, O_MAKE, as, as, 0)->out), coerce(l, at, *a, real ? &ly_type[T_F64] : INT)};
+        Atom v[2] = {of(let(l, at, O_MAKE, as, as, 0)->out), coerce(l, at, *a, real ? REAL : INT)};
         l->via = l->g->base;
         Atom r = call(l, at, "convert", v, NULL, 2, t, false);
         if (r.type == t) {

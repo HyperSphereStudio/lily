@@ -44,5 +44,6 @@ typedef struct Program { Ly ly; Core core; Arena *root; Buf shown; Unit **unit; 
 void program_begin(Program *, const char *file, const char *source, size_t length, const Runner *);
 void program_compile(Program *);                          /* a mistake jumps to ly.escape */
 bool program_laws_hold(const Program *, Buf *tell, bool tips);      /* tries the laws of its claims; false, and why, if one has an exception */
+bool program_also(const Program *, const Target *, Buf *why);      /* would it compile for this machine too? It is not read again, and nothing is kept */
 void program_end(Program *);
 #endif

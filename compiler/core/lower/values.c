@@ -22,7 +22,7 @@ static Atom coerce(L *l, const Node *at, Atom a, Type *t) {
        a.text, type_text(l, t));
 }
 static Type *natural(Atom a) {
-    return a.type ? a.type : a.kind == A_FLOAT ? &ly_type[T_F64] : a.big ? &ly_type[T_U64] : INT;
+    return a.type ? a.type : a.kind == A_FLOAT ? REAL : a.big ? &ly_type[T_U64] : INT;
 }
 static Atom settle(L *l, const Node *at, Atom a, Type *want) {
     return a.type ? a
@@ -45,7 +45,7 @@ static Type *join(L *l, const Node *at, Atom a, Atom b, Type *want) {
     }
     if (a.type || b.type) return a.type ? a.type : b.type;
     return want && (is_float(want) || (is_int(want) && a.kind == A_INT && b.kind == A_INT)) ? want
-           : a.kind == A_FLOAT || b.kind == A_FLOAT                                         ? &ly_type[T_F64]
+           : a.kind == A_FLOAT || b.kind == A_FLOAT                                         ? REAL
                                                                                             : INT;
 }
 static bool asks_try(const L *, const Node *);

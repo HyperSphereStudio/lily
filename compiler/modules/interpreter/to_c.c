@@ -229,6 +229,9 @@ void run_foreign(Run *r, Function *g, const Instr *x, Frame *from, Cell *result)
     if (r->m->only_computes || run_meter)
         run_stop_in(r, g, "%s:%d: '%s' calls another library, which is only possible while the program runs", g->file,
                     g->line, g->name);
+    if (ly_target != target_here())
+        run_stop_in(r, g, "%s:%d: '%s' belongs to another library, and this computer only acts as if it were %s; it has none of its libraries",
+                    g->file, g->line, g->name, ly_target->about);
     const Way *way = how_to_get_there(r, g);
     Trip trip = {r, g, g->line};
     Arena *a = run_borrow(r);

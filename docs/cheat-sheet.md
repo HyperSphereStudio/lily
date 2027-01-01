@@ -67,6 +67,8 @@ print(greet(Cat), total, n)
 |---|---|
 | run a program | `lily run hello.lil` |
 | look for mistakes without running it | `lily check hello.lil` |
+| the same for other machines | `lily check hello.lil --for=gpu,msp430` |
+| run it as if it were on one | `lily run hello.lil --for=gpu` |
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |
 | see everything the command can do | `lily help` |

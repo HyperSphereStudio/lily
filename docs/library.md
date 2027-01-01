@@ -27,6 +27,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `foreign` | for calling C: `Address`, `memory`, `free`, `read(T, address)`, `write(x, address)`, `withzero`, `untilzero`, `wide`, `lasterror`, `whynot` |
 | `linear` | `solve`, `inverse`, `determinant`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigensymmetric`, `schur`, `svd`, `rank`, `condition`, `pseudoinverse`, `exponential`, `norm`, `kronecker` |
 | `complex`, `fractions` | complex numbers over any real type; exact fractions |
+| `fixed` | `Fixed`: real numbers for chips that have only whole ones, with 16 bits after the dot, and `sin`, `exp`, `sqrt` and others made by shifting and adding |
 | `integers` | `gcd`, `isprime`, `primes`, `factor`, `divisors`, `powermod`, and `Mod` for numbers modulo m |
 | `automatic` | exact derivatives of ordinary code: `derivative`, `gradient`, `jacobian`, `hessian` |
 | `calculus` | `integrate` in one or more dimensions and to infinity, `solveode`, `trapezoid` |

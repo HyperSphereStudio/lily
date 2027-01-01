@@ -79,6 +79,20 @@ Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets nee
 
 Whole numbers stop the program when they overflow. Wrapping around is there by name: `wrapadd`. A whole number becomes a real one where a real one is needed, but never the other way without a word. `/` between whole numbers always rounds down. Two sizes, such as `i32` and `i64`, are not mixed silently.
 
+**Real numbers come out the same everywhere,** to the last digit. The mathematics library of each system rounds in its own way, so Lily brings its own `sin`, `exp` and the others, made only of the steps that the standard for real numbers fixes exactly. There are three kinds: for `Real`; for `f32`, which never uses a longer number on the way; and `Fixed` in the module `fixed`, for chips without real numbers.
+
+**Cost:** such a function takes about a tenth of a microsecond longer than that of the system.
+
+## A program can be made for another machine
+
+**Decided:** everything that differs between machines, such as the size of `Int` or of an address, is in one small description, and the whole compiler asks it. `lily run FILE --for=gpu` acts as if it were there, and `lily check FILE --for=gpu,msp430,windows-x64` tries several. On computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32. Who needs a size everywhere writes it: `i64`, `f32`.
+
+**Why:** a number that does not fit on the chip should be found at the desk. And a program that is worked out partly while compiling has to be worked out with the numbers of the machine it is for.
+
+**Memory:** a program is read once. The machines then take turns, each makes only the functions it really uses, and lets go of them before the next begins. So ten machines need about as much memory as two.
+
+**Not yet:** one program whose parts run on different machines at the same time, and machine code for them. Acting as another machine covers its numbers and layouts, not its speed, its memory or its libraries.
+
 ## Code that writes code
 
 **Decided:** `quote(a + 1)` gives code as an ordinary value of the type `Code`. `@` in front of an expression works it out while compiling, and `@f(...)` puts the code it gives into the program.

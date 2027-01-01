@@ -264,7 +264,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
             real |= v[i].kind == A_FLOAT;
         }
         for (int i = 0; i < xs->n && !t; i++) t = v[i].type;
-        if (!t) t = real ? &ly_type[T_F64] : INT;
+        if (!t) t = real ? REAL : INT;
         for (int i = 0; i < xs->n && !is_list(want); i++) {
             Type *more = v[i].type ? both_are(l, t, v[i].type, n) : t;
             if (more) t = more;
