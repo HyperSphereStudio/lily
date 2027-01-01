@@ -990,6 +990,7 @@ static bool match(L *l, Def *d, const Atom *v, const char **label, int n, int *o
                 score[k] = 0;
                 continue;
             }
+            if (never_made(l, p)) return false;
             Type *whole_type = has_letter(l, p) ? NULL : resolve(l, p, true);
             if (whole_type && whole_type->kind == T_CHOICE &&
                 whole_type != a.type) { /* a Circle may be handed over as a Figure */

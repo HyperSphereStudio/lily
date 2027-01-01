@@ -165,7 +165,7 @@ SMALL = {
 }
 for name, (xs, true) in SMALL.items():
     raw = [round(x * 65536) for x in xs]                 # whole numbers, because a Real on the chip has fewer digits
-    program = f"use fixed\nfor x in {raw}: print({name}(Fixed(i32(x))).raw)\n"
+    program = f"for x in {raw}: print({name}(Fixed(i32(x))).raw)\n"
     said = {m: sh(LILY, "run", write(program), f"--for={m}") for m in ("here", "msp430")}
     got = [int(x) * STEP for x in said["here"].stdout.split()]
     far = max((abs(g - true(x)) / max(STEP, abs(true(x)) * 2e-7), x, g) for g, x in zip(got, xs)) if got else None

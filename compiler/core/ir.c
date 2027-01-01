@@ -7,6 +7,8 @@ const char *const op_name[O_COUNT] = {OPS(X)};
 #undef X
 #define T(k, s) [k] = {.kind = k, .name = s}
 Type ly_type[T_NOTHING + 1] = {
+    T(T_I2, "i2"),          T(T_I4, "i4"),     T(T_U2, "u2"),
+    T(T_U4, "u4"),
     T(T_I8, "i8"),          T(T_I16, "i16"),   T(T_I32, "i32"),
     T(T_I64, "i64"),        T(T_U8, "u8"),     T(T_U16, "u16"),
     T(T_U32, "u32"),        T(T_U64, "u64"),   T(T_F32, "f32"),
@@ -21,6 +23,7 @@ Type *type_base(const char *s) {
 }
 #define A(k) [k] = {.kind = T_ARRAY, .name = "Array", .elem = &ly_type[k]}
 static Type array_of_base[T_NOTHING + 1] = {
+    A(T_I2),  A(T_I4),  A(T_U2),  A(T_U4),
     A(T_I8),  A(T_I16), A(T_I32), A(T_I64), A(T_U8),  A(T_U16),
     A(T_U32), A(T_U64), A(T_F32), A(T_F64), A(T_BOOL)}; /* one array type per element type, so types compare by address */
 #undef A

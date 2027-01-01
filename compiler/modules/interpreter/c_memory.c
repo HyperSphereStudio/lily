@@ -57,14 +57,18 @@ void c_store_number(const Type *t, const Cell *c, void *to) {
     if (t->kind == T_F32) memcpy(to, &c->f, 4);
     else if (t->kind == T_F64) memcpy(to, &c->d, 8);
     else if (t->kind == T_BOOL) *(uint8_t *)to = c->b;
-    else store_whole(c->u, type_bits(t) / 8, to);
+    else store_whole(c->u, type_bytes(t), to);
 }
 void c_load_number(const Type *t, const void *from, Cell *c) {
     c->u = 0;
     if (t->kind == T_F32) memcpy(&c->f, from, 4);
     else if (t->kind == T_F64) memcpy(&c->d, from, 8);
     else if (t->kind == T_BOOL) c->b = *(const uint8_t *)from != 0;
-    else c->u = load_whole(from, type_bits(t) / 8, is_signed(t));
+    else {
+        c->u = load_whole(from, type_bytes(t), is_signed(t));
+        if (type_bits(t) < 8) /* the rest of the byte means nothing, as in C, and must not make a number that i4 cannot have */
+            c->u = is_signed(t) ? c_widen(c->u, type_bits(t)) : c->u & (((uint64_t)1 << type_bits(t)) - 1);
+    }
 }
 
 /* ---- any value that has a place in C: a number, a struct, or a list of them */

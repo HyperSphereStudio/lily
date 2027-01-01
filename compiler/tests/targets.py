@@ -25,6 +25,8 @@ JUDGES = {
     "avr": ["clang", "--target=avr"],
 }
 C = {
+    "i4": "signed _BitInt(4)",
+    "u2": "unsigned _BitInt(2)",
     "u8": "unsigned char",
     "i16": "__INT16_TYPE__",
     "i32": "__INT32_TYPE__",
@@ -51,6 +53,8 @@ def judged(name):
     for i, s in enumerate(use):
         c += f"struct S{i} {{ {' '.join(f'{C[t]} f{k};' for k, t in enumerate(s))} }};\n"
         c += f'_Static_assert(sizeof(struct S{i}) == {sizes[i][0]} && _Alignof(struct S{i}) == {sizes[i][1]}, "{s}");\n'
+    if name in ("msp430", "avr"):  # clang has no _BitInt there, and a byte is what one takes
+        c = re.sub(r"signed _BitInt\(\d\)", "signed char", c)
     path = write(c, f"{name}.c")
     r = sh(*JUDGES[name], "-std=c11", "-fsyntax-only", path)
     return name, r.returncode == 0, r.stderr[:400]

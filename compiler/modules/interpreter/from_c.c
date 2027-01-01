@@ -4,14 +4,15 @@
 #include <string.h>
 
 /* ---- what may come in. C can say anything, so everything is looked at before any of it is used. */
+static bool c_number(const Type *t) { return is_num(t) && type_bits(t) >= 8; } /* C has no name for the smaller ones */
 static bool only_numbers(const Type *t) { /* a struct of numbers and Bool, at any depth */
-    if (is_num(t) || t->kind == T_BOOL) return true;
+    if (c_number(t) || t->kind == T_BOOL) return true;
     if (t->kind != T_STRUCT || !t->nfield || t->calls) return false;
     for (int i = 0; i < t->nfield; i++)
         if (!only_numbers(t->ftype[i])) return false;
     return true;
 }
-static bool can_cross(const Type *t) { return t == ly_text || (is_list(t) ? is_num(t->elem) : only_numbers(t)); }
+static bool can_cross(const Type *t) { return t == ly_text || (is_list(t) ? c_number(t->elem) : only_numbers(t)); }
 static bool number_fits(const Type *t, const LilyValue *v) {
     return !is_int(t) || (is_signed(t) ? int_fits(v->i, false, t) : type_bits(t) == 64 || !(v->u >> type_bits(t)));
 }

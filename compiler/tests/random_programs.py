@@ -6,7 +6,7 @@ import re
 from common import QUICK, check, finish, outcome, write
 
 R = random.Random(11)
-T = ["i8", "u8", "i16", "i32", "u32", "i64", "u64", "f64", "f32"]
+T = ["i2", "i4", "u2", "u4", "i8", "u8", "i16", "i32", "u32", "i64", "u64", "f64", "f32"]
 
 
 def lit(t):
@@ -14,7 +14,7 @@ def lit(t):
         return R.choice(["0.5", "2.0", "-1.25", "3.0", "0.1", "100.0"])
     b = int(t[1:])
     lo, hi = (-(2 ** (b - 1)), 2 ** (b - 1) - 1) if t[0] == "i" else (0, 2**b - 1)
-    return str(R.choice([0, 1, 2, 3, 7, hi, max(lo, -1), max(lo, -5), hi // 2, lo, R.randint(lo, hi)]))
+    return str(R.choice([0, 1, min(hi, 2), min(hi, 3), min(hi, 7), hi, max(lo, -1), max(lo, -5), hi // 2, lo, R.randint(lo, hi)]))
 
 
 def ex(t, vs, d):

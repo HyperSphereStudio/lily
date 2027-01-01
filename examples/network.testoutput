@@ -1,0 +1,8 @@
+0.0 0.0 the same
+0.0 1.0 different
+1.0 0.0 different
+1.0 1.0 the same
+as Real: 512 bytes
+as i4:   32 bytes, off by at most 0.070
+as i2:   16 bytes, off by at most 0.484
+0.98047 0.984375 0.875

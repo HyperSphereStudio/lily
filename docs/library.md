@@ -19,6 +19,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | base, for text | `letters`, `part`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeated`, `bytes`; `\x1b` for the character with that number; `fixed(x, 2)` for a number with two digits after the dot |
 | base, for reading | `read(Int, "42")`, `read(Real, "2.5")`, `read(Header, bytes)`, `Stream` and `rest` for bytes that are read one thing after another |
 | base, for whole numbers | `bitand`, `bitor`, `bitxor`, `shiftleft`, `shiftright`, `wrapadd`, `wrapmul` |
+| base, for a fixed dot | `Fixed`: real numbers for chips that have only whole ones, with 16 bits after the dot, and `sin`, `exp`, `sqrt` and others made by shifting and adding. `Fixed8`, `Fixed4`, `Fixed2`: from -1 to just below 1 in 8, 4 or 2 bits, for machine learning. `fixed(x)`, `fixed8(x)`, `fixed4(x)`, `fixed2(x)` make them; `nearest(Fixed4, x)` never stops, but takes the closest there is |
 | `terminal` | colours and styles, `moveto`, `clearscreen`, `screensize`, `read(Key, Keyboard)`, `ask`, `editline`, `typedwithin`, `width` |
 | `os` | time, programs, settings, folders and the computer: `now`, `ticks`, `sleep`, `run`, `setting`, `set`, `home`, `processors`, `memorysize`, `iswindows`, `exit`. See [the operating system](os.md) |
 | `libc`, `posix`, `linux`, `macos`, `windows` | what each system offers, as numbers, structs and functions. `os` is built on them |
@@ -27,7 +28,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `foreign` | for calling C: `Address`, `memory`, `free`, `read(T, address)`, `write(x, address)`, `withzero`, `untilzero`, `wide`, `lasterror`, `whynot` |
 | `linear` | `solve`, `inverse`, `determinant`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigensymmetric`, `schur`, `svd`, `rank`, `condition`, `pseudoinverse`, `exponential`, `norm`, `kronecker` |
 | `complex`, `fractions` | complex numbers over any real type; exact fractions |
-| `fixed` | `Fixed`: real numbers for chips that have only whole ones, with 16 bits after the dot, and `sin`, `exp`, `sqrt` and others made by shifting and adding |
+| `packed` | many small numbers in little room: `pack` for a list of `i2`, `i4`, `i8`, `Fixed4` and so on; `quantize(i4, xs)` for real numbers as small whole ones with a scale, and `dot` on them |
 | `integers` | `gcd`, `isprime`, `primes`, `factor`, `divisors`, `powermod`, and `Mod` for numbers modulo m |
 | `automatic` | exact derivatives of ordinary code: `derivative`, `gradient`, `jacobian`, `hessian` |
 | `calculus` | `integrate` in one or more dimensions and to infinity, `solveode`, `trapezoid` |
@@ -56,6 +57,7 @@ There is one name for one idea, and the types decide what happens. `read` reads 
 - A dictionary gives the same order on every machine, so its hashes are no secret. Someone who chooses the keys on purpose can make it slow; for keys from strangers, set a limit on how many you accept.
 - `get(d, key)` gives `none` when nothing is there. If the values themselves can be `none`, the two look the same, so ask `key in d`.
 - `Grid` keeps the first dimension together in memory, as Julia, MATLAB and Fortran do. NumPy and C do the opposite. When two grids with a different number of dimensions are combined, their first dimensions are lined up.
+- A list of `i4` takes 8 bytes for each number while it is worked with; `pack` keeps it at its true size. There are no small real numbers, such as `f16` or `bf16`, yet.
 - Everything is interpreted, so heavy calculations are many times slower than C or NumPy.
 - `solve` refuses only grids that are exactly singular. Look at `condition` when the answer matters.
 - Matrices are kept in full, so the module suits hundreds of rows, not tens of thousands.

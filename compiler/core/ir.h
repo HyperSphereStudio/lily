@@ -20,7 +20,8 @@
 
 /* ---- types. Two types are the same if they are the same address. */
 typedef enum {
-    T_I8, T_I16, T_I32, T_I64, T_U8, T_U16, T_U32, T_U64, /* whole numbers. Int is i64, or i32 on small machines */
+    T_I2, T_I4, T_I8, T_I16, T_I32, T_I64,                /* whole numbers. Int is i64, or i32 on small machines */
+    T_U2, T_U4, T_U8, T_U16, T_U32, T_U64,                /* the same without a sign, in the same order: see type_bits */
     T_F32, T_F64,                                         /* real numbers. Real is f64, or f32 there; see target.h */
     T_BOOL,
     T_WORDS,                                              /* only the place of Text in ly_type; its kind is T_ARRAY */
@@ -74,7 +75,9 @@ static inline bool is_int(const Type *t) { return t->kind <= T_U64; }
 static inline bool is_signed(const Type *t) { return t->kind <= T_I64; }
 static inline bool is_float(const Type *t) { return t->kind == T_F32 || t->kind == T_F64; }
 static inline bool is_num(const Type *t) { return t->kind <= T_F64; }
-static inline int type_bits(const Type *t) { return is_int(t) ? 8 << (t->kind & 3) : t->kind == T_F32 ? 32 : 64; }
+static inline int type_bits(const Type *t) { return is_int(t) ? 2 << (t->kind % T_U2) : t->kind == T_F32 ? 32 : 64; }
+/* i2 and i4 alone take a whole byte, as _BitInt(4) does in C; packed.lil puts several into one */
+static inline int type_bytes(const Type *t) { return type_bits(t) < 8 ? 1 : type_bits(t) / 8; }
 bool int_fits(int64_t v, bool big, const Type *t);       /* big: the value is above every i64, and v has the bits of it as a u64 */
 
 /* ---- a struct as C has it, see layout.c */

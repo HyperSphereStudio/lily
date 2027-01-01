@@ -286,7 +286,30 @@ A C function has one signature, so you write it down once. Every value is then c
 
 [Calling C](../calling-c.md) explains it from top to bottom, also how C calls Lily. Nobody can check what C does, so wrap such a function in one of your own that is safe to use.
 
-For exact sizes there are `i8` to `i64`, `u8` to `u64`, `f32` and `f64`. A whole number that gets too large stops the program. Where it should start again at 0, as in checksums, use `wrapadd` and `wrapmul`. `bitand`, `bitxor`, `shiftleft` and the others work on all of them.
+For exact sizes there are `i2`, `i4`, `i8` to `i64`, `u2`, `u4`, `u8` to `u64`, `f32` and `f64`. C has none with 2 or 4 bits, so those stay inside Lily. A whole number that gets too large stops the program. Where it should start again at 0, as in checksums, use `wrapadd` and `wrapmul`. `bitand`, `bitxor`, `shiftleft` and the others work on all of them.
+
+## Small numbers for machine learning
+
+A network has many weights, and they need few digits. `quantize` keeps real numbers as small whole ones, with one scale for all of them:
+
+```
+use packed
+weights = quantize(i4, [0.25, -1.75, 1.0])
+print(weights, weights.scale, weights.values, dot(weights, [1.0, 2.0, 3.0]))
+
+w = [fixed4(0.5), fixed4(-0.25)]            # a fixed dot instead of a scale: from -1 to just below 1
+x = [fixed8(0.75), fixed8(0.5)]
+print(dot(w, x), nearest(Fixed4, 3.0))
+```
+
+It shows:
+
+``` text
+[0.25, -1.75, 1.0] 0.25 [1, -7, 4] -0.25
+0.25000 0.875
+```
+
+Sixteen `i4` fit into 8 bytes, and 32 `i2`. Arithmetic with `Fixed8`, `Fixed4` and `Fixed2` gives a `Fixed`, which is wide enough to be exact, so only going back to a small one rounds. `examples/network.lil` has a whole network.
 
 ## Memory, without surprises
 

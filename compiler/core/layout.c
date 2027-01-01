@@ -30,13 +30,13 @@ Layout *core_asked(Arena *a, Type *t) {
 /* type Long where bytes(long): value: i64. The number is as wide as C has it there */
 bool core_narrow(const Type *t) {
     return t->kind == T_STRUCT && t->nfield == 1 && is_int(t->ftype[0]) && t->layout &&
-           (t->layout->bytes < 0 || (t->layout->bytes && t->layout->bytes < type_bits(t->ftype[0]) / 8));
+           (t->layout->bytes < 0 || (t->layout->bytes && t->layout->bytes < type_bytes(t->ftype[0])));
 }
 static bool fits_in(Arena *a, const Type *t, int *size, int *align, const char **wrong) {
     if (t->kind == T_BOOL) *size = *align = 1;
     else if (t->kind == T_F32) *size = 4, *align = whole_align(4);
     else if (t->kind == T_F64) *size = 8, *align = whole_align(8);
-    else if (is_int(t)) *size = type_bits(t) / 8, *align = whole_align(*size);
+    else if (is_int(t)) *size = type_bytes(t), *align = whole_align(*size);
     else if (t->kind == T_STRUCT && t->nfield > 0 && !t->calls && !t->arrow && !t->loops && !t->stands) {
         const Layout *k = core_layout(a, (Type *)t);
         if (k->wrong) {

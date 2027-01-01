@@ -24,7 +24,7 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 ## Known weaknesses
 
 - **Speed.** Calls take a few hundred nanoseconds. Heavy loops are many times slower than C.
-- **Small numbers take 8 bytes each** in the interpreter, so a large list of `u8` needs eight times what it should.
+- **Small numbers take 8 bytes each** in the interpreter, so a large list of `u8` needs eight times what it should. `pack` in the module `packed` keeps lists of up to 8 bits at their true size, but reading from one is slower.
 - **`ys = xs` is refused for a list that can change, but `first = rows[0]` copies silently.** One rule should cover both.
 - **Sizes are not part of types,** so two matrices that do not fit are found while running, not before.
 - `var` cannot be used for a value whose definition is only chosen while running.

@@ -1,0 +1,31 @@
+# A tiny neural network whose weights take 4 bits each: are two switches in different positions?
+use packed
+
+# every row has its own scale, so a row of small weights keeps its digits
+type Layer:
+    rows: Array[Quantized[i4]]
+    shift: Array[Real]
+layer(rows: Array[Array[Real]], shift: Array[Real]) = Layer(for row in rows: quantize(i4, row), shift)
+through(l: Layer, x: Array[Real]) = for i in indices(l.rows): dot(l.rows[i], x) + l.shift[i]
+ramp(xs: Array[Real]) = for x in xs: max(x, 0.0)
+
+first = layer([[0.5, 0.5], [0.5, 0.5]], [0.0, -0.5])
+second = layer([[2.0, -4.0]], [0.0])
+for a in [0.0, 1.0]: for b in [0.0, 1.0]:
+    answer = through(second, ramp(through(first, [a, b])))[0]
+    print(a, b, if answer > 0.5: "different" else: "the same")
+
+# how much room it takes, and how close the weights stay
+weights = for i in 0..<64: sin(0.1 * Real(i))
+q4 = quantize(i4, weights)
+q2 = quantize(i2, weights)
+off(xs: Array[Real]) = max(for i in indices(xs): abs(xs[i] - weights[i]))
+print("as Real: {8 * size(weights)} bytes")
+print("as i4:   {8 * size(q4.values.words)} bytes, off by at most {fixed(off(items(q4)), 3)}")
+print("as i2:   {8 * size(q2.values.words)} bytes, off by at most {fixed(off(items(q2)), 3)}")
+
+# numbers with a fixed dot need no scale and no real numbers. Sums are exact until they are made small again
+w = [fixed4(0.5), fixed4(-0.25), fixed4(0.875)]
+x = [fixed8(0.9), fixed8(0.5), fixed8(0.75)]
+total = dot(w, x)
+print(total, fixed8(total), nearest(Fixed4, total + total))

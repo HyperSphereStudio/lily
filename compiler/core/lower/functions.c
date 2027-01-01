@@ -249,10 +249,18 @@ static const Type *held_by(const Type *t) {
     while (t->kind == T_STRUCT && t->nfield == 1 && !t->rules && !t->calls) t = t->ftype[0];
     return t;
 }
+static bool has_small(const Type *t) { /* i2, i4, u2 or u4, anywhere in it */
+    if (is_list(t)) return has_small(t->elem);
+    if (t->kind == T_STRUCT && !t->calls && !t->arrow && !t->loops && !t->stands)
+        for (int i = 0; i < t->nfield; i++)
+            if (has_small(t->ftype[i])) return true;
+    return is_int(t) && type_bits(t) < 8;
+}
 static const char *cannot_cross(L *l, const Type *t, bool var, bool result) { /* NULL, or why not */
     const Type *in = held_by(t);
     int size, align;
     const char *wrong = NULL;
+    if (has_small(t)) return "C has no number of fewer than 8 bits; use i8 or u8";
     if (is_num(in) || (in == ly_text && !var)) return NULL;
     if (t->stands) return NULL;
     if (t == FLAG) return "C has no one way to hand over a Bool; use i32, and compare it with 0";

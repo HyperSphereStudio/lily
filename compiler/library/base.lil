@@ -364,6 +364,117 @@ public shiftright(a: T, by: T) -> T = T.shiftright(a, by)
 public wrapadd(a: T, b: T) -> T = T.wrapadd(a, b)
 public wrapmul(a: T, b: T) -> T = T.wrapmul(a, b)
 
+# ---- numbers with a fixed dot: whole numbers underneath, for chips without real ones and for the small numbers of machine learning
+# Fixed has 16 bits before the dot and 16 after it: -32768 to 32767.99998, in steps of 1/65536.
+# It has sin, exp, sqrt and the others too, further down.
+# What does not fit stops the program, as with every whole number.
+public type Fixed:
+    raw: i32                                    # the number times 65536
+public fixed(x: Real) = Fixed(i32(round(x * 65536.0)))
+public fixed(n: Int) = Fixed(i32(n * 65536))
+extend convert(as: Type[Fixed], x: Real) = fixed(x)
+extend convert(as: Type[Fixed], n: Int) = fixed(n)
+extend convert(as: Type[Real], x: Fixed) = Real(x.raw) / 65536.0
+(a: Fixed) + (b: Fixed) = Fixed(a.raw + b.raw)
+(a: Fixed) - (b: Fixed) = Fixed(a.raw - b.raw)
+-(a: Fixed) = Fixed(-a.raw)
+(a: Fixed) * (b: Fixed) = Fixed(i32((i64(a.raw) * i64(b.raw) + 32768) / 65536))
+(a: Fixed) / (b: Fixed) -> Fixed:
+    check(b.raw != 0, "this divides by zero")
+    Fixed(i32((i64(a.raw) * 131072 / i64(b.raw) + 1) / 2))
+(a: Fixed) < (b: Fixed) = a.raw < b.raw
+extend zero(x: Fixed) = Fixed(0)
+extend one(x: Fixed) = Fixed(65536)
+extend abs(x: Fixed) = Fixed(abs(x.raw))
+extend weight(x: Fixed) = Real(abs(x))
+extend floor(x: Fixed) = Fixed(x.raw / 65536 * 65536)
+extend round(x: Fixed) -> Fixed = if x.raw < 0: -round(-x) else: Fixed((x.raw + 32768) / 65536 * 65536)
+extend show(x: Fixed) = write(fixed(Real(x), 5))
+
+# The small ones go from -1 to just below 1: weights and signals that somebody has scaled. One bit is the sign, the others are
+# after the dot, so Fixed2 has only -1, -0.5, 0 and 0.5.
+public type Fixed8:
+    raw: i8                                     # the number times 128
+public type Fixed4:
+    raw: i4                                     # the number times 8
+public type Fixed2:
+    raw: i2                                     # the number times 2
+# fixed4(0.3) takes the closest one there is, 0.25, and stops for a number outside. nearest(Fixed4, 1.0) takes 0.875 instead
+public fixed8(x: Real) = Fixed8(i8(inside(round(x * 128.0), 128.0)))
+public fixed4(x: Real) = Fixed4(i4(inside(round(x * 8.0), 8.0)))
+public fixed2(x: Real) = Fixed2(i2(inside(round(x * 2.0), 2.0)))
+public fixed8(x: Fixed) = Fixed8(i8(inside(rounded(x.raw, 512), 128)))
+public fixed4(x: Fixed) = Fixed4(i4(inside(rounded(x.raw, 8192), 8)))
+public fixed2(x: Fixed) = Fixed2(i2(inside(rounded(x.raw, 32768), 2)))
+inside(n: T, end: T) -> T:
+    check(n >= -end and n < end, "a small Fixed goes from -1 to just below 1, and this lies outside; nearest(Fixed4, x) takes the closest there is")
+    n
+# n / by to the nearest whole number, and from the middle away from 0, as round does; without a step that could get too large
+rounded(n: i32, by: i32) -> i32 = n / by + (if n % by * 2 >= (if n < 0: by + 1 else: by): 1 else: 0)
+public open nearest(as, x)                      # the value of a type that lies closest to x, also if x is far outside
+extend nearest(as: Type[i8], x: Real) = i8(clamp(round(x), -128.0, 127.0))
+extend nearest(as: Type[i4], x: Real) = i4(clamp(round(x), -8.0, 7.0))
+extend nearest(as: Type[i2], x: Real) = i2(clamp(round(x), -2.0, 1.0))
+extend nearest(as: Type[u8], x: Real) = u8(clamp(round(x), 0.0, 255.0))
+extend nearest(as: Type[u4], x: Real) = u4(clamp(round(x), 0.0, 15.0))
+extend nearest(as: Type[u2], x: Real) = u2(clamp(round(x), 0.0, 3.0))
+extend nearest(as: Type[Fixed8], x: Real) = Fixed8(nearest(i8, x * 128.0))
+extend nearest(as: Type[Fixed4], x: Real) = Fixed4(nearest(i4, x * 8.0))
+extend nearest(as: Type[Fixed2], x: Real) = Fixed2(nearest(i2, x * 2.0))
+extend nearest(as: Type[Fixed8], x: Fixed) = Fixed8(i8(clamp(rounded(x.raw, 512), -128, 127)))
+extend nearest(as: Type[Fixed4], x: Fixed) = Fixed4(i4(clamp(rounded(x.raw, 8192), -8, 7)))
+extend nearest(as: Type[Fixed2], x: Fixed) = Fixed2(i2(clamp(rounded(x.raw, 32768), -2, 1)))
+# Arithmetic with them gives a Fixed, which holds every sum and product exactly. So nothing is lost while many are added up,
+# and only going back to a small one rounds
+public fixed(x: Fixed8) = Fixed(i32(x.raw) * 512)
+public fixed(x: Fixed4) = Fixed(i32(x.raw) * 8192)
+public fixed(x: Fixed2) = Fixed(i32(x.raw) * 32768)
+(a: Fixed8) * (b: Fixed8) = Fixed(i32(a.raw) * i32(b.raw) * 4)
+(a: Fixed4) * (b: Fixed4) = Fixed(i32(a.raw) * i32(b.raw) * 1024)
+(a: Fixed2) * (b: Fixed2) = Fixed(i32(a.raw) * i32(b.raw) * 16384)
+(a: Fixed4) * (b: Fixed8) = Fixed(i32(a.raw) * i32(b.raw) * 64)
+(a: Fixed8) * (b: Fixed4) = b * a
+(a: Fixed2) * (b: Fixed8) = Fixed(i32(a.raw) * i32(b.raw) * 256)
+(a: Fixed8) * (b: Fixed2) = b * a
+(a: Fixed2) * (b: Fixed4) = Fixed(i32(a.raw) * i32(b.raw) * 4096)
+(a: Fixed4) * (b: Fixed2) = b * a
+(a: Fixed8) + (b: Fixed8) = fixed(a) + fixed(b)
+(a: Fixed8) - (b: Fixed8) = fixed(a) - fixed(b)
+(a: Fixed8) / (b: Fixed8) = fixed(a) / fixed(b)
+-(a: Fixed8) = -fixed(a)
+(a: Fixed8) < (b: Fixed8) = a.raw < b.raw
+extend zero(x: Fixed8) = Fixed8(0)
+extend abs(x: Fixed8) = abs(fixed(x))
+extend weight(x: Fixed8) = Real(abs(x))
+extend sum(xs: Array[Fixed8]) = fold((a, b) => a + fixed(b), xs, Fixed(0))
+extend convert(as: Type[Real], x: Fixed8) = Real(fixed(x))
+extend convert(as: Type[Fixed], x: Fixed8) = fixed(x)
+extend show(x: Fixed8) = write(Real(x))
+(a: Fixed4) + (b: Fixed4) = fixed(a) + fixed(b)
+(a: Fixed4) - (b: Fixed4) = fixed(a) - fixed(b)
+(a: Fixed4) / (b: Fixed4) = fixed(a) / fixed(b)
+-(a: Fixed4) = -fixed(a)
+(a: Fixed4) < (b: Fixed4) = a.raw < b.raw
+extend zero(x: Fixed4) = Fixed4(0)
+extend abs(x: Fixed4) = abs(fixed(x))
+extend weight(x: Fixed4) = Real(abs(x))
+extend sum(xs: Array[Fixed4]) = fold((a, b) => a + fixed(b), xs, Fixed(0))
+extend convert(as: Type[Real], x: Fixed4) = Real(fixed(x))
+extend convert(as: Type[Fixed], x: Fixed4) = fixed(x)
+extend show(x: Fixed4) = write(Real(x))
+(a: Fixed2) + (b: Fixed2) = fixed(a) + fixed(b)
+(a: Fixed2) - (b: Fixed2) = fixed(a) - fixed(b)
+(a: Fixed2) / (b: Fixed2) = fixed(a) / fixed(b)
+-(a: Fixed2) = -fixed(a)
+(a: Fixed2) < (b: Fixed2) = a.raw < b.raw
+extend zero(x: Fixed2) = Fixed2(0)
+extend abs(x: Fixed2) = abs(fixed(x))
+extend weight(x: Fixed2) = Real(abs(x))
+extend sum(xs: Array[Fixed2]) = fold((a, b) => a + fixed(b), xs, Fixed(0))
+extend convert(as: Type[Real], x: Fixed2) = Real(fixed(x))
+extend convert(as: Type[Fixed], x: Fixed2) = fixed(x)
+extend show(x: Fixed2) = write(Real(x))
+
 # what read gives if the bytes are not what they should be
 public type BadBytes:
     why: Text
@@ -970,3 +1081,151 @@ public sameas(a: T, b: T) -> Bool = a == b
 public beforeas(a: T, b: T) -> Bool = before(a, b)
 public hashas(a: T) -> u64 = hash(a)
 public writeout(a: T) -> nothing: write(a)
+
+# ---- sin, exp and the others for Fixed, by shifting and adding alone (CORDIC), so no chip needs a multiplier for them. Only tan and
+# hypot use more than 32 bits, and only while they work.
+# On the way a number has 29 bits after the dot. Results are right to about one step; those of exp to seven digits.
+fine: i32 = 536870912                           # 1, with 29 bits after the dot
+ln2: i32 = 372130559
+halfpi: i32 = 843314857
+shrink: i32 = 326016437                           # all the small turns together make an arrow longer; this makes up for it
+# the angles whose slopes are 1, 1/2, 1/4 ...
+turns: Array[i32] = [
+    421657428, 248918915, 131521918, 66762579, 33510843, 16771758, 8387925, 4194219, 2097141, 1048575, 524288, 262144,
+    131072, 65536, 32768, 16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4
+]
+# the logarithms of 1 + 1/2, 1 + 1/4, 1 + 1/8 ...
+steps: Array[i32] = [
+    217682422, 119799282, 63234286, 32547596, 16520408, 8323747, 4178005, 2093067, 1047553, 524032, 262080, 131056, 65532,
+    32767, 16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2
+]
+coarse(x: i32) = Fixed((x + 4096) / 8192)       # from 29 bits after the dot back to 16
+type Arrow:
+    x: i32
+    y: i32
+    angle: i32
+# turns (shrink, 0) by an angle from -pi/2 to pi/2, in ever smaller steps
+turned(by: i32) -> Arrow:
+    var x = shrink
+    var y: i32 = 0
+    var left = by
+    for i in 0..<28:
+        dx = shiftright(y, i32(i))
+        dy = shiftright(x, i32(i))
+        if left >= 0:
+            x -= dx
+            y += dy
+            left -= turns[i]
+        else:
+            x += dx
+            y -= dy
+            left += turns[i]
+    Arrow(x, y, left)
+# the other way round: turns an arrow with x > 0 until it is level, and says how far that was
+level(a: i32, b: i32) -> Arrow:
+    var x = a
+    var y = b
+    var angle: i32 = 0
+    for i in 0..<28:
+        dx = shiftright(y, i32(i))
+        dy = shiftright(x, i32(i))
+        if y > 0:
+            x += dx
+            y -= dy
+            angle += turns[i]
+        else if y < 0:
+            x -= dx
+            y += dy
+            angle -= turns[i]
+        else: x = x + 0
+    Arrow(x, y, angle)
+# (sin(x), cos(x)) as an arrow
+around(x: Fixed) -> Arrow:
+    var n = x.raw / 102943                      # quarter turns, a little too short; the rest of each is made up for below
+    var rest = (x.raw - n * 102943) * 8192 - n * 5800 - n * 17 / 32
+    if rest > halfpi:
+        rest -= halfpi
+        n += 1
+    a = turned(rest)
+    k = n % 4
+    if k == 0: a else if k == 1: Arrow(-a.y, a.x, 0) else if k == 2: Arrow(-a.x, -a.y, 0) else: Arrow(a.y, -a.x, 0)
+extend sin(x: Fixed) = coarse(around(x).y)
+extend cos(x: Fixed) = coarse(around(x).x)
+extend tan(x: Fixed) -> Fixed:
+    a = around(x)
+    check(a.x != 0, "the tangent has no value here")
+    Fixed(i32((i64(a.y) * 131072 / i64(a.x) + 1) / 2))
+# how often a number has to be doubled to lie between 1/2 and 1, with 29 bits after the dot
+room(a: i32) -> Int:
+    var n = 0
+    var x = a
+    while x < 268435456:
+        x += x
+        n += 1
+    while x >= fine:
+        x = shiftright(x, 1)
+        n -= 1
+    n
+moved(x: i32, n: Int) -> i32 = if n >= 0: shiftleft(x, i32(n)) else: shiftright(x, i32(-n))
+# the angle of the point (x, y), from -pi to pi
+public angle(x: Fixed, y: Fixed) -> Fixed:
+    if x.raw == 0 and y.raw == 0: return Fixed(0)
+    n = room(max(abs(x.raw), abs(y.raw)))
+    a = moved(abs(x.raw), n)
+    b = moved(abs(y.raw), n)
+    up = if x.raw == 0: halfpi else: level(a, b).angle
+    half = if x.raw < 0: halfpi + (halfpi - up) else: up
+    coarse(if y.raw < 0: -half else: half)
+public hypot(x: Fixed, y: Fixed) -> Fixed:
+    if x.raw == 0 and y.raw == 0: return Fixed(0)
+    n = room(max(abs(x.raw), abs(y.raw)))
+    long = i32(i64(level(moved(abs(x.raw), n), moved(abs(y.raw), n)).x) * i64(shrink) / i64(fine))
+    Fixed(if n > 0: shiftright(long + shiftleft(1, i32(n - 1)), i32(n)) else: moved(long, -n))
+extend atan(x: Fixed) = angle(Fixed(65536), x)
+extend asin(x: Fixed) -> Fixed:
+    check(abs(x.raw) <= 65536, "asin needs a number from -1 to 1")
+    angle(sqrt(Fixed(65536) - x * x), x)
+extend acos(x: Fixed) -> Fixed:
+    check(abs(x.raw) <= 65536, "acos needs a number from -1 to 1")
+    angle(x, sqrt(Fixed(65536) - x * x))
+# one digit after the other, as on paper, but with digits of 0 and 1
+extend sqrt(x: Fixed) -> Fixed:
+    check(x.raw >= 0, "there is no square root of a number below 0")
+    var left: i32 = 0
+    var root: i32 = 0
+    for i in 0..<24:
+        next: i32 = if i < 16: bitand(shiftright(x.raw, i32(30 - 2 * i)), 3) else: 0
+        left = left * 4 + next
+        trial: i32 = root * 4 + 1
+        root *= 2
+        if left >= trial:
+            left -= trial
+            root += 1
+    Fixed(if left > root: root + 1 else: root)
+extend exp(x: Fixed) -> Fixed:
+    if x.raw < -786432: return Fixed(0)         # below -12
+    check(x.raw < 681392, "exp of this is too large for a Fixed")
+    var k = x.raw / 45426                       # doublings, and as above
+    var left = (x.raw - k * 45426) * 8192 - k * 767
+    if left < 0:
+        left += ln2
+        k -= 1
+    var out = fine
+    for i in 0..<28:
+        if left >= steps[i]:
+            left -= steps[i]
+            out += shiftright(out, i32(i + 1))
+    down = 13 - Int(k)
+    Fixed(if down > 0: shiftright(out + shiftleft(1, i32(down - 1)), i32(down)) else: moved(out, -down))
+extend log(x: Fixed) -> Fixed:
+    check(x.raw > 0, "a logarithm needs a number above 0")
+    n = room(x.raw)
+    var m = moved(x.raw, n)                     # 1/2 to 1; multiplied until it is 1
+    var out: i32 = 0
+    for i in 0..<28:
+        more = m + shiftright(m, i32(i + 1))
+        if more <= fine:
+            m = more
+            out -= steps[i]
+    Fixed((out + 4096) / 8192 + i32((i64(13 - n) * i64(ln2) + 4096) / 8192))
+extend pow(x: Fixed, y: Fixed) -> Fixed = if x.raw == 0 and y.raw > 0: x else: exp(y * log(x))

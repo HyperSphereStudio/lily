@@ -42,8 +42,10 @@ static Atom sample(L *l, const Node *at, Value *seed, Type *t, int deep) {
     if (deep > 20) AT(l, at, "%s is nested too deeply for me to try", type_text(l, t));
     if (t == FLAG) return op2(l, at, O_EQ, INT, FLAG, draw(l, at, seed, 2), coerce(l, at, whole(l, 0), INT));
     if (is_num(t)) {
-        Atom k = draw(l, at, seed, 41);
-        if (is_signed(t) || is_float(t)) k = op2(l, at, O_SUB, INT, INT, k, coerce(l, at, whole(l, 20), INT));
+        int few = is_int(t) && type_bits(t) < 8 ? 1 << type_bits(t) : 0; /* so few that each of them gets its turn */
+        Atom k = draw(l, at, seed, few ? few : 41);
+        if (is_signed(t) || is_float(t))
+            k = op2(l, at, O_SUB, INT, INT, k, coerce(l, at, whole(l, few ? few / 2 : 20), INT));
         if (t == INT) return k;
         Atom v = op1(l, at, O_FROM, t, t, k);
         Atom ten = {.kind = A_FLOAT, .f = 0.1, .text = "0.1"};

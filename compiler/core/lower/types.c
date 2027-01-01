@@ -437,6 +437,12 @@ static Type *says_it_takes(L *l, const Type *f, int i, int n) {
     enter(l->g, here);
     return t;
 }
+/* Nothing can be of a type with fields that was never made, and asking for one must not make it part of the program: most programs
+   have nothing to do with Fixed4, but + asks for it. A choice is different, since its parts may be there already. */
+static bool never_made(L *l, const Node *p) {
+    const TypeDef *d = p->kind == N_NAME && !unknown_letter(l, str(p)) ? named_type(l, p) : NULL;
+    return d && !d->nparam && !d->nmade && d->node->kid[3]->kind != N_BINARY;
+}
 static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
     if (p->kind == N_TUPLE) p = pair_type(l, p);
     if (p->kind == N_ARROW) {
@@ -503,6 +509,7 @@ static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
             if (fits(l, q[i], t->ftype[i], env) < 0) return -1;
         return 2;
     }
+    if (never_made(l, p)) return -1;
     return resolve(l, p, true) == t ? 3 : -1;
 }
 

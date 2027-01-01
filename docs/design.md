@@ -79,7 +79,7 @@ Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets nee
 
 Whole numbers stop the program when they overflow. Wrapping around is there by name: `wrapadd`. A whole number becomes a real one where a real one is needed, but never the other way without a word. `/` between whole numbers always rounds down. Two sizes, such as `i32` and `i64`, are not mixed silently.
 
-**Real numbers come out the same everywhere,** to the last digit. The mathematics library of each system rounds in its own way, so Lily brings its own `sin`, `exp` and the others, made only of the steps that the standard for real numbers fixes exactly. There are three kinds: for `Real`; for `f32`, which never uses a longer number on the way; and `Fixed` in the module `fixed`, for chips without real numbers.
+**Real numbers come out the same everywhere,** to the last digit. The mathematics library of each system rounds in its own way, so Lily brings its own `sin`, `exp` and the others, made only of the steps that the standard for real numbers fixes exactly. There are three kinds: for `Real`; for `f32`, which never uses a longer number on the way; and `Fixed`, with its small relatives `Fixed8`, `Fixed4` and `Fixed2`, for chips without real numbers.
 
 **Cost:** such a function takes about a tenth of a microsecond longer than that of the system.
 
