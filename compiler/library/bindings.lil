@@ -1,0 +1,235 @@
+# Takes definitions to other languages. A file such as posix.lil says what a system offers: numbers, structs and functions, and nothing else.
+# So it can be written down again for C, Python, Julia, C# or Rust.
+#
+#     use bindings, files
+#     d = try definitions("posix", try read(Text, File("posix.lil")))
+#     try write(translate(d, Python), File("posix.py"))
+#
+# For one more language, make a type for it and answer the questions of the concept Language. `make bindings` translates the files that come with Lily.
+
+# what goes over. Row: so many of them lie in a struct. List: where many lie, for reading. Changed: where one lies, or many, and C may change them
+public type Kind = Nothing or One(name: Text) or Words or MaybeWords or Pointer or Row(of: Text, many: Int) or List(of: Text) or Changed(of: Text, many: Bool)
+public type Slot:                               # a field of a struct, or a value that a function takes
+    name: Text
+    kind: Kind
+public type Constant:
+    name: Text
+    value: Text                                 # as it was written, such as 0x5413
+public type Structure:
+    name: Text
+    fields: Array[Slot]
+public type Function:
+    library: Text
+    name: Text
+    takes: Array[Slot]
+    fixed: Int                                  # how many come before the ... of C, or all of them
+    gives: Kind
+public type Definitions:
+    name: Text
+    constants: Array[Constant]
+    structures: Array[Structure]
+    functions: Array[Function]
+public type NoDefinition:
+    line: Int
+    why: Text
+
+# ---- reading. Each thing stands on one line, as in the files of the library
+public definitions(name: Text, source: Text) -> Definitions or NoDefinition:
+    var constants: Array[Constant] = []
+    var structures: Array[Structure] = []
+    var functions: Array[Function] = []
+    var library = ""                            # the list that the lines belong to
+    var struct = ""                             # or the struct
+    var fields: Array[Slot] = []
+    for (i, full) in numbered(join(lines(source), ["end"])):
+        line = split(full, "#")[0]
+        said = trim(line)
+        if said == "" or startswith(said, "use "): continue
+        if startswith(line, " "):
+            if library != "": add(functions, try function(library, said, i + 1))
+            else if struct != "": add(fields, Slot(before(said, ":"), try kind(behind(said, ":"), i + 1)))
+            else: return NoDefinition(i + 1, "'{said}' belongs to nothing")
+            continue
+        if struct != "": add(structures, Structure(struct, fields))
+        library = ""
+        struct = ""
+        if startswith(said, "public library "): library = before(before(behind(said, "library "), ":"), "(")
+        else if startswith(said, "public type ") and not contains(said, "="):
+            struct = before(behind(said, "type "), ":")
+            if contains(struct, " "): return NoDefinition(i + 1, "only a plain struct can go to other languages, without 'where'")
+            fields = []
+        else if startswith(said, "public ") and contains(said, " = "): add(constants, Constant(before(behind(said, "public "), " ="), behind(said, "= ")))
+        else if said != "end": return NoDefinition(i + 1, "'{said}' is neither a number, nor a struct, nor a library")
+    Definitions(name, constants, structures, functions)
+before(t: Text, mark: Text) -> Text = trim(split(t, mark)[0])
+behind(t: Text, mark: Text) -> Text = trim(join(split(t, mark)[1..], mark))
+numbers = ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"]
+kind(t: Text, line: Int) -> Kind or NoDefinition:
+    if t == "Text": return Words
+    if t == "Text?": return MaybeWords
+    if t == "Address": return Pointer
+    if startswith(t, "var Array["): return Changed(before(behind(t, "Array["), "]"), true)
+    if startswith(t, "var "): return Changed(behind(t, "var "), false)
+    if startswith(t, "Array["):
+        inner = before(behind(t, "Array["), "]")
+        if not contains(inner, ","): return List(inner)
+        many = read(Int, behind(inner, ",")) catch return NoDefinition(line, "'{t}' needs a length that is a number")
+        return Row(before(inner, ","), many)
+    first = letters(t)[0]
+    if contains(numbers, t) or (first >= "A" and first <= "Z"): return One(t)
+    NoDefinition(line, "I don't know how '{t}' goes to another language")
+function(library: Text, said: Text, line: Int) -> Function or NoDefinition:
+    if not contains(said, "("): return NoDefinition(line, "'{said}' is no function")
+    gives = if contains(said, ") -> "): try kind(behind(said, ") -> "), line) else: Nothing
+    var takes: Array[Slot] = []
+    var fixed = -1
+    for p in split(before(behind(said, "("), ")"), ", "):
+        if trim(p) == "...": fixed = size(takes)
+        else if p != "": add(takes, Slot(before(p, ":"), try kind(behind(p, ":"), line)))
+    Function(library, before(said, "("), takes, if fixed < 0: size(takes) else: fixed, gives)
+
+# ---- writing. What a language has to answer. Everything else is the same for all
+concept Language:
+    opening(to: Language, d: Definitions) -> Text                 # the first lines
+    constant(to: Language, c: Constant) -> Text
+    structure(to: Language, s: Structure) -> Text
+    function(to: Language, f: Function) -> Text
+    closing(to: Language, d: Definitions) -> Text                 # the last lines
+    ending(to: Language) -> Text                                  # of the name of the file, such as .py
+public translate(d: Definitions, to: Language) -> Text:
+    parts = [for c in d.constants: constant(to, c), for s in d.structures: structure(to, s), for f in d.functions: function(to, f)]
+    opening(to, d) + join(for p in parts: join(p, "") + (if size(p) > 0: "\n" else: ""), "") + closing(to, d)
+made(d: Definitions, mark: Text) = "{mark} {d.name}: made by Lily from {d.name}.lil. Change that file, and not this one.\n"
+large(c: Constant) = size(bytes(c.value)) == 18 and startswith(c.value, "0xF")        # more than a whole number with a sign can hold
+inrow(f: Function, one, between: Text) -> Text = join(for s in f.takes: one(s), between)
+named(table: Dict[Text, Text], t: Text) -> Text = get(table, t) catch t
+
+public type C
+claim Language[C]
+ctypes = dict([("i8", "int8_t"), ("i16", "int16_t"), ("i32", "int32_t"), ("i64", "int64_t"), ("u8", "uint8_t"), ("u16", "uint16_t"), ("u32", "uint32_t"), ("u64", "uint64_t"), ("f32", "float"), ("f64", "double"), ("Long", "long"), ("Size", "size_t"), ("Address", "void *")])
+incname(name: Text, k: Kind) -> Text = match k:
+    Nothing: "void {name}"
+    One(t): "{named(ctypes, t)} {name}"
+    Words: "const char *{name}"
+    MaybeWords: "const char *{name}"
+    Pointer: "void *{name}"
+    Row(of, many): "{named(ctypes, of)} {name}[{many}]"
+    List(of): "const {named(ctypes, of)} *{name}"
+    Changed(of, _): "{named(ctypes, of)} *{name}"
+ending(to: C) = "defs.h"                        # windows.h is taken
+opening(to: C, d: Definitions) = "{made(d, "//")}#pragma once\n#include <stddef.h>\n#include <stdint.h>\n\n"
+constant(to: C, c: Constant) = "#ifndef {c.name}\n#define {c.name} {if startswith(c.value, "-"): "({c.value})" else: c.value}{if large(c): "u" else: ""}\n#endif\n"
+structure(to: C, s: Structure) = "typedef struct {s.name} \{\n{join(for f in s.fields: "    {incname(f.name, f.kind)};\n", "")}\} {s.name};\n"
+function(to: C, f: Function) -> Text:
+    var takes = for s in f.takes[0..<f.fixed]: incname(s.name, s.kind)
+    if f.fixed < size(f.takes): add(takes, "...")
+    "{incname(f.name, f.gives)}({if size(takes) == 0: "void" else: join(takes, ", ")});\n"
+closing(to: C, d: Definitions) = ""
+
+public type Python
+claim Language[Python]
+pytypes = dict([("i8", "c_int8"), ("i16", "c_int16"), ("i32", "c_int32"), ("i64", "c_int64"), ("u8", "c_uint8"), ("u16", "c_uint16"), ("u32", "c_uint32"), ("u64", "c_uint64"), ("f32", "c_float"), ("f64", "c_double"), ("Long", "c_long"), ("Size", "c_size_t"), ("Address", "c_void_p")])
+inpython(k: Kind) -> Text = match k:
+    Nothing: "None"
+    One(t): named(pytypes, t)
+    Words: "c_char_p"
+    MaybeWords: "c_char_p"
+    Pointer: "c_void_p"
+    Row(of, many): "{named(pytypes, of)} * {many}"
+    List(of): "POINTER({named(pytypes, of)})"
+    Changed(of, _): "POINTER({named(pytypes, of)})"
+ending(to: Python) = ".py"
+opening(to: Python, d: Definitions) -> Text:
+    libraries = unique(for f in d.functions: f.library)
+    "{made(d, "#")}import ctypes\nfrom ctypes import *\n\n{join(for l in libraries: pylibrary(l), "")}\n"
+pylibrary(l: Text) -> Text = if l == "c": "c = CDLL(\"msvcrt\" if hasattr(ctypes, \"windll\") else None, use_errno=True)\n" else: "{l} = CDLL(\"{l}\", use_last_error=True)\n"
+constant(to: Python, c: Constant) = "{c.name} = {c.value}\n"
+structure(to: Python, s: Structure) = "class {s.name}(Structure):\n    _fields_ = [{join(for f in s.fields: "(\"{f.name}\", {inpython(f.kind)})", ", ")}]\n"
+function(to: Python, f: Function) -> Text:
+    it = "{f.library}[\"{f.name}\"]"
+    "{f.name} = {it}\n{f.name}.argtypes = [{join(for s in f.takes[0..<f.fixed]: inpython(s.kind), ", ")}]\n{f.name}.restype = {inpython(f.gives)}\n"
+closing(to: Python, d: Definitions) = ""
+
+public type Julia
+claim Language[Julia]
+jltypes = dict([("i8", "Int8"), ("i16", "Int16"), ("i32", "Int32"), ("i64", "Int64"), ("u8", "UInt8"), ("u16", "UInt16"), ("u32", "UInt32"), ("u64", "UInt64"), ("f32", "Float32"), ("f64", "Float64"), ("Long", "Clong"), ("Size", "Csize_t"), ("Address", "Ptr\{Cvoid\}")])
+injulia(k: Kind) -> Text = match k:
+    Nothing: "Cvoid"
+    One(t): named(jltypes, t)
+    Words: "Cstring"
+    MaybeWords: "Cstring"
+    Pointer: "Ptr\{Cvoid\}"
+    Row(of, many): "NTuple\{{many}, {named(jltypes, of)}\}"
+    List(of): "Ptr\{{named(jltypes, of)}\}"
+    Changed(of, many): "{if many: "Ptr" else: "Ref"}\{{named(jltypes, of)}\}"
+ending(to: Julia) = ".jl"
+opening(to: Julia, d: Definitions) = "{made(d, "#")}module {d.name}\n\n"
+constant(to: Julia, c: Constant) = "const {c.name} = {c.value}\n"
+structure(to: Julia, s: Structure) = "struct {s.name}\n{join(for f in s.fields: "    {f.name}::{injulia(f.kind)}\n", "")}end\n"
+function(to: Julia, f: Function) -> Text:
+    one = (s: Slot) => "{s.name}::{injulia(s.kind)}"
+    fixed = join(for s in f.takes[0..<f.fixed]: one(s), ", ")
+    more = join(for s in f.takes[f.fixed..]: one(s), ", ")
+    place = if f.library == "c": "" else: "{f.library}."
+    "{f.name}({join(for s in f.takes: s.name, ", ")}) = @ccall {place}{f.name}({fixed}{if more == "": "" else: "; {more}"})::{injulia(f.gives)}\n"
+closing(to: Julia, d: Definitions) = "end\n"
+
+public type CSharp
+claim Language[CSharp]
+cstypes = dict([("i8", "sbyte"), ("i16", "short"), ("i32", "int"), ("i64", "long"), ("u8", "byte"), ("u16", "ushort"), ("u32", "uint"), ("u64", "ulong"), ("f32", "float"), ("f64", "double"), ("Long", "CLong"), ("Size", "UIntPtr"), ("Address", "IntPtr")])
+incsharp(k: Kind) -> Text = match k:
+    Nothing: "void"
+    One(t): named(cstypes, t)
+    Words: "[MarshalAs(UnmanagedType.LPUTF8Str)] string"
+    MaybeWords: "IntPtr"
+    Pointer: "IntPtr"
+    Row(of, _): "{named(cstypes, of)}[]"
+    List(of): "[In] {named(cstypes, of)}[]"
+    Changed(of, many): if many: "[In, Out] {named(cstypes, of)}[]" else: "ref {named(cstypes, of)}"
+csreserved = ["lock", "in", "out", "ref", "event", "object", "string", "params"]
+csname(t: Text) -> Text = if contains(csreserved, t): "@" + t else: t
+ending(to: CSharp) = ".cs"
+opening(to: CSharp, d: Definitions) = "{made(d, "//")}using System;\nusing System.Runtime.InteropServices;\n\nnamespace Lily.{d.name}\n\{\npublic static class Native\n\{\n"
+constant(to: CSharp, c: Constant) = "    public const {if large(c): "ulong" else: "long"} {c.name} = {c.value};\n"
+structure(to: CSharp, s: Structure) = "    [StructLayout(LayoutKind.Sequential)]\n    public struct {s.name}\n    \{\n{join(for f in s.fields: csfield(f), "")}    \}\n"
+csfield(f: Slot) -> Text:
+    row = match f.kind:
+        Row(_, many): "[MarshalAs(UnmanagedType.ByValArray, SizeConst = {many})] "
+        else: ""
+    "        {row}public {incsharp(f.kind)} {csname(f.name)};\n"
+function(to: CSharp, f: Function) -> Text:
+    gives = match f.gives:
+        Words: "IntPtr"
+        else: incsharp(f.gives)
+    "    [DllImport(\"{if f.library == "c": "libc" else: f.library}\", SetLastError = true)]\n    public static extern {gives} {f.name}({inrow(f, s => "{incsharp(s.kind)} {csname(s.name)}", ", ")});\n"
+closing(to: CSharp, d: Definitions) = "\}\n\}\n"
+
+public type Rust
+claim Language[Rust]
+rstypes = dict([("f32", "f32"), ("f64", "f64"), ("Long", "std::ffi::c_long"), ("Size", "usize"), ("Address", "*mut std::ffi::c_void")])
+inrust(k: Kind) -> Text = match k:
+    Nothing: "()"
+    One(t): named(rstypes, t)
+    Words: "*const std::ffi::c_char"
+    MaybeWords: "*const std::ffi::c_char"
+    Pointer: "*mut std::ffi::c_void"
+    Row(of, many): "[{named(rstypes, of)}; {many}]"
+    List(of): "*const {named(rstypes, of)}"
+    Changed(of, _): "*mut {named(rstypes, of)}"
+rsreserved = ["type", "in", "ref", "mod", "move", "use", "where", "final"]
+rsname(t: Text) -> Text = if contains(rsreserved, t): "r#" + t else: t
+ending(to: Rust) = ".rs"
+opening(to: Rust, d: Definitions) = "{made(d, "//")}#![allow(non_snake_case, non_upper_case_globals, clashing_extern_declarations, dead_code, unknown_lints, suspicious_runtime_symbol_definitions)]\n\n"
+constant(to: Rust, c: Constant) = "pub const {c.name}: {if large(c): "u64" else: "i64"} = {c.value};\n"
+structure(to: Rust, s: Structure) = "#[repr(C)]\n#[derive(Clone, Copy)]\npub struct {s.name} \{\n{join(for f in s.fields: "    pub {rsname(f.name)}: {inrust(f.kind)},\n", "")}\}\n"
+function(to: Rust, f: Function) -> Text:
+    takes = join(for s in f.takes[0..<f.fixed]: "{rsname(s.name)}: {inrust(s.kind)}", ", ")
+    "#[link(name = \"{f.library}\")]\nunsafe extern \"C\" \{\n    pub fn {f.name}({takes}{if f.fixed < size(f.takes): ", ..." else: ""}){if f.gives == Nothing: "" else: " -> {inrust(f.gives)}"};\n\}\n"
+closing(to: Rust, d: Definitions) = ""
+
+public type Translation:
+    name: Text                                  # of the file
+    text: Text
+public translations(d: Definitions) -> Array[Translation]:          # for every language that is known here
+    [done(d, C), done(d, Python), done(d, Julia), done(d, CSharp), done(d, Rust)]
+done(d: Definitions, to: Language) = Translation(d.name + ending(to), translate(d, to))

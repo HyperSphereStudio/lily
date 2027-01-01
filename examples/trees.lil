@@ -1,0 +1,58 @@
+var rows: Array[Array[Int]] = []
+for i in 0..4: add(rows, for j in 0..<i: j * j)
+print(rows, size(rows))
+rows[2][1] = 77
+add(rows[0], 5)
+add(rows, rows[3])
+rows[3][0] = -1
+print(rows)
+row = rows[4]
+rows[4] = [9]
+print(row, rows)
+type Bin:
+    name: Int
+    items: Array[Array[Real]]
+var b = Bin(1, [[1, 2], [3]])
+add(b.items[1], 4.5)
+b.items[0][1] += 10
+add(b.items, [7, 8])
+print(b)
+var bins = [b, Bin(2, [])]
+add(bins[1].items, [1.5])
+bins[0].name = 5
+bins[0].items[2] = [0]
+print(bins, b)
+grow(xs: var Array[Int], n: Int):
+    for i in 0..<n: add(xs, i)
+bump(n: var Int): n += 1
+tag(b: var Bin, k: Int):
+    b.name = k
+    add(b.items, [Real(k)])
+var xs = [1]
+grow(var xs, 3)
+var c = 0
+bump(var c)
+bump(var bins[1].name)
+grow(var rows[0], 2)
+tag(var bins[0], 42)
+print(xs, c, bins, rows)
+type Tree:
+    value: Int
+    kids: Array[Tree]
+total(t: Tree) -> Int = t.value + sum(for k in t.kids: total(k))
+var t = Tree(1, [Tree(2, []), Tree(3, [Tree(4, [])])])
+add(t.kids[0].kids, Tree(10, []))
+print(total(t), t, t == t, t == Tree(1, []))
+type List = End or Link(head: Int, tail: List)
+length(l: List) -> Int = match l:
+    End: 0
+    Link(h, rest): 1 + length(rest)
+var l: List = End
+for i in 0..5: l = Link(i, l)
+print(length(l), l)
+make(d: Int) -> Tree:
+    if d == 0: return Tree(0, [])
+    Tree(d, [make(d - 1), make(d - 1)])
+print(total(make(8)))
+flat(xss: Array[Array[T]]) -> Array[T] = for xs in xss, x in xs: x
+print(flat(rows))

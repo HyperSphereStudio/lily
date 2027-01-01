@@ -1,0 +1,11 @@
+concept Monoid[T, *]:
+    (a: T) * (b: T) -> T
+    unit: T
+    for all a, b, c in T: (a * b) * c == a * (b * c)
+    for all a in T: unit * a == a == a * unit
+
+public total(xs: Seq[T]) -> T where Monoid[T, +] = reduce(xs, +)
+
+sum(xs: Span[f32]) -> f32 = reduce(xs, +)
+sum(xs: Span[f32]) -> f32 where vulkan.subgroups:
+    ...

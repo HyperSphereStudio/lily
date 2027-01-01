@@ -1,0 +1,364 @@
+# The terminal: colours, moving about, single keys, and a line that can be edited. The same on Windows, macOS and Linux.
+# A package may use this only if its user approved it with --allow=terminal.
+
+use foreign, libc, posix, linux, macos, windows, os
+
+# ---- the machine. macOS and Linux have one way, Windows another, and both are asked from here
+keyboard() = kernel32.GetStdHandle(windows.STD_INPUT_HANDLE)
+screenout() = kernel32.GetStdHandle(windows.STD_OUTPUT_HANDLE)
+consolemode(h: Address) -> Int:                # -1 if that is a file and not a person
+    var mode: u32 = 0
+    if kernel32.GetConsoleMode(h, var mode) == 0: -1 else: Int(mode)
+
+public iskeyboard() -> Bool = if iswindows(): consolemode(keyboard()) >= 0 else: c.isatty(0) != 0       # is a person typing, and not a file?
+# does the screen understand colours and moving about? NO_COLOR is respected
+public isscreen() -> Bool:
+    if (setting("NO_COLOR") catch "") != "" or (setting("TERM") catch "") == "dumb": return false
+    if not iswindows(): return c.isatty(1) != 0
+    mode = consolemode(screenout())           # Windows speaks the same language of escape codes as the others, once it is asked to
+    mode >= 0 and (mode % 8 >= 4 or kernel32.SetConsoleMode(screenout(), u32(mode + 4)) != 0)
+public shownow():                              # shows what was written so far, without waiting for the end of the line
+    c.fflush(nowhere)
+    pass()
+# waits at most so long, and says whether something was typed
+public typedwithin(seconds: Real) -> Bool:
+    shownow()
+    ms = Int(round(clamp(seconds, 0.0, 86400.0) * 1000.0))
+    if iswindows(): return windowstyped(ms)
+    var what = [PollFile(posix.STDIN, i16(posix.POLLIN), 0)]
+    c.poll(var what, 1, i32(ms)) > 0
+windowstyped(ms: Int) -> Bool:
+    var got: u32 = 0
+    if not iskeyboard():
+        if kernel32.PeekNamedPipe(keyboard(), nowhere, 0, nowhere, var got, nowhere) != 0:
+            if got > 0: return true
+        else: return true                       # a file is always ready
+        if ms > 20: kernel32.Sleep(u32(ms))
+        return false
+    end = Int(kernel32.GetTickCount64()) + ms
+    while true:
+        var events = filled(64, InputRecord(0, 0, 0, 0, 0, 0, 0))
+        if kernel32.PeekConsoleInputW(keyboard(), var events, 64, var got) == 0: return false
+        for i in 0..<Int(got): if events[i].kind == 1 and events[i].down != 0 and events[i].letter != 0: return true
+        seen = got
+        if seen > 0: kernel32.ReadConsoleInputW(keyboard(), var events, seen, var got)      # only a moved window or a key let go: nothing for us
+        now = Int(kernel32.GetTickCount64())
+        if now >= end: return false
+        kernel32.WaitForSingleObject(keyboard(), u32(end - now))
+public type Size:
+    columns: Int
+    rows: Int
+public screensize() -> Size:
+    if iswindows():
+        var i = ScreenInfo(Coordinates(0, 0), Coordinates(0, 0), 0, filled(4, i16(0)), Coordinates(0, 0))
+        if kernel32.GetConsoleScreenBufferInfo(screenout(), var i) == 0: return Size(80, 24)
+        return Size(Int(i.window[2]) - Int(i.window[0]) + 1, Int(i.window[3]) - Int(i.window[1]) + 1)
+    var w = WindowSize(0, 0, 0, 0)
+    failed = c.ioctl(posix.STDOUT, u64(if ismacos(): macos.TIOCGWINSZ else: linux.TIOCGWINSZ), var w) != 0
+    if failed or w.columns == 0: Size(80, 24) else: Size(Int(w.columns), Int(w.rows))
+
+# how the keyboard was set. Every key at once, and not shown, until it is put back
+type Settings = Posix(settings: Array[u8]) or Windows(mode: Int) or Unchanged
+everykey() -> Settings:
+    if iswindows():
+        mode = consolemode(keyboard())
+        if mode < 0: return Unchanged
+        kernel32.SetConsoleMode(keyboard(), u32(mode - mode % 8 + (if mode / 512 % 2 == 1: 0 else: 512)))
+        return Windows(mode)
+    var was = filled(256, u8(0))                 # more than a struct termios needs anywhere
+    if c.isatty(0) == 0 or c.tcgetattr(0, var was) != 0: return Unchanged
+    var now = copy(was)
+    c.cfmakeraw(var now)
+    c.tcsetattr(0, posix.TCSADRAIN, now)
+    Posix(was)
+putback(k: Settings) = match k:
+    Posix(settings): if c.tcsetattr(0, posix.TCSADRAIN, settings) != 0: pass()
+    Windows(mode): if kernel32.SetConsoleMode(keyboard(), u32(mode)) == 0: pass()
+    Unchanged: pass()
+
+escapemark = "\x1b"
+back = Text.words([u8(13)])                     # to the start of the line
+code(what: Text) -> Text = "{escapemark}[{what}"
+say(what: Text):                                # a code, if there is a screen that understands it
+    if isscreen(): write(code(what))
+
+# ---- colours. Each gives a text, so they go anywhere a text goes: print(red("no"), bold(green("yes")))
+public type Color = Black or Red or Green or Yellow or Blue or Magenta or Cyan or White or Gray or Rgb(r: Int, g: Int, b: Int)
+number(c: Color, base: Int) -> Text = match c:
+    Black: "{base}"
+    Red: "{base + 1}"
+    Green: "{base + 2}"
+    Yellow: "{base + 3}"
+    Blue: "{base + 4}"
+    Magenta: "{base + 5}"
+    Cyan: "{base + 6}"
+    White: "{base + 7}"
+    Gray: "{base + 60}"
+    Rgb(r, g, b): "{base + 8};2;{clamp(r, 0, 255)};{clamp(g, 0, 255)};{clamp(b, 0, 255)}"
+styled(t: Text, on: Text, off: Text) -> Text = if isscreen(): code(on + "m") + t + code(off + "m") else: t
+public colored(t: Text, c: Color) = styled(t, number(c, 30), "39")
+public oncolor(t: Text, c: Color) = styled(t, number(c, 40), "49")
+public red(t: Text) = colored(t, Red)
+public green(t: Text) = colored(t, Green)
+public yellow(t: Text) = colored(t, Yellow)
+public blue(t: Text) = colored(t, Blue)
+public magenta(t: Text) = colored(t, Magenta)
+public cyan(t: Text) = colored(t, Cyan)
+public gray(t: Text) = colored(t, Gray)
+public bold(t: Text) = styled(t, "1", "22")
+public italic(t: Text) = styled(t, "3", "23")
+public underlined(t: Text) = styled(t, "4", "24")
+
+# ---- moving about. Rows and columns begin at 0, at the top left. None of this does anything where there is no screen
+public put(t: Text): write(t)                   # like print, but the line goes on
+public clearscreen(): say("2J")
+public clearline(): say("2K")
+public clearbelow(): say("J")
+public moveto(row: Int, column: Int): say("{max(row, 0) + 1};{max(column, 0) + 1}H")
+public moveup(rows: Int): if rows > 0: say("{rows}A")
+public movedown(rows: Int): if rows > 0: say("{rows}B")
+public moveright(columns: Int): if columns > 0: say("{columns}C")
+public moveleft(columns: Int): if columns > 0: say("{columns}D")
+public hidecursor(): say("?25l")
+public showcursor(): say("?25h")
+# a page of its own, as an editor has; leaving it brings back what was there
+public openpage():
+    say("?1049h")
+    moveto(0, 0)
+public closepage(): say("?1049l")
+
+# how much room a text takes on the screen: an accent takes none, and a Chinese letter takes two places
+public width(t: Text) -> Int:
+    var n = 0
+    for l in letters(t): n += letterwidth(l)
+    n
+letterwidth(l: Text) -> Int:
+    c = point(l)
+    if c < 32 or c == 127: 0
+    else if (c >= 0x300 and c <= 0x36F) or (c >= 0x200B and c <= 0x200F) or (c >= 0xFE00 and c <= 0xFE0F) or (c >= 0x20D0 and c <= 0x20FF): 0
+    else if (c >= 0x1100 and c <= 0x115F) or (c >= 0x2E80 and c <= 0xA4CF) or (c >= 0xAC00 and c <= 0xD7A3) or (c >= 0xF900 and c <= 0xFAFF) or (c >= 0xFE30 and c <= 0xFE6F) or (c >= 0xFF00 and c <= 0xFF60) or (c >= 0x1F300 and c <= 0x1FAFF) or (c >= 0x20000 and c <= 0x3FFFD): 2
+    else: 1
+
+# ---- keys
+public type Key = Letter(text: Text) or Enter or Tab or Back or Delete or Escape or Up or Down or Left or Right or Home or End or PageUp or PageDown or Control(letter: Text) or Pasted(text: Text) or Other(code: Text) or Closed
+nextpoint() -> Int:                            # the number of the next letter or key; -1 if nobody will type any more
+    if iswindows() and iskeyboard():
+        unit = heardwide(1)
+        if size(unit) == 0: return -1
+        return point(read(Text, if ishigh(unit[0]): join(unit, heardwide(1)) else: unit))
+    a = nextbyte()
+    if a < 192: return a
+    more = if a < 224: 1 else if a < 240: 2 else: 3
+    var c = a - (if a < 224: 192 else if a < 240: 224 else: 240)
+    for more times: c = c * 64 + max(nextbyte(), 128) - 128
+    c
+heardwide(n: Int) -> Array[u16]:               # what a person typed on Windows; nothing if it is over
+    var units = filled(n, u16(0))
+    var got: u32 = 0
+    if kernel32.ReadConsoleW(keyboard(), var units, u32(n), var got, nowhere) == 0: return []
+    part(units, 0, Int(got))
+nextbyte() -> Int:
+    if not iskeyboard(): return Int(c.getchar())
+    var raw = [u8(0)]
+    if Int(c.read(0, var raw, 1)) < 1: -1 else: Int(raw[0])
+# after the escape mark: [A for the up key, [3~ for delete, and so on
+special() -> Key:
+    if not typedwithin(0.02): return Escape
+    first = nextpoint()
+    if first != 91 and first != 79: return Other(letter(max(first, 1)))
+    var inner = ""
+    while true:
+        b = nextpoint()
+        if b < 0: return Closed
+        inner = inner + letter(b)
+        if b >= 64: break
+    match inner:
+        "A": Up
+        "B": Down
+        "C": Right
+        "D": Left
+        "H": Home
+        "F": End
+        "1~": Home
+        "7~": Home
+        "4~": End
+        "8~": End
+        "3~": Delete
+        "5~": PageUp
+        "6~": PageDown
+        "200~": Pasted(pasted())
+        else: Other(inner)
+pasted() -> Text:                               # everything up to the mark that ends it
+    end = letters(escapemark + "[201~")
+    var got: Array[Text] = []
+    while true:
+        c = nextpoint()
+        if c < 0: break
+        add(got, if c == 13: "\n" else: letter(c))
+        if c == 126 and size(got) >= 6 and part(got, size(got) - 6, size(got)) == end: return join(part(got, 0, size(got) - 6), "")
+    join(got, "")
+heardkey() -> Key:
+    b = nextpoint()
+    if b < 0: Closed
+    else if b == 13 or b == 10: Enter
+    else if b == 9: Tab
+    else if b == 127 or b == 8: Back
+    else if b == 27: special()
+    else if b < 27: Control(letter(b + 96))
+    else if b < 32: Other(letter(b))
+    else: Letter(letter(b))
+# the next key, as soon as it is pressed
+# keys are read from the Keyboard: read(Key, Keyboard)
+public type Keyboard
+extend read(as: Type[Key], from: Keyboard) -> Key:
+    shownow()
+    was = everykey()
+    k = heardkey()
+    putback(was)
+    k
+
+# ---- lines
+# what is typed up to the Enter key, or none if nobody will type any more. Works with a file in place of a person too
+public ask(question: Text) -> Text?:
+    if iskeyboard(): put(question)
+    shownow()
+    line = if iskeyboard(): typedline() else: nextline()
+    if line == "" or startswith(line, letter(26)): return none          # 26: how Windows says that it is over
+    raw = bytes(line)
+    var n = size(raw)
+    while n > 0 and (raw[n - 1] == 10 or raw[n - 1] == 13): n -= 1
+    Text.words(part(raw, 0, n))
+typedline() -> Text:                           # with its end, so that an empty line is not the same as no line
+    if iswindows():
+        var found: Array[u16] = []
+        while size(found) == 0 or last(found) != 10:
+            more = heardwide(1024)
+            if size(more) == 0: break
+            found = join(found, more)
+        return read(Text, found)
+    var found: Array[u8] = []
+    while size(found) == 0 or last(found) != 10:
+        var raw = filled(4096, u8(0))
+        n = Int(c.read(0, var raw, 4096))
+        if n < 1: break
+        found = join(found, part(raw, 0, n))
+    Text.words(found)
+nextline() -> Text:                            # the same from a file
+    var found: Array[u8] = []
+    while true:
+        var raw = filled(4096, u8(0))
+        if c.scanf("%4095[^\n]", var raw) == 1:
+            n = find(b => b == 0, raw) catch 0
+            found = join(found, part(raw, 0, n))
+            if n == 4095: continue
+        c = c.getchar()
+        if c < 0: break
+        add(found, u8(c))
+        if c == 10: break
+    Text.words(found)
+
+public type Line = Typed(text: Text) or Dropped or Over      # Dropped: Ctrl+C. Over: Ctrl+D on an empty line, or the end
+type Draft:
+    left: Array[Text]                           # before the cursor
+    right: Array[Text]                          # after it
+    row: Int                                    # how far down the cursor is, if the line needs several rows
+whole(d: Draft) -> Text = join(d.left, "") + join(d.right, "")
+draw(d: var Draft, question: Text, asks: Int):
+    columns = max(screensize().columns, 1)
+    left = join(d.left, "")
+    before = asks + width(left)
+    total = before + width(join(d.right, ""))
+    put("{if d.row > 0: code("{d.row}A") else: ""}{back}{code("J")}{question}{left}{join(d.right, "")}{if total > 0 and total % columns == 0: "{back}\n" else: ""}")
+    moveup(total / columns - before / columns)
+    put("{back}")
+    moveright(before % columns)
+    d.row = before / columns
+backword(d: var Draft):
+    while size(d.left) > 0 and last(d.left) == " ": d.left = part(d.left, 0, size(d.left) - 1)
+    while size(d.left) > 0 and last(d.left) != " ": d.left = part(d.left, 0, size(d.left) - 1)
+# A line that can be edited: the arrow keys, Home and End, Delete, and up and down for the lines in `history`, the newest last.
+# What is pasted comes back at once, even if it has many lines.
+public editline(question: Text, history: Array[Text]) -> Line:
+    if not (iskeyboard() and isscreen()):
+        return match ask(question):
+            none: Over
+            t: Typed(t)
+    asks = width(question)
+    was = everykey()
+    put(code("?2004h") + question)
+    shownow()
+    var d = Draft([], [], asks / max(screensize().columns, 1))
+    var at = size(history)
+    var unsent = ""
+    var answer: Line = Over
+    while true:
+        key = heardkey()
+        var show = true
+        match key:
+            Letter(t): add(d.left, t)
+            Pasted(t): d.left = join(d.left, letters(replace(t, "\t", "    ")))
+            Enter:
+                if typedwithin(0.02): add(d.left, "\n")       # more came with it, so this was pasted into a terminal that does not say so
+                else:
+                    d.left = join(d.left, d.right)
+                    d.right = []
+                    answer = Typed(whole(d))
+                    if not contains(d.left, "\n"):
+                        draw(var d, question, asks)
+                        break
+            Back: if size(d.left) > 0: d.left = part(d.left, 0, size(d.left) - 1)
+            Delete: if size(d.right) > 0: d.right = part(d.right, 1, size(d.right))
+            Left: if size(d.left) > 0:
+                d.right = join([last(d.left)], d.right)
+                d.left = part(d.left, 0, size(d.left) - 1)
+            Right: if size(d.right) > 0:
+                add(d.left, d.right[0])
+                d.right = part(d.right, 1, size(d.right))
+            Home:
+                d.right = join(d.left, d.right)
+                d.left = []
+            End:
+                d.left = join(d.left, d.right)
+                d.right = []
+            Up: if at > 0:
+                if at == size(history): unsent = whole(d)
+                at -= 1
+                d.left = letters(history[at])
+                d.right = []
+            Down: if at < size(history):
+                at += 1
+                d.left = letters(if at == size(history): unsent else: history[at])
+                d.right = []
+            Tab: for 4 times: add(d.left, " ")
+            Closed: break
+            Control(c):
+                if c == "c":
+                    answer = Dropped
+                    break
+                if c == "d":
+                    if size(d.left) + size(d.right) == 0: break
+                    if size(d.right) > 0: d.right = part(d.right, 1, size(d.right))
+                if c == "a":
+                    d.right = join(d.left, d.right)
+                    d.left = []
+                if c == "e":
+                    d.left = join(d.left, d.right)
+                    d.right = []
+                if c == "u": d.left = []
+                if c == "k": d.right = []
+                if c == "w": backword(var d)
+                if c == "l":
+                    clearscreen()
+                    moveto(0, 0)
+                    d.row = 0
+            else: show = false
+        if not typedwithin(0.0):                # nothing more is waiting, so it is time to look
+            if contains(d.left, "\n"):          # several lines: that is no longer a line to edit
+                answer = Typed(whole(d))
+                put("{if d.row > 0: code("{d.row}A") else: ""}{back}{code("J")}{question}{replace(whole(d), "\n", "{back}\n")}")
+                break
+            if show: draw(var d, question, asks)
+    put("{back}\n{code("?2004l")}")
+    shownow()
+    putback(was)
+    answer

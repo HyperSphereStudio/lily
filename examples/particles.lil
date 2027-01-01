@@ -1,0 +1,40 @@
+# Three bodies under gravity. The energy should barely change.
+type Body:
+    x: Real
+    y: Real
+    vx: Real
+    vy: Real
+    mass: Real
+
+pull(bodies: Array[Body, n], i: Int, vertical: Bool) =
+    sum(for j in 0..<n: if i == j: 0.0 else: strength(bodies[i], bodies[j], vertical))
+
+strength(a: Body, b: Body, vertical: Bool) -> Real:
+    dx = b.x - a.x
+    dy = b.y - a.y
+    d = dx^2 + dy^2 + 0.01
+    b.mass * (if vertical: dy else: dx) / (d * sqrt(d))
+
+step(bodies: var Array[Body, n], dt: Real):
+    for i in 0..<n:
+        ax = pull(bodies, i, false)
+        ay = pull(bodies, i, true)
+        bodies[i].vx += ax * dt
+        bodies[i].vy += ay * dt
+    for i in 0..<n:
+        bodies[i].x += bodies[i].vx * dt
+        bodies[i].y += bodies[i].vy * dt
+
+energy(bodies: Array[Body, n]) -> Real:
+    var e = 0.0
+    for i in 0..<n:
+        a = bodies[i]
+        e += a.mass * (a.vx^2 + a.vy^2) / 2
+        for j in 0..<i: e -= a.mass * bodies[j].mass / sqrt((a.x - bodies[j].x)^2 + (a.y - bodies[j].y)^2 + 0.01)
+    e
+
+var bodies = [Body(0, 0, 0, 0, 10), Body(3, 0, 0, 1.8, 1), Body(-5, 0, 0, -1.4, 1)]
+before = energy(bodies)
+for k in 0..<2000: step(var bodies, 0.001)
+drift = abs((energy(bodies) - before) / before)
+print("energy changed by less than one part in 1000:", drift < 0.001)

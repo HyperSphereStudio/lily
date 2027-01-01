@@ -1,0 +1,22 @@
+# Definitions: the C library, as far as it is the same on every system. Only what is there, and nothing about how to use it.
+# os, files and terminal are built on this. How these files are written, and how to get them into other languages: docs/os.md.
+
+use foreign
+
+public library c:
+    # files
+    fopen(name: Text, mode: Text) -> Address
+    fclose(file: Address) -> i32
+    fread(to: var Array[u8], width: Size, count: Size, file: Address) -> Size
+    fwrite(from: Array[u8], width: Size, count: Size, file: Address) -> Size
+    fflush(file: Address) -> i32
+    ferror(file: Address) -> i32
+    remove(name: Text) -> i32
+    rename(from: Text, to: Text) -> i32
+    getchar() -> i32
+    scanf(format: Text, ..., to: var Array[u8]) -> i32
+    # memory and text
+    strlen(text: Address) -> Size
+    # the program itself
+    getenv(name: Text) -> Text?
+    exit(code: i32)

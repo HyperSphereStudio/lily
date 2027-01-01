@@ -1,0 +1,19 @@
+use http, db
+
+type Server:
+    store: Store
+    limit: Int = 100
+
+public handle(s: var Server, req: Request) -> Response where log: Logger, net: Network:
+    info(log, "{req.method} {req.path}")
+    match (req.method, req.path):
+        (Get, "/items"):
+            db.query(s.store, Item)
+                |> filter(.active)
+                |> take(s.limit)
+                |> http.ok
+        else: http.not_found()
+
+blit(dst: var Span[u8], src: Span[u8], n: Int):
+    trusted "both spans hold n elements; the caller's contract checks it":
+        memory.copy_raw(address(dst), address(src), n)

@@ -1,0 +1,25 @@
+# No classes. Types hold data, functions stand on their own, and all the arguments decide which one runs.
+type Circle:
+    r: Real
+
+type Box:
+    w: Real
+    h: Real
+
+area(c: Circle) = 3.141592653589793 * c.r^2
+area(b: Box) = b.w * b.h
+
+meets(a: Circle, b: Circle, gap: Real) = gap < a.r + b.r
+meets(a: Box, b: Box, gap: Real) = gap < (a.w + b.w) / 2
+meets(a: Circle, b: Box, gap: Real) = gap < a.r + b.w / 2
+meets(a: Box, b: Circle, gap: Real) = meets(b, a, gap)
+
+describe(x) = print("{x} has area {area(x)}")
+describe(x: Circle) = print("a circle of area {area(x)}")          # more specific, so it wins
+
+ball = Circle(1)
+crate = Box(w: 2, h: 3)
+describe(ball)
+describe(crate)
+print(meets(ball, crate, 1.5), meets(crate, ball, 2.5))
+crate.w * 2 |> print

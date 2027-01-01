@@ -1,0 +1,33 @@
+# Lists inside types: who owns what, and when a copy is made
+type M:
+    data: Array[Real]
+    rows: Int
+    cols: Int
+type Singular
+place(m: M, i: Int, j: Int) -> Int = i * m.cols + j
+make(r: Int, c: Int) -> M = M(for i in 0..<r * c: Real(i), r, c)
+turn(m: M) -> M = M(for j in 0..<m.cols, i in 0..<m.rows: m[i, j], m.cols, m.rows)
+(a: M) + (b: M) = M(for i in 0..<size(a.data): a.data[i] + b.data[i], a.rows, a.cols)
+pick(n: Int) -> Array[Int] or Singular:
+    if n > 2: return Singular
+    for i in 0..n: i
+var m = make(2, 3)
+print(m, turn(m)[2, 1])
+old = m.data
+for 3 times: m = turn(m) + turn(m)
+print(m, old, m == turn(turn(m)))
+m[0, 1] = 100.0
+m.data[0] += 1.5
+print(m[0, 1], m.data)
+print(pick(2) catch [7], pick(3) catch [7, 8])
+var xs = pick(1) catch [0]
+xs = [4, 5, 6]
+add(xs, 1)
+ys = if size(xs) > 2: xs else: [0]
+print(xs, ys, copy(xs) == [4, 5, 6, 1])
+k = 3
+f = x => sum(for i in 0..<size(old): old[i] * x)
+print(f(2.0))
+match pick(1):
+    (zs: Array[Int]): print(zs[1])
+    Singular: print("no")

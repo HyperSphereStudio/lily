@@ -1,0 +1,143 @@
+# Whole numbers: divisors, primes and counting with remainders
+public gcd(a: Int, b: Int) -> Int:
+    var x = abs(a)
+    var y = abs(b)
+    while y != 0:
+        r = x % y
+        x = y
+        y = r
+    x
+public lcm(a: Int, b: Int) = if a == 0 or b == 0: 0 else: abs(a / gcd(a, b) * b)
+public iseven(n: Int) = n % 2 == 0
+public isodd(n: Int) = n % 2 == 1
+# a * b mod m, exact even when a * b does not fit in an Int
+public timesmod(a: Int, b: Int, m: Int) -> Int:
+    check(m > 0, "the modulus must be positive")
+    var x = a % m
+    var y = b % m
+    if x < 3000000000 and y < 3000000000: return x * y % m
+    var sum = 0
+    while y > 0:
+        if y % 2 == 1: sum = if sum >= m - x: sum - (m - x) else: sum + x
+        x = if x >= m - x: x - (m - x) else: x + x
+        y /= 2
+    sum
+public powermod(a: Int, n: Int, m: Int) -> Int:
+    check(n >= 0, "the power must not be negative")
+    var result = 1 % m
+    var x = a % m
+    var k = n
+    while k > 0:
+        if k % 2 == 1: result = timesmod(result, x, m)
+        x = timesmod(x, x, m)
+        k /= 2
+    result
+# Miller-Rabin with bases that are known to be enough for every 64-bit number
+public isprime(n: Int) -> Bool:
+    if n < 2: return false
+    small = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+    for p in small:
+        if n % p == 0: return n == p
+    var d = n - 1
+    var twos = 0
+    while d % 2 == 0:
+        d /= 2
+        twos += 1
+    for a in small:
+        var x = powermod(a, d, n)
+        if x == 1 or x == n - 1: continue
+        var passed = false
+        for i in 1..<twos:
+            x = timesmod(x, x, n)
+            if x == n - 1:
+                passed = true
+                break
+        if not passed: return false
+    true
+# all primes up to and including n
+public primes(n: Int) -> Array[Int]:
+    var crossed = filled(max(n + 1, 2), false)
+    var found: Array[Int] = []
+    for i in 2..n:
+        if crossed[i]: continue
+        add(found, i)
+        if i <= n / i:
+            var k = i * i
+            while k <= n:
+                crossed[k] = true
+                k += i
+    found
+# the prime factors, smallest first, each as often as it divides n
+public factor(n: Int) -> Array[Int]:
+    check(n >= 1, "only positive numbers have prime factors")
+    var left = n
+    var found: Array[Int] = []
+    var p = 2
+    while p <= left / p:
+        while left % p == 0:
+            add(found, p)
+            left /= p
+        if left > 1000000000000 and isprime(left): break
+        p += if p == 2: 1 else: 2
+    if left > 1: add(found, left)
+    found
+public divisors(n: Int) -> Array[Int]:
+    var found: Array[Int] = [1]
+    var lastprime = 0
+    var start = 0
+    for p in factor(n):
+        end = size(found)
+        if p != lastprime: start = 0
+        for i in start..<end: add(found, found[i] * p)
+        start = end
+        lastprime = p
+    sort(found)
+public digits(n: Int, base: Int) -> Array[Int]:
+    check(base >= 2 and n >= 0, "digits needs n of at least 0 and a base of at least 2")
+    var left = n
+    var found = [n % base]
+    left /= base
+    while left > 0:
+        add(found, left % base)
+        left /= base
+    reverse(found)
+
+# Numbers modulo m. With a prime m they form a field, so solve, inverse and determinant work on grids of them.
+public type Mod:
+    value: Int
+    m: Int
+public mod(value: Int, m: Int) -> Mod:
+    check(m > 0, "the modulus must be positive")
+    Mod(value % m, m)
+alike(a: Mod, b: Mod) = check(a.m == b.m, "these numbers have different moduli")
+(a: Mod) + (b: Mod) -> Mod:
+    alike(a, b)
+    Mod(if a.value >= a.m - b.value: a.value - (a.m - b.value) else: a.value + b.value, a.m)
+(a: Mod) - (b: Mod) -> Mod:
+    alike(a, b)
+    Mod((a.value - b.value) % a.m, a.m)
+(a: Mod) * (b: Mod) -> Mod:
+    alike(a, b)
+    Mod(timesmod(a.value, b.value, a.m), a.m)
+(a: Mod) / (b: Mod) -> Mod:
+    alike(a, b)
+    a * inversemod(b)
+-(a: Mod) = Mod(-a.value % a.m, a.m)
+inversemod(a: Mod) -> Mod:
+    var r = a.m
+    var s = a.value
+    var x = 0
+    var y = 1
+    while s != 0:
+        q = r / s
+        t = r - q * s
+        r = s
+        s = t
+        u = x - q * y
+        x = y
+        y = u
+    check(r == 1, "this number has no inverse for this modulus")
+    Mod(x % a.m, a.m)
+extend zero(a: Mod) = Mod(0, a.m)
+extend one(a: Mod) = Mod(1 % a.m, a.m)
+extend show(a: Mod) = write(a.value)

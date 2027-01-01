@@ -1,0 +1,90 @@
+# Random numbers that anyone can repeat: the same seed gives the same numbers on every machine.
+# There is no hidden state. Keep the dice in a var and hand them over:
+#     var dice = seeded(1)
+#     x = uniform(var dice)
+# NOT for passwords, keys or anything an attacker must not guess: use the operating system for that.
+# The method is xoshiro256++, filled by splitmix64.
+public seeded(seed: Int) -> Array[u64]:
+    var x = if seed >= 0: u64(seed) else: 18446744073709551615 - u64(-(seed + 1))
+    for i in 0..<4:
+        x = u64.wrapadd(x, 11400714819323198485)
+        a = u64.wrapmul(u64.bitxor(x, u64.shiftright(x, 30)), 13787848793156543929)
+        b = u64.wrapmul(u64.bitxor(a, u64.shiftright(a, 27)), 10723151780598845931)
+        u64.bitxor(b, u64.shiftright(b, 31))
+turned(x: u64, by: u64) = u64.bitor(u64.shiftleft(x, by), u64.shiftright(x, 64 - by))
+# 64 random bits
+public bits(dice: var Array[u64, 4]) -> u64:
+    out = u64.wrapadd(turned(u64.wrapadd(dice[0], dice[3]), 23), dice[0])
+    t = u64.shiftleft(dice[1], 17)
+    dice[2] = u64.bitxor(dice[2], dice[0])
+    dice[3] = u64.bitxor(dice[3], dice[1])
+    dice[1] = u64.bitxor(dice[1], dice[2])
+    dice[0] = u64.bitxor(dice[0], dice[3])
+    dice[2] = u64.bitxor(dice[2], t)
+    dice[3] = turned(dice[3], 45)
+    out
+# from 0 up to, but never, 1
+public uniform(dice: var Array[u64, 4]) -> Real = Real(u64.shiftright(bits(var dice), 11)) * 1.1102230246251565e-16
+public uniform(dice: var Array[u64, 4], low: Real, high: Real) -> Real = low + (high - low) * uniform(var dice)
+# a whole number from low to high, both included, each equally likely
+public whole(dice: var Array[u64, 4], low: Int, high: Int) -> Int:
+    check(low <= high, "there is no number between these")
+    n = u64(high - low) + 1
+    limit = 18446744073709551615 - 18446744073709551615 % n
+    var x = bits(var dice)
+    while x >= limit: x = bits(var dice)
+    low + Int(x % n)
+public chance(dice: var Array[u64, 4], p: Real) -> Bool = uniform(var dice) < p
+# mean 0 and standard deviation 1
+public normal(dice: var Array[u64, 4]) -> Real:
+    var x = 0.0
+    var s = 0.0
+    while s >= 1.0 or s == 0.0:
+        x = 2.0 * uniform(var dice) - 1.0
+        y = 2.0 * uniform(var dice) - 1.0
+        s = x * x + y * y
+    x * sqrt(-2.0 * log(s) / s)
+public normal(dice: var Array[u64, 4], mean: Real, std: Real) -> Real = mean + std * normal(var dice)
+# the time until something that happens `rate` times per unit
+public exponential(dice: var Array[u64, 4], rate: Real) -> Real = -log1p(-uniform(var dice)) / rate
+# how often something happens that happens `mean` times on average
+public poisson(dice: var Array[u64, 4], mean: Real) -> Int:
+    check(mean >= 0.0, "the mean must not be negative")
+    var n = 0
+    var left = mean
+    while left > 0.0:                         # in pieces, so that exp cannot become 0
+        piece = min(left, 500.0)
+        var t = exponential(var dice, 1.0)
+        while t < piece:
+            n += 1
+            t += exponential(var dice, 1.0)
+        left -= piece
+    n
+# a value from gamma(shape), by the method of Marsaglia and Tsang
+public gamma(dice: var Array[u64, 4], shape: Real) -> Real:
+    check(shape > 0.0, "the shape must be positive")
+    if shape < 1.0: return gamma(var dice, shape + 1.0) * pow(1.0 - uniform(var dice), 1.0 / shape)
+    d = shape - 1.0 / 3.0
+    c = 1.0 / sqrt(9.0 * d)
+    while true:
+        x = normal(var dice)
+        v = (1.0 + c * x)^3
+        if v > 0.0 and log(1.0 - uniform(var dice)) < 0.5 * x * x + d - d * v + d * log(v): return d * v
+public uniform(dice: var Array[u64, 4], shape: Array[Int]) -> Grid[Real] = grid(for i in 0..<product(for n in shape: n): uniform(var dice), shape)
+public normal(dice: var Array[u64, 4], shape: Array[Int]) -> Grid[Real] = grid(for i in 0..<product(for n in shape: n): normal(var dice), shape)
+public shuffle(dice: var Array[u64, 4], xs: Array[T]) -> Array[T]:
+    var out = copy(xs)
+    for k in 1..<size(xs):
+        i = size(xs) - k
+        j = whole(var dice, 0, i)
+        x = out[i]
+        out[i] = out[j]
+        out[j] = x
+    out
+public choose(dice: var Array[u64, 4], xs: Array[T]) -> T = xs[whole(var dice, 0, size(xs) - 1)]
+# k different places from the list
+public sample(dice: var Array[u64, 4], xs: Array[T], k: Int) -> Array[T]:
+    check(k >= 0 and k <= size(xs), "there are not that many values")
+    part(shuffle(var dice, xs), 0, k)
+# n values, where the same one may come back
+public resample(dice: var Array[u64, 4], xs: Array[T], n: Int) -> Array[T] = for i in 0..<n: choose(var dice, xs)

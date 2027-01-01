@@ -1,0 +1,6 @@
+(A: Matrix[R, m, n]) * (B: Matrix[R, n, p]) -> Matrix[R, m, p] where Ring[R] =
+    for i, k: sum(for j: A[i, j] * B[j, k])
+
+trace(A) = sum(for i: A[i, i])
+transpose(A) = for i, j: A[j, i]
+outer(u, v) = for i, j: u[i] * v[j]

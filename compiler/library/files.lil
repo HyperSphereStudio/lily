@@ -1,0 +1,136 @@
+# Files: read them, write them, and see what is there. A package may use this only if its user approved it with --allow=files.
+#
+#     for line in lines(try read(Text, File("list.txt"))): print(line)
+#     try write("buy milk\n", File("notes.txt"))
+#
+# Everything that can fail says so, with the reason in the words of the system.
+
+use foreign, libc, posix, linux, macos, windows, os
+
+public type NoFile:
+    name: Text
+    why: Text
+
+# a zero in a name would end it early, and then another file would be meant
+sound(name: Text) -> nothing or NoFile:
+    if name == "" or contains(bytes(name), u8(0)): return NoFile(name, "that is not a name")
+opened(name: Text, mode: Text) -> Address or NoFile:
+    try sound(name)
+    f = if iswindows(): c._wfopen(wide(name), wide(mode)) else: c.fopen(name, mode)
+    if exists(f): f else: NoFile(name, whynot())
+done(ok: Bool, name: Text) -> nothing or NoFile:
+    if not ok: return NoFile(name, whynot())
+
+public type File:
+    name: Text
+public type Folder:
+    name: Text
+
+# ---- read(Text, File("notes.txt")), read(Array[u8], File("photo.jpg")), and read(Header, File("image.bin")) for a fixed layout
+extend read(as: Type[Array[u8]], from: File) -> Array[u8] or NoFile:
+    f = try opened(from.name, "rb")
+    var raw: Array[u8] = []
+    var room = 4096
+    while true:
+        var piece = filled(room, u8(0))
+        n = Int(c.fread(var piece, 1, room, f))
+        if n > 0: raw = if size(raw) == 0: piece[0..<n] else: join(raw, piece[0..<n])
+        if n < room: break
+        room = 4 * room
+    bad = c.ferror(f) != 0
+    why = if bad: whynot() else: ""
+    c.fclose(f)
+    if bad: return NoFile(from.name, why)
+    raw
+extend read(as: Type[Text], from: File) -> Text or NoFile:
+    raw = try read(Array[u8], from)
+    read(Text, raw) catch return NoFile(from.name, "this is no text in UTF-8; read(Array[u8], ...) gives its bytes")
+extend read(as: Type[T], from: File) -> T or NoFile or BadBytes:
+    raw = try read(Array[u8], from)
+    try read(T, raw)
+
+# ---- write("hello", File("notes.txt")) puts it in place of what was there; add(File("notes.txt"), "more") puts it at the end
+putin(f: File, mode: Text, raw: Array[u8]) -> nothing or NoFile:
+    there = try opened(f.name, mode)
+    n = if size(raw) == 0: 0 else: Int(c.fwrite(raw, 1, size(raw), there))
+    why = whynot()
+    closed = c.fclose(there) == 0
+    if n < size(raw): return NoFile(f.name, why)
+    try done(closed, f.name)
+extend write(x: Text, to: File) -> nothing or NoFile = putin(to, "wb", bytes(x))
+extend write(x: Array[u8], to: File) -> nothing or NoFile = putin(to, "wb", x)
+extend write(x: T, to: File) -> nothing or NoFile = putin(to, "wb", bytes(x))
+public add(to: File, x: Text) -> nothing or NoFile = putin(to, "ab", bytes(x))
+
+# ---- what is there
+public exists(f: File) -> Bool:                # a file that can be read
+    match opened(f.name, "rb"):
+        NoFile(_, _): false
+        there:
+            c.fclose(there)
+            true
+# a link stands for another file, so whoever writes to it writes there. A file that somebody else prepared may be one
+public islink(f: File) -> Bool:
+    if contains(bytes(f.name), u8(0)): return false
+    if iswindows():
+        a = kernel32.GetFileAttributesW(wide(f.name))
+        return a != windows.INVALID_FILE_ATTRIBUTES and bitand(Int(a), windows.FILE_ATTRIBUTE_REPARSE_POINT) != 0
+    var target = filled(1, u8(0))
+    Int(c.readlink(f.name, var target, 1)) >= 0
+# all of it or nothing: it is written beside the old one and then takes its place. A link that was there is replaced, and not followed
+public replace(f: File, by: Text) -> nothing or NoFile:
+    var beside = File(f.name + ".new")
+    while exists(beside) or islink(beside): beside = File(beside.name + "x")          # what is there already belongs to somebody
+    try write(by, beside)
+    if iswindows(): c._wremove(wide(f.name))
+    try rename(beside, f.name)
+public remove(f: File) -> nothing or NoFile:
+    try sound(f.name)
+    try done((if iswindows(): c._wremove(wide(f.name)) else: c.remove(f.name)) == 0, f.name)
+public rename(f: File, to: Text) -> nothing or NoFile:
+    try sound(f.name)
+    try sound(to)
+    try done((if iswindows(): c._wrename(wide(f.name), wide(to)) else: c.rename(f.name, to)) == 0, f.name)
+
+# ---- folders
+public make(f: Folder) -> nothing or NoFile:
+    try sound(f.name)
+    try done((if iswindows(): c._wmkdir(wide(f.name)) else: c.mkdir(f.name, 511)) == 0, f.name)
+public remove(f: Folder) -> nothing or NoFile:       # only an empty one
+    try sound(f.name)
+    try done((if iswindows(): c._wrmdir(wide(f.name)) else: c.rmdir(f.name)) == 0, f.name)
+# the names of what is in a folder, in order; "." is the folder you are in
+public contents(f: Folder) -> Array[Text] or NoFile:
+    try sound(f.name)
+    var found: Array[Text] = []
+    if iswindows():
+        var entry = emptyfind()
+        h = kernel32.FindFirstFileW(wide(f.name + "/*"), var entry)
+        if h.at == windows.INVALID_HANDLE: return NoFile(f.name, "there is no such folder")
+        while true:
+            add(found, read(Text, entry.name))
+            entry = emptyfind()
+            if kernel32.FindNextFileW(h, var entry) == 0: break
+        kernel32.FindClose(h)
+    else:
+        d = c.opendir(f.name)
+        if not exists(d): return NoFile(f.name, whynot())
+        start = if ismacos(): macos.DIRENT_NAME else: linux.DIRENT_NAME
+        while true:
+            entry = c.readdir(d)
+            if not exists(entry): break
+            add(found, nameat(after(entry, start)))
+        c.closedir(d)
+    sort(filter(n => n != "." and n != "..", found))
+emptyfind() = FindData(0, FileTime(0, 0), FileTime(0, 0), FileTime(0, 0), 0, 0, filled(2, u32(0)), filled(260, u16(0)), filled(14, u16(0)))
+nameat(a: Address) -> Text = Text.words(read(Array[u8], a, Int(c.strlen(a))) catch [])
+
+# to the place for messages, which is not the place for results: lily run me.lil > results.txt
+public warn(t: Text):
+    raw = bytes(t + "\n")
+    var at = 0
+    while at < size(raw):
+        rest = part(raw, at, size(raw))
+        n = if iswindows(): Int(c._write(2, rest, u32(size(rest)))) else: Int(c.write(posix.STDERR, rest, size(rest)))
+        if n < 1: break
+        at += n

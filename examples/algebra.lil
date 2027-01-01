@@ -1,0 +1,42 @@
+# A structure is written once, with its laws. `lily test` looks for values that break them.
+concept Monoid[T, *]:
+    (a: T) * (b: T) -> T
+    unit: T
+    for all a, b, c in T: (a * b) * c == a * (b * c)
+    for all a in T: unit * a == a and a * unit == a
+
+concept Group[G, *] where Monoid[G, *]:
+    inverse(a: G) -> G
+    for all a in G: a * inverse(a) == unit
+
+# a number that can never be outside 0 to 6
+type Mod7:
+    value: Int where 0 <= value < 7
+
+(a: Mod7) + (b: Mod7) = Mod7((a.value + b.value) % 7)
+(a: Mod7) * (b: Mod7) = Mod7((a.value * b.value) % 7)
+inverse(a: Mod7) = Mod7((7 - a.value) % 7)
+
+claim Monoid[Mod7, +]:
+    unit = Mod7(0)
+claim Monoid[Mod7, *]:
+    unit = Mod7(1)
+claim Group[Mod7, +]
+claim Monoid[Int, +]:
+    unit = 0
+claim Monoid[Real, +] where rounding.allowed:
+    unit = 0.0
+
+# one definition, for everything that can be added up
+total(xs: Array[T, n]) -> T where Monoid[T, +]:
+    var sofar = unit
+    for x in xs: sofar += x
+    sofar
+
+power(x: T, n: Int) -> T where Monoid[T, *]:
+    var result = unit
+    for n times: result = result * x
+    result
+
+print(total([1, 2, 3]), total([0.5, 0.25]), total([Mod7(5), Mod7(4)]))
+print(power(Mod7(3), 6), Mod7(3) == Mod7(3), Mod7(3) != Mod7(4))

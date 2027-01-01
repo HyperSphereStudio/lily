@@ -1,0 +1,19 @@
+type Body:
+    pos:  Vec3[m]
+    vel:  Vec3[m/s]
+    mass: Real[kg]
+
+G = 6.674e-11 [m^3/kg/s^2]
+
+gravity_on(b, bodies) = sum(for o in bodies:
+    G * o.mass * (o.pos - b.pos) / (norm2(o.pos - b.pos) + softening^2)^1.5)
+
+public step(bodies: var Array[Body], dt: Real[s]):
+    acc = for b in bodies: gravity_on(b, bodies)
+    for (b, a) in zip(bodies, acc):
+        b.vel += a * dt
+        b.pos += b.vel * dt
+
+with device = gpu(0), real = f32:
+    bodies = load("cluster.h5")
+    step(bodies, 1 ms)

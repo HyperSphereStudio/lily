@@ -1,0 +1,9 @@
+# Definitions: where Linux differs from its relatives.
+
+public TIOCGWINSZ = 0x5413                      # for ioctl: how large is the window?
+public CLOCK_MONOTONIC = 1
+public SC_PAGESIZE = 30                         # _SC_PAGESIZE, for sysconf
+public SC_NPROCESSORS = 84                      # _SC_NPROCESSORS_ONLN
+public SC_PHYS_PAGES = 85                       # _SC_PHYS_PAGES
+public DIRENT_NAME = 19                         # where the name begins in a struct dirent
+public TERMIOS_SIZE = 60                        # the size of a struct termios

@@ -1,0 +1,16 @@
+concept Functor[F]:
+    map(x: F[A], f: A -> B) -> F[B]
+    for all x in F[A]: map(x, same) == x
+    for all x in F[A], f in A -> B, g in B -> C: map(map(x, f), g) == map(x, a => g(f(a)))
+
+concept Monad[M] where Functor[M]:
+    wrap(a: A) -> M[A]
+    then(x: M[A], f: A -> M[B]) -> M[B]
+
+type Tree[T] = Leaf or Node(left: Tree[T], value: T, right: Tree[T])
+
+map(t: Tree[A], f: A -> B) -> Tree[B] = match t:
+    Leaf: Leaf
+    Node(l, v, r): Node(map(l, f), f(v), map(r, f))
+
+claim Functor[Tree]

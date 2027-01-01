@@ -1,0 +1,35 @@
+# n bodies in any number of dimensions, from one definition. Row i of x and v belongs to body i.
+accelerations(x: Grid[Real], m: Array[Real], soft: Real) -> Grid[Real]:
+    n = x.shape[0]
+    d = x.shape[1]
+    var a = zeros([n, d])
+    for i in 0..<n:
+        for j in 0..<n:
+            if i == j: continue
+            var r2 = soft * soft
+            for k in 0..<d: r2 += (x[j, k] - x[i, k])^2
+            f = m[j] / (r2 * sqrt(r2))
+            for k in 0..<d: a[i, k] += f * (x[j, k] - x[i, k])
+    a
+type Bodies:
+    x: Grid[Real]
+    v: Grid[Real]
+# leapfrog
+move(b: Bodies, m: Array[Real], dt: Real, steps: Int) -> Bodies:
+    var x = b.x
+    var v = b.v
+    var a = accelerations(x, m, 0.01)
+    for steps times:
+        v = v + 0.5 * dt * a
+        x = x + dt * v
+        a = accelerations(x, m, 0.01)
+        v = v + 0.5 * dt * a
+    Bodies(x, v)
+start(d: Int) = build(3, d, (i, k) => sin(Real(3 * i + k)))
+for d in 2..5: print(d, move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0.001, 1000).x)
+
+testmomentum():
+    for d in 2..5:
+        b = move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0.001, 100)
+        check(size(b.x) == 3 * d, "the shape stays")
+        expectclose(sum(map((v, m) => v * m, b.v, [[1.0], [2.0], [3.0]]), 0).data, filled(d, 0.0), 1e-12)

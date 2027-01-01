@@ -1,0 +1,28 @@
+# the same function at three levels; the most specific one that fits is used
+dot(a: Vector[R], b: Vector[R]) -> R where Ring[R] = sum(for i: a[i] * b[i])
+
+dot(a: Span[f32], b: Span[f32]) -> f32 where cpu.avx512, rounding.allowed:
+    var acc = f32x16(0)
+    for i in blocks(indices(a), of: 16):
+        acc = fma(load(a, i), load(b, i), acc)
+    var total = sum(acc)
+    for i in after_blocks(indices(a), of: 16): total += a[i] * b[i]
+    total
+
+type Status where size == 4 B, align == 4 B:
+    ready: Bits[1]
+    error: Bits[7]
+    count: Bits[24]
+
+type Uart where address == 0x4000_1000:
+    status: Volatile[Status]
+    data:   Volatile[u8]
+
+send(port: var Uart, byte: u8) where mmio: DeviceMemory:
+    while not read(port.status).ready: cpu.pause()
+    write(port.data, byte)
+
+cycles() -> u64 where cpu.x86_64:
+    trusted "rdtsc only reads the time-stamp counter":
+        asm("rdtsc", out: (eax: low, edx: high))
+        join(high, low)

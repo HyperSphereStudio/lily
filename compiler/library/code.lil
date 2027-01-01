@@ -1,0 +1,145 @@
+# Code as a value. quote(a * b + 1) makes one, $x puts a value or more code into it, and @ puts the result into the program.
+# It is an ordinary type: take it apart with match, build it with its parts, print it, compare it, keep it in a list.
+# Every operator is a Call, so a program that understands Call understands them all.
+# from: the file whose name this is. A name in a quote means what it means where the quote is written; one that means nothing
+# there has from == "", and gets its meaning where the code is put.
+public type Name:
+    name: Text where name != ""
+    from: Text = ""
+public type Call:
+    name: Text where name != ""
+    args: Array[Code]
+    from: Text = ""
+public type Code = Whole(value: Int) or Number(value: Real) or Words(value: Text) or Name or Call or Part(of: Code, name: Text) or List(items: Array[Code]) or If(test: Code, yes: Code, no: Code) or Function(names: Array[Text], body: Code)
+
+# What $x means for kind of x
+public code(c: Code) -> Code = c
+public code(n: Int) -> Code = Whole(n)
+public code(x: Real) -> Code = Number(x)
+public code(b: Bool) -> Code = if b: Name("true") else: Name("false")
+public code(t: Text) -> Code = Words(t)
+public code(xs: Array[T]) -> Code:
+    items: Array[Code] = for x in xs: code(x)
+    List(items)
+
+# The code directly inside, and the same code with other parts. With these two, one function can walk through anything.
+public parts(c: Code) -> Array[Code]:
+    match c:
+        Call(name, args, _): args
+        Part(of, name): [of]
+        List(items): items
+        If(test, yes, no): [test, yes, no]
+        Function(names, body): [body]
+        else: []
+public withparts(c: Code, new: Array[Code]) -> Code where size(new) == size(parts(c)):
+    match c:
+        Call(name, args, from): Call(name, new, from)
+        Part(of, name): Part(new[0], name)
+        List(items): List(new)
+        If(test, yes, no): If(new[0], new[1], new[2])
+        Function(names, body): Function(names, new[0])
+        else: c
+# Changes every piece of code, the inner ones first
+public rewrite(c: Code, change: Code -> Code) -> Code:
+    new: Array[Code] = for p in parts(c): rewrite(p, change)
+    change(withparts(c, new))
+public count(c: Code) -> Int = 1 + sum(for p in parts(c): count(p))
+public uses(c: Code, name: Text) -> Bool:
+    here = match c:
+        Name(s, _): s == name
+        Call(s, args, _): s == name
+        else: false
+    if here: return true
+    for p in parts(c):
+        if uses(p, name): return true
+    false
+# Puts code in the place of a name
+public replace(c: Code, name: Text, by: Code) -> Code:
+    match c:
+        Name(s, _): if s == name: by else: c
+        Function(names, body):
+            for s in names:
+                if s == name: return c
+                check(not uses(by, s), "replace would change what a name inside a function means; give that name another one first")
+            Function(names, replace(body, name, by))
+        else:
+            new: Array[Code] = for p in parts(c): replace(p, name, by)
+            withparts(c, new)
+
+# ---- shown the way it would be written
+strength(name: Text) -> Int:
+    if name == "or": return 1
+    if name == "and": return 2
+    if name == "==" or name == "!=" or name == "<" or name == "<=" or name == ">" or name == ">=": return 3
+    if name == "+" or name == "-": return 4
+    if name == "*" or name == "/" or name == "%": return 5
+    if name == "^": return 7
+    0
+around(c: Code) -> Int = match c:
+    Call(name, args, _): if name == "negative" or name == "not": 6 else if strength(name) > 0: strength(name) else: 9
+    If(test, yes, no): 0
+    Function(names, body): 0
+    Whole(value): if value < 0: 6 else: 9
+    Number(value): if value < 0: 6 else: 9
+    else: 9
+inside(c: Code, least: Int):
+    if around(c) < least: write("(")
+    show(c)
+    if around(c) < least: write(")")
+listed(items: Array[Code]):
+    for i in 0..<size(items):
+        if i > 0: write(", ")
+        show(items[i])
+extend show(c: Code) -> nothing:
+    match c:
+        Whole(value): write(value)
+        Number(value): write(value)
+        Words(value):
+            writewords(value)
+        Name(name, _): write(name)
+        Part(of, name):
+            inside(of, 9)
+            write(".")
+            write(name)
+        List(items):
+            write("[")
+            listed(items)
+            write("]")
+        If(test, yes, no):
+            write("if ")
+            show(test)
+            write(": ")
+            show(yes)
+            write(" else: ")
+            show(no)
+        Function(names, body):
+            if size(names) != 1: write("(")
+            for i in 0..<size(names):
+                if i > 0: write(", ")
+                write(names[i])
+            if size(names) != 1: write(")")
+            write(" => ")
+            show(body)
+        Call(name, args, _):
+            s = strength(name)
+            if name == "negative" or name == "not":
+                if name == "not": write("not ") else: write("-")
+                inside(args[0], 7)
+            else if s > 0 and size(args) == 2:
+                inside(args[0], if name == "^" or s == 3: s + 1 else: s)
+                write(" ")
+                write(name)
+                write(" ")
+                inside(args[1], if name == "^": s else: s + 1)
+            else if name == "[]":
+                inside(args[0], 9)
+                write("[")
+                for i in 1..<size(args):
+                    if i > 1: write(", ")
+                    show(args[i])
+                write("]")
+            else:
+                write(name)
+                write("(")
+                listed(args)
+                write(")")

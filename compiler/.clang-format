@@ -1,0 +1,17 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+IndentCaseLabels: false
+IndentPPDirectives: None
+SortIncludes: Never
+ReflowComments: false
+SpacesBeforeTrailingComments: 2
+MaxEmptyLinesToKeep: 1
+PenaltyBreakComment: 1000
+SpaceAfterCStyleCast: false
+SeparateDefinitionBlocks: Leave

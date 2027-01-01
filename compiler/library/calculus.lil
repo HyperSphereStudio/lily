@@ -1,0 +1,178 @@
+# Integrals and differential equations. For exact derivatives, see automatic.
+public type Integral:
+    value: Real
+    error: Real                               # an estimate, usually far too large
+onepanel(f, a: Real, b: Real) -> Integral:
+    nodes = [0.991455371120812639206854697526329, 0.949107912342758524526189684047851, 0.864864423359769072789712788640926, 0.741531185599394439863864773280788, 0.586087235467691130294144691693013, 0.405845151377397166906606412076961, 0.207784955007898467600689403773245]
+    wide = [0.022935322010529224963732008058970, 0.063092092629978553290700663189204, 0.104790010322250183839876322541518, 0.140653259715525918745189590510238, 0.169004726639267902826583426598550, 0.190350578064785409913256402421014, 0.204432940075298892414161999234649]
+    narrow = [0.0, 0.129484966168869693270611432679082, 0.0, 0.279705391489276667901467771423780, 0.0, 0.381830050505118944950369775488975, 0.0]
+    middle = 0.5 * (a + b)
+    half = 0.5 * (b - a)
+    atmiddle = f(middle)
+    var k = 0.209482141084727828012999174891714 * atmiddle
+    var g = 0.417959183673469387755102040816327 * atmiddle
+    for i in 0..<7:
+        y = f(middle - half * nodes[i]) + f(middle + half * nodes[i])
+        k += wide[i] * y
+        g += narrow[i] * y
+    Integral(k * half, abs((k - g) * half))
+# the integral of f from a to b, either of which may be infinite: -1.0 / 0.0 or 1.0 / 0.0
+public integrate(f, a: Real, b: Real) = integrate(f, a, b, 1e-10)
+public integrate(f, a: Real, b: Real, tolerance: Real) -> Integral:
+    if a > b:
+        r = integrate(f, b, a, tolerance)
+        return Integral(-r.value, r.error)
+    if a == b: return Integral(0.0, 0.0)
+    if isfinite(a) and isfinite(b): return adapted(f, a, b, tolerance)
+    if isfinite(a): return adapted(t => f(a + t / (1.0 - t)) / (1.0 - t)^2, 0.0, 1.0, tolerance)
+    if isfinite(b): return adapted(t => f(b - t / (1.0 - t)) / (1.0 - t)^2, 0.0, 1.0, tolerance)
+    adapted(t => f(t / (1.0 - t * t)) * (1.0 + t * t) / (1.0 - t * t)^2, -1.0, 1.0, tolerance)
+# splits the worst piece in two until all errors together are small enough
+adapted(f, a: Real, b: Real, tolerance: Real) -> Integral:
+    whole = onepanel(f, a, b)
+    var lows: Array[Real] = [a]
+    var highs: Array[Real] = [b]
+    var values: Array[Real] = [whole.value]
+    var errors: Array[Real] = [whole.error]
+    for 2000 times:
+        if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
+        w = argmax(errors)
+        low = lows[w]
+        high = highs[w]
+        middle = 0.5 * (low + high)
+        if middle <= low or middle >= high: break
+        left = onepanel(f, low, middle)
+        right = onepanel(f, middle, high)
+        highs[w] = middle
+        values[w] = left.value
+        errors[w] = left.error
+        add(lows, middle)
+        add(highs, high)
+        add(values, right.value)
+        add(errors, right.error)
+    Integral(sum(values), sum(errors))
+# over a box in any number of dimensions; f gets a list. (Genz and Malik, splitting the worst box)
+public integrate(f, from: Array[Real], to: Array[Real], tolerance: Real) -> Integral:
+    n = size(from)
+    check(n == size(to) and n >= 1, "give a start and an end for every dimension")
+    if n == 1: return integrate(x => f([x]), from[0], to[0], tolerance)
+    var centers = for i in 0..<n: 0.5 * (from[i] + to[i])
+    var halves = for i in 0..<n: 0.5 * (to[i] - from[i])
+    whole = onebox(f, copy(centers), copy(halves))
+    var values: Array[Real] = [whole.value]
+    var errors: Array[Real] = [whole.error]
+    var ways: Array[Int] = [whole.way]
+    for 20000 times:
+        if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
+        w = argmax(errors)
+        var c = part(centers, w * n, (w + 1) * n)
+        var h = part(halves, w * n, (w + 1) * n)
+        d = ways[w]
+        h[d] /= 2.0
+        c[d] -= h[d]
+        left = onebox(f, copy(c), copy(h))
+        for i in 0..<n:
+            centers[w * n + i] = c[i]
+            halves[w * n + i] = h[i]
+        c[d] += 2.0 * h[d]
+        right = onebox(f, copy(c), copy(h))
+        for i in 0..<n:
+            add(centers, c[i])
+            add(halves, h[i])
+        values[w] = left.value
+        errors[w] = left.error
+        ways[w] = left.way
+        add(values, right.value)
+        add(errors, right.error)
+        add(ways, right.way)
+    Integral(sum(values), sum(errors))
+type Box:
+    value: Real
+    error: Real
+    way: Int                                  # the dimension in which f bends most
+onebox(f, c: Array[Real], h: Array[Real]) -> Box:
+    n = size(c)
+    m = Real(n)
+    near = 0.35856858280031809199
+    far = 0.94868329805051379960
+    corner = 0.68824720161168529772
+    middle = f(c)
+    var s2 = 0.0
+    var s3 = 0.0
+    var s4 = 0.0
+    var s5 = 0.0
+    var way = 0
+    var most = -1.0
+    for d in 0..<n:
+        a = f(moved(c, h, d, near)) + f(moved(c, h, d, -near))
+        b = f(moved(c, h, d, far)) + f(moved(c, h, d, -far))
+        s2 += a
+        s3 += b
+        bend = abs(a - 2.0 * middle - near * near / (far * far) * (b - 2.0 * middle))
+        if bend > most * (1.0 + 1e-10):
+            most = bend
+            way = d
+    for i in 0..<n:
+        for j in i + 1..<n:
+            for (p, q) in zip([far, far, -far, -far], [far, -far, far, -far]): s4 += f(moved(moved(c, h, i, p), h, j, q))
+    var corners = 1
+    for n times: corners *= 2
+    for k in 0..<corners: s5 += f(for i in 0..<n: c[i] + h[i] * (if side(k, i): corner else: -corner))
+    volume = Real(corners) * product(for x in h: x)
+    seven = volume * ((12824.0 - 9120.0 * m + 400.0 * m * m) / 19683.0 * middle + 980.0 / 6561.0 * s2 + (1820.0 - 400.0 * m) / 19683.0 * s3 + 200.0 / 19683.0 * s4 + 6859.0 / 19683.0 / Real(corners) * s5)
+    five = volume * ((729.0 - 950.0 * m + 50.0 * m * m) / 729.0 * middle + 245.0 / 486.0 * s2 + (265.0 - 100.0 * m) / 1458.0 * s3 + 25.0 / 729.0 * s4)
+    Box(seven, abs(seven - five), way)
+moved(c: Array[Real], h: Array[Real], d: Int, by: Real) -> Array[Real] = for i in indices(c): if i == d: c[i] + by * h[i] else: c[i]
+side(k: Int, i: Int) -> Bool:
+    var x = k
+    for i times: x /= 2
+    x % 2 == 1
+# from values that were measured
+public trapezoid(xs: Array[Real], ys: Array[Real]) = sum(for i in 1..<size(xs): 0.5 * (xs[i] - xs[i - 1]) * (ys[i] + ys[i - 1]))
+
+# ---- y' = f(t, y), where y is a list of any kind of number
+public type Path[T]:
+    times: Array[Real]
+    values: Grid[T]                           # row i holds y at times[i]
+public type StepTooSmall:
+    at: Real
+public solveode(f, start: Array[T], from: Real, to: Real) = solveode(f, start, from, to, 1e-8)
+# Dormand and Prince, which chooses its own steps so that each one is right to about `tolerance`
+public solveode(f, start: Array[T], from: Real, to: Real, tolerance: Real) -> Path[T] or StepTooSmall:
+    n = size(start)
+    ahead = if to >= from: 1.0 else: -1.0
+    var t = from
+    var y = copy(start)
+    var times: Array[Real] = [from]
+    var values = copy(start)
+    var k1 = f(t, start)
+    check(size(k1) == n, "f must give as many values as it gets")
+    var h = firststep(start, k1, abs(to - from), tolerance)
+    while (to - t) * ahead > 0.0:
+        h = min(h, abs(to - t))
+        if t + 0.1 * h * ahead == t: return StepTooSmall(t)
+        s = h * ahead
+        k2 = f(t + s / 5.0, y + stepped(k1, s / 5.0))
+        k3 = f(t + 0.3 * s, y + stepped(k1, s * 3.0 / 40.0) + stepped(k2, s * 9.0 / 40.0))
+        k4 = f(t + 0.8 * s, y + stepped(k1, s * 44.0 / 45.0) + stepped(k2, s * -56.0 / 15.0) + stepped(k3, s * 32.0 / 9.0))
+        k5 = f(t + s * 8.0 / 9.0, y + stepped(k1, s * 19372.0 / 6561.0) + stepped(k2, s * -25360.0 / 2187.0) + stepped(k3, s * 64448.0 / 6561.0) + stepped(k4, s * -212.0 / 729.0))
+        k6 = f(t + s, y + stepped(k1, s * 9017.0 / 3168.0) + stepped(k2, s * -355.0 / 33.0) + stepped(k3, s * 46732.0 / 5247.0) + stepped(k4, s * 49.0 / 176.0) + stepped(k5, s * -5103.0 / 18656.0))
+        z = y + stepped(k1, s * 35.0 / 384.0) + stepped(k3, s * 500.0 / 1113.0) + stepped(k4, s * 125.0 / 192.0) + stepped(k5, s * -2187.0 / 6784.0) + stepped(k6, s * 11.0 / 84.0)
+        k7 = f(t + s, z)
+        off = stepped(k1, s * 71.0 / 57600.0) + stepped(k3, s * -71.0 / 16695.0) + stepped(k4, s * 71.0 / 1920.0) + stepped(k5, s * -17253.0 / 339200.0) + stepped(k6, s * 22.0 / 525.0) + stepped(k7, s * -1.0 / 40.0)
+        var e = 0.0
+        for i in 0..<n: e = max(e, weight(off[i]) / (tolerance * (1.0 + max(weight(y[i]), weight(z[i])))))
+        if e <= 1.0:
+            t = if h == abs(to - t): to else: t + s
+            y = z
+            k1 = k7
+            add(times, t)
+            for x in z: add(values, x)
+        h *= if e == 0.0: 5.0 else: clamp(0.9 * pow(e, -0.2), 0.2, 5.0)
+    Path(copy(times), transpose(grid(copy(values), [n, size(times)])))
+stepped(k: Array[T], h: Real) -> Array[T] = for x in k: scaled(x, h)
+firststep(y: Array[T], k: Array[T], span: Real, tolerance: Real) -> Real:
+    speed = max(for x in k: weight(x)) + 1e-10
+    min(span, 0.1 * pow(tolerance, 0.2) * (1.0 + max(for x in y: weight(x))) / speed)
+# y at the end
+public final(p: Path[T]) -> Array[T] = row(p.values, size(p.times) - 1)

@@ -1,0 +1,361 @@
+# lily export FILE: a C header and a C file, so that C, and everything that can call C, can call the public functions of a program.
+# The same file holds the bridges: one small C function for every function of another library that the program uses. Your C compiler
+# makes them for the machine they will run on, so a microchip, which has no compiler of its own, needs nothing more.
+
+use files, foreign
+
+type Part:                                      # a parameter, or a field of a type
+    name: Text
+    kind: Text                                  # as Core writes it: f64, var Array[u8], Point
+type Shape:
+    name: Text
+    parts: Array[Part]
+# how a struct lies in C. Only the bridges need it
+type Field:
+    owner: Text                                 # Header
+    name: Text
+    many: Int                                   # name: Array[u8, 16] has 16. -1 if it is no list
+    gap: Int                                    # bytes that the program wants to be free in front of it
+    at: Int
+type Layout:
+    name: Text
+    pack: Int
+    aligned: Int
+    rest: Int                                   # bytes that the program wants to be free at the end
+    kind: Text                                  # struct, number, or what C calls it: void *, size_t, long
+    bytes: Int
+type Structs:
+    layouts: Array[Layout]
+    fields: Array[Field]
+type Function:
+    name: Text
+    takes: Array[Part]
+    gives: Text
+    library: Text                               # the next three only for a function of another library
+    symbol: Text
+    beforedots: Int
+
+# ---- reading what Lily says about the program
+cut(t: Text, from: Int, to: Int) -> Text = Text.words(part(bytes(t), from, to))
+length(t: Text) = size(bytes(t))
+place(t: Text, wanted: Text) -> Int:            # in bytes; the end if it is not there
+    size(bytes(split(t, wanted)[0]))
+before(t: Text, mark: Text) = split(t, mark)[0]
+behind(t: Text, mark: Text) -> Text = cut(t, min(place(t, mark) + length(mark), length(t)), length(t))
+readparts(t: Text) -> Array[Part] = for p in filter(x => x != "", split(t, ", ")): Part(trim(before(p, ": ")), behind(p, ": "))
+readshape(line: Text) -> Shape = Shape(before(behind(line, "type "), ":"), readparts(trim(behind(line, ":"))))
+readfunction(wholeline: Text) -> Function:
+    line = if startswith(wholeline, "public "): behind(wholeline, "public ") else: wholeline
+    takes = readparts(before(behind(line, "("), ") -> "))
+    rest = behind(line, ") -> ")
+    if not contains(rest, " = foreign("): return Function(before(line, "("), takes, rest, "", "", 0)
+    words = split(before(behind(rest, " = foreign(\""), ")"), "\"")
+    Function(before(line, "("), takes, before(rest, " = foreign("), words[0], words[2], if size(words) > 3: read(Int, trim(replace(words[3], ",", ""))) catch size(takes) else: size(takes))
+
+# ---- types in C
+numbers = ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"]
+cnumber(k: Text) -> Text:                   # empty if it is no number
+    if k == "f64": "double"
+    else if k == "f32": "float"
+    else if k == "Bool": "bool"
+    else if not contains(numbers, k): ""
+    else if startswith(k, "i"): "int{cut(k, 1, length(k))}_t"
+    else: "uint{cut(k, 1, length(k))}_t"
+slot(k: Text) -> Text = if k == "f64" or k == "f32": "d" else if startswith(k, "u"): "u" else: "i"
+element(k: Text) -> Text = if startswith(k, "Array["): cut(k, 6, length(k) - 1) else: ""
+shapeof(shapes: Array[Shape], k: Text) -> Shape? = match find(s => s.name == k, shapes):
+    none: none
+    i: shapes[i]
+# the numbers in a type, one after the other, as in from.x; nothing if it holds something else
+numbersin(shapes: Array[Shape], k: Text, path: Text) -> Array[Part]:
+    if cnumber(k) != "": return [Part(path, k)]
+    match shapeof(shapes, k):
+        none: []
+        s:
+            var found: Array[Part] = []
+            for p in s.parts:
+                inner = numbersin(shapes, p.kind, "{path}.{p.name}")
+                if size(inner) == 0: return []
+                found = join(found, inner)
+            found
+valuetype(shapes: Array[Shape], k: Text, program: Text) -> Text = if cnumber(k) != "": cnumber(k) else if size(numbersin(shapes, k, "")) > 0: "{program}_{k}" else: ""
+plainvar(k: Text) -> Text = if startswith(k, "var "): cut(k, 4, length(k)) else: k
+unfailing(k: Text) -> Text = if endswith(k, "?"): cut(k, 0, length(k) - 1) else: before(k, " or ")
+cancross(shapes: Array[Shape], k: Text) -> Bool:
+    value = plainvar(k)
+    (value == "Text" and k == value) or (cnumber(element(value)) != "" and element(value) != "Bool") or valuetype(shapes, value, "x") != ""
+taken = ["auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "class", "new", "delete", "this", "public", "private", "template", "bool", "v", "r", "out", "lily", "source"]
+cname(t: Text) -> Text:
+    clean = join(for b in bytes(t): if (b >= 97 and b <= 122) or (b >= 65 and b <= 90) or (b >= 48 and b <= 57) or b == 95: letter(Int(b)) else: "x{b}", "")
+    if contains(taken, clean): clean + "_" else if clean == "" or bytes(clean)[0] < 58: "_" + clean else: clean
+
+# work_run, work_error and work_close are there for every program, so a function of yours with such a name gets a _ behind it
+publicname(f: Function) -> Text = if f.name in ["run", "error", "close"]: f.name + "_" else: cname(f.name)
+
+# ---- one public function: double work_area(double w, double h)
+parameter(shapes: Array[Shape], p: Part, program: Text) -> Text:
+    k = plainvar(p.kind)
+    name = cname(p.name)
+    changes = k != p.kind
+    if k == "Text": "const char *{name}"
+    else if element(k) != "": "{if changes: "" else: "const "}{cnumber(element(k))} *{name}, int64_t {name}_count"
+    else: "{valuetype(shapes, k, program)} {if changes: "*" else: ""}{name}"
+signature(shapes: Array[Shape], f: Function, program: Text) -> Text:
+    gives = unfailing(f.gives)
+    var takes = for p in f.takes: parameter(shapes, p, program)
+    if element(gives) != "": add(takes, "int64_t *resultcount")
+    back = if gives == "nothing": "void " else if gives == "Text": "const char *" else if element(gives) != "": "const {cnumber(element(gives))} *" else: "{valuetype(shapes, gives, program)} "
+    "{back}{program}_{publicname(f)}({if size(takes) == 0: "void" else: join(takes, ", ")})"
+stub(shapes: Array[Shape], f: Function, program: Text) -> Text:
+    gives = unfailing(f.gives)
+    var out = ["{signature(shapes, f, program)} \{", "    LilyValue v[{max(size(f.takes), 1)}] = \{\{0\}\}, r = \{0\};"]
+    var later: Array[Text] = []                 # what a var gets back
+    for i in indices(f.takes):
+        p = f.takes[i]
+        k = plainvar(p.kind)
+        name = cname(p.name)
+        star = if k != p.kind: "*" else: ""
+        if k == "Text": add(out, "    v[{i}].list.at = (void *)(intptr_t){name}; v[{i}].list.n = -1;")
+        else if element(k) != "": add(out, "    v[{i}].list.at = (void *)(intptr_t){name}; v[{i}].list.n = {name}_count;")
+        else if cnumber(k) != "":
+            add(out, "    v[{i}].{slot(k)} = {star}{name};")
+            if star != "": add(later, "    *{name} = ({cnumber(k)})v[{i}].{slot(k)};")
+        else:
+            inner = numbersin(shapes, k, "")
+            from = if star != "": "(*{name})" else: name
+            add(out, "    LilyValue in{i}[{size(inner)}] = \{\{0\}\}; v[{i}].list.at = in{i}; v[{i}].list.n = {size(inner)};")
+            for j in indices(inner):
+                add(out, "    in{i}[{j}].{slot(inner[j].kind)} = {from}{inner[j].name};")
+                if star != "": add(later, "    {from}{inner[j].name} = ({cnumber(inner[j].kind)})in{i}[{j}].{slot(inner[j].kind)};")
+    if element(gives) != "": add(out, "    *resultcount = 0;")
+    empty = if gives == "nothing": "" else if gives == "Text" or element(gives) != "": " NULL" else if cnumber(gives) != "": " 0" else: " out"
+    if empty == " out": add(out, "    {valuetype(shapes, gives, program)} out = \{0\};")
+    add(out, "    if (!ready() || lily_call(lily, \"{f.name}\", v, {size(f.takes)}, &r)) return{empty};")
+    out = join(out, later)
+    if gives == "Text": add(out, "    return r.list.at;")
+    else if element(gives) != "": add(out, "    *resultcount = r.list.n; return r.list.at;")
+    else if cnumber(gives) != "": add(out, "    return ({cnumber(gives)})r.{slot(gives)};")
+    else if gives != "nothing":
+        inner = numbersin(shapes, gives, "out")
+        for j in indices(inner): add(out, "    {inner[j].name} = ({cnumber(inner[j].kind)})((LilyValue *)r.list.at)[{j}].{slot(inner[j].kind)};")
+        add(out, "    return out;")
+    join(out, "\n") + "\n\}\n"
+
+# ---- a struct of another library, for the bridges
+whole(t: Text) -> Int = read(Int, t) catch 0
+layoutof(said: Said, k: Text) -> Layout? = match find(x => x.name == k, said.structs.layouts):
+    none: none
+    i: said.structs.layouts[i]
+# the type of a value as it lies in C: uint32_t, void *, struct lily_Header
+liesas(said: Said, k: Text) -> Text:
+    if cnumber(k) != "": return cnumber(k)
+    match layoutof(said, k):
+        none: "void *"
+        l:
+            if l.kind == "struct": "LILY_TYPE_{k}"
+            else if l.kind != "number": l.kind
+            else: "{if startswith(namedshape(said, k).parts[0].kind, "u"): "u" else: ""}int{8 * l.bytes}_t"
+namedshape(said: Said, k: Text) -> Shape = match shapeof(said.shapes, k):
+    none: Shape(k, [])
+    s: s
+# the structs that lie inside of this one come first
+andparts(said: Said, k: Text) -> Array[Text]:
+    l = layoutof(said, k) catch Layout("", 0, 0, 0, "", 0)
+    if l.kind != "struct": return []
+    var found: Array[Text] = []
+    for p in namedshape(said, k).parts: found = join(found, andparts(said, if element(p.kind) != "": element(p.kind) else: p.kind))
+    join(found, [k])
+# The struct is written down here unless you name the one of the library: cc -DLILY_TYPE_Point=Vector2. And the compiler for the chip
+# checks that it lies there as Lily thinks.
+cstruct(said: Said, k: Text) -> Text:
+    l = layoutof(said, k) catch Layout(k, 0, 0, 0, "", 0)
+    var inside = ""
+    var checks = ""
+    for p in namedshape(said, k).parts:
+        f = filter(x => x.owner == k and x.name == p.name, said.structs.fields)[0]
+        if f.gap > 0: inside += "    uint8_t unused_before_{cname(p.name)}[{f.gap}];\n"
+        kind = if f.many >= 0: element(p.kind) else: p.kind
+        inside += "    {liesas(said, kind)} {cname(p.name)}{if f.many >= 0: "[{f.many}]" else: ""};\n"
+        if f.gap > 0: checks += "_Static_assert(offsetof(LILY_TYPE_{k}, {cname(p.name)}) == {f.at}, \"{k}.{p.name} should be at {f.at}\");\n"
+    if l.rest > 0:
+        inside += "    uint8_t unusedlast[{l.rest}];\n"
+        checks += "_Static_assert(sizeof(LILY_TYPE_{k}) == {l.bytes}, \"{k} should take {l.bytes} bytes\");\n"
+    packed = if l.pack > 0: "#pragma pack(push, {l.pack})\n" else: ""
+    unpacked = if l.pack > 0: "#pragma pack(pop)\n" else: ""
+    aligned = if l.aligned > 0: " __attribute__((aligned({l.aligned})))" else: ""
+    "#ifndef LILY_TYPE_{k}\n{packed}struct lily_{k} \{\n{inside}\}{aligned};\n{unpacked}#define LILY_TYPE_{k} struct lily_{k}\n{checks}#endif\n"
+
+# ---- one bridge: what calls a function of another library, made by your C compiler with the types that library gives it
+# A type that holds one number counts as that number, and as an address if the number is called `at`
+crossing(said: Said, k: Text) -> Text = match shapeof(said.shapes, k):
+    none: k
+    s:
+        if size(s.parts) != 1: "struct " + k
+        else if ownsize(said, k): "own {slot(s.parts[0].kind)} {liesas(said, k)}"      # own i long
+        else if s.parts[0].name == "at" and s.parts[0].kind == "u64": "address"
+        else if some(f => f.owner == k and f.many >= 0, said.structs.fields): "struct " + k
+        else: crossing(said, s.parts[0].kind)
+ownsize(said: Said, k: Text) = match layoutof(said, k):
+    none: false
+    l: l.kind != "struct" and l.kind != "void *"
+passing(said: Said, k: Text) -> Text = if startswith(k, "var "): k else: crossing(said, k)
+handover(k: Text) -> Text = if startswith(k, "struct "): "LILY_TYPE_" + behind(k, "struct ") else if startswith(k, "own "): cut(k, 6, length(k)) else if k == "address" or k == "Text" or startswith(k, "var ") or element(k) != "": "void *" else: cnumber(k)
+# Lily finds it by its name and types, as a program may use one C function in two ways
+knownas(f: Function) -> Text = "{f.symbol}({join(for p in f.takes: p.kind, ", ")}) -> {f.gives}"
+bridge(said: Said, f: Function, number: Int) -> Text:
+    args = for i in indices(f.takes): bridged(passing(said, f.takes[i].kind), i)
+    call = "{f.symbol}({join(args, ", ")})"
+    gives = crossing(said, unfailing(f.gives))
+    body = if gives == "nothing": "{call};" else if startswith(gives, "struct "): "*({handover(gives)} *)r->list.at = {call};" else if startswith(gives, "own "): "r->{cut(gives, 4, 5)} = {call};" else if gives == "address": "r->u = (uint64_t)(uintptr_t){call};" else if gives == "Text": "r->list.at = (void *)(intptr_t){call};" else: "r->{slot(gives)} = {call};"
+    "static void bridge_{number}_{f.symbol}(LilyValue *v, LilyValue *r) \{ (void)v; (void)r; {body} \}\n"
+bridged(k: Text, i: Int) -> Text:
+    if startswith(k, "struct "): "*({handover(k)} *)v[{i}].list.at"
+    else if startswith(k, "own "): "({handover(k)})v[{i}].{cut(k, 4, 5)}"
+    else if k == "address": "(void *)(uintptr_t)v[{i}].u"
+    else if handover(k) == "void *": "v[{i}].list.at"
+    else: "({cnumber(k)})v[{i}].{slot(k)}"
+# without a header, the types are the ones the program wrote down
+declared(said: Said, f: Function) -> Text:
+    kinds = for p in f.takes: handover(passing(said, p.kind))
+    gives = crossing(said, unfailing(f.gives))
+    dots = f.beforedots < size(kinds)
+    takes = if dots: join(part(kinds, 0, f.beforedots), ["..."]) else: kinds
+    "extern {if gives == "nothing": "void" else: handover(gives)} {f.symbol}({if size(takes) == 0: "void" else: join(takes, ", ")});\n"
+# every struct that one of these functions takes or gives back as a whole
+structsfor(said: Said, functions: Array[Function]) -> Text:
+    var done: Array[Text] = []
+    for f in functions:
+        for k in join(for p in f.takes: p.kind, [unfailing(f.gives)]):
+            if startswith(passing(said, k), "struct "):
+                for s in andparts(said, k): if not (s in done): add(done, s)
+    join(for s in done: cstruct(said, s), "")
+
+windowsonly(f: Function) = contains(f.library, "32") or startswith(f.symbol, "_w")
+posixonly(f: Function) = contains(["read", "write", "close", "fcntl", "poll", "mkdir", "rmdir", "readlink", "opendir", "readdir", "closedir", "getcwd", "chdir", "fork", "execvp", "waitpid", "_exit", "getpid", "pipe", "dup2", "sysconf", "gethostname", "setenv", "unsetenv", "clock_gettime", "nanosleep", "isatty", "tcgetattr", "tcsetattr", "cfmakeraw", "ioctl"], f.symbol)       # what posix.lil lists
+fromc(f: Function) = contains(["c", "m"], f.library)
+guarded(f: Function, t: Text) -> Text = if f.symbol == "sysctlbyname": "#ifdef __APPLE__\n{t}#endif\n" else if windowsonly(f): "#ifdef _WIN32\n{t}#endif\n" else if posixonly(f): "#ifdef HAS_POSIX\n{t}#endif\n" else: t
+
+headers = "#define _GNU_SOURCE\n#include <stddef.h>\n#if __STDC_HOSTED__                       /* a chip without a C library simply has less to offer */\n#include <errno.h>\n#include <math.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#ifdef _WIN32\n#include <windows.h>\n#include <io.h>\n#include <wchar.h>\n#elif defined(__unix__) || defined(__APPLE__)\n#define HAS_POSIX\n#include <dirent.h>\n#include <poll.h>\n#include <fcntl.h>\n#include <sys/ioctl.h>\n#include <sys/stat.h>\n#include <sys/wait.h>\n#include <termios.h>\n#include <time.h>\n#include <unistd.h>\n#ifdef __APPLE__\n#include <sys/sysctl.h>\n#endif\n#endif\n#endif\n"
+
+quoted(t: Text) -> Text:                        # as C writes a text, one line under the other
+    safe = replace(replace(replace(t, "\\", "\\\\"), "\"", "\\\""), "?", "\\?")
+    "\"" + join(split(replace(replace(safe, letter(13), "\\r"), "\t", "\\t"), "\n"), "\\n\"\n    \"") + "\""
+
+# ---- the two files
+type Carried:
+    path: Text
+    text: Text
+type Said:                                      # everything Lily said about the program
+    shapes: Array[Shape]
+    structs: Structs
+    functions: Array[Function]
+    files: Array[Carried]
+readall(answer: Text) -> Said:
+    var shapes: Array[Shape] = []
+    var layouts: Array[Layout] = []
+    var fields: Array[Field] = []
+    var functions: Array[Function] = []
+    var files: Array[Carried] = []
+    var left = answer
+    while left != "":
+        line = before(left, "\n")
+        left = behind(left, "\n")
+        if startswith(line, "file "):
+            n = read(Int, before(left, "\n")) catch 0
+            left = behind(left, "\n")
+            add(files, Carried(behind(line, "file "), cut(left, 0, n)))
+            left = cut(left, min(n + 1, length(left)), length(left))
+        else if startswith(line, "type "): add(shapes, readshape(line))
+        else if startswith(line, "field "):
+            w = split(line, " ")
+            add(fields, Field(before(w[1], "."), behind(w[1], "."), whole(w[2]), whole(w[3]), whole(w[4])))
+        else if startswith(line, "layout "):
+            w = split(line, " ")
+            add(layouts, Layout(w[1], whole(w[2]), whole(w[3]), whole(w[4]), replace(w[5], "~", " "), whole(w[6])))
+        else if contains(line, ") -> "): add(functions, readfunction(line))
+    Said(shapes, Structs(layouts, fields), functions, files)
+
+mark = "/* Written by Lily: lily export"
+incomment(t: Text) -> Text = replace(replace(t, "*/", "* /"), "\n", " ")
+header(said: Said, mine: Array[Function], leftout: Array[Function], program: Text, file: Text) -> Text:
+    up = "LILY_{program}_H"
+    var out = ["{mark} {incomment(file)}", "   Link with liblily. Use one thread at a time. What a function gives back as a text or a list stays until the next call.", "   If something goes wrong, a function gives back 0 or NULL, and {program}_error() says what it was; otherwise that is NULL. */", "#ifndef {up}", "#define {up}", "#include <stdbool.h>", "#include <stdint.h>", "#ifdef __cplusplus", "extern \"C\" \{", "#endif", ""]
+    for s in said.shapes: if size(numbersin(said.shapes, s.name, "")) > 0:
+        fields = for p in s.parts: "{valuetype(said.shapes, p.kind, program)} {cname(p.name)};"
+        add(out, "typedef struct {program}_{s.name} \{ {join(fields, " ")} \} {program}_{s.name};")
+    for f in mine: add(out, signature(said.shapes, f, program) + ";")
+    for f in leftout: add(out, "/* not here: {f.name}, because C has no type for everything it takes and gives */")
+    out = join(out, ["", "int {program}_run(void);                    /* the program itself, from top to bottom. 0 if all went well */", "const char *{program}_error(void);", "void {program}_close(void);                 /* gives the memory back */", "#ifdef __cplusplus", "\}", "#endif", "#endif", ""])
+    join(out, "\n")
+
+code(said: Said, mine: Array[Function], source: Text, program: Text, file: Text) -> Text:
+    others = filter(f => f.library != "", said.functions)
+    theirs = filter(f => not fromc(f) and not windowsonly(f), others)
+    var out = ["{mark} {incomment(file)} */\n{headers}#include \"{program}.h\"\n#include \"lily.h\"\n"]
+    add(out, structsfor(said, others))
+    if size(theirs) > 0:
+        add(out, "/* If a library has a header, name it, and your compiler checks every call: cc -DLILY_HEADER='\"sensor.h\"' */\n#ifdef LILY_HEADER\n#include LILY_HEADER\n#else\n")
+        var announced: Set[Text] = Set()          # one line for each; your C compiler holds a second use of it to the same types
+        for f in theirs:
+            if not (f.symbol in announced): add(out, declared(said, f))
+            add(announced, f.symbol)
+        add(out, "#endif\n\n")
+    var seen: Array[Text] = []
+    var known = ""
+    for f in others:
+        if knownas(f) in seen: continue
+        add(seen, knownas(f))
+        add(out, guarded(f, bridge(said, f, size(seen))))
+        known += guarded(f, "        lily_bridge(\"{knownas(f)}\", bridge_{size(seen)}_{f.symbol});\n")
+    add(out, "\nstatic const char source[] =\n    {quoted(source)};\n")
+    var carried = ""
+    here = cut(file, 0, length(file) - length(last(split(file, "/"))))
+    for i in indices(said.files):
+        f = said.files[i]
+        add(out, "static const char file{i}[] =\n    {quoted(f.text)};\n")
+        path = if here != "" and startswith(f.path, here): cut(f.path, length(here), length(f.path)) else: f.path
+        carried += "        lily_carry({quoted(path)}, file{i});\n"
+    add(out, "static Lily *lily;\nstatic bool ready(void) \{\n    static bool prepared;\n    if (!prepared) \{\n        prepared = true;\n{known}{carried}    \}\n    if (!lily) lily = lily_open(source, {quoted(last(split(file, "/")))});\n    return lily_usable(lily);\n\}\n")
+    add(out, "int {program}_run(void) \{ return ready() ? lily_run(lily) : 1; \}\nconst char *{program}_error(void) \{ return lily ? lily_error(lily) : NULL; \}\nvoid {program}_close(void) \{ lily_close(lily); lily = NULL; \}\n\n")
+    for f in mine: add(out, stub(said.shapes, f, program))
+    join(out, "")
+
+# a file that Lily did not write is not hers to replace
+ours(name: Text) -> Bool:
+    if islink(File(name)): return false
+    match read(Text, File(name)):
+        NoFile(_, _): not exists(File(name))
+        t: startswith(t, mark)
+# what follows -l: the first name that is no file. libz.so.1 alone means z, and so does ./libz.so
+libraryname(f: Function) -> Text:
+    names = filter(l => l != "", map(l => trim(l), split(f.library, ",")))
+    plain = filter(l => not contains(l, ".") and not contains(l, "/"), names)
+    if size(plain) > 0: return plain[0]
+    if size(names) == 0: return "c"
+    file = split(last(split(names[0], "/")), ".")[0]
+    if startswith(file, "lib"): cut(file, 3, length(file)) else: file
+
+export(file: Text) -> nothing or NoFile:
+    source = try read(Text, File(file))
+    answer = host(0, "export-c\n{file}\n{source}")
+    if not startswith(answer, "F"): return NoFile(file, cut(answer, 1, length(answer)))
+    said = readall(behind(answer, "\n"))
+    program = cname(replace(last(split(file, "/")), ".lil", ""))
+    offered = filter(f => f.library == "", said.functions)
+    mine = filter(f => crosses(said, f), offered)
+    leftout = filter(f => not crosses(said, f), offered)
+    for name in ["{program}.h", "{program}.c"]: if not ours(name): return NoFile(name, "lily: there is already a file {name} here that I didn't write, so I leave it alone. Move it, or call me from another folder")
+    try replace(File("{program}.h"), header(said, mine, leftout, program, file))
+    try replace(File("{program}.c"), code(said, mine, source, program, file))
+    links = unique(for f in filter(f => f.library != "" and not fromc(f) and not windowsonly(f), said.functions): " -l{libraryname(f)}")
+    print("I wrote {program}.h and {program}.c, with {size(mine)} {if size(mine) == 1: "function" else: "functions"} that C can call. To use them:\n\n    cc yours.c {program}.c -llily{join(links, "")} -lm")
+    for f in leftout: print("{f.name} is not among them, because C has no type for everything it takes and gives.")
+    if size(offered) == 0: print("None of its functions are public yet. Write public in front of one, with a type for everything it takes, and call me again.")
+crosses(said: Said, f: Function) -> Bool = every(p => cancross(said.shapes, p.kind), f.takes) and (unfailing(f.gives) == "nothing" or cancross(said.shapes, unfailing(f.gives)))
+
+match export(split(host(2), "\n")[1]):
+    NoFile(name, why):
+        warn(why)
+        host(3, "1")
+        pass()
+    else: pass()

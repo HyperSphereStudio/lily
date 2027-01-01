@@ -1,0 +1,106 @@
+# The compiler
+
+Everything that makes a Lily program run. Every file is meant to be read, and this page says where to start. For the reasons behind it, see [the design](../docs/design.md).
+
+Written in C11 for any compiler in the style of GCC or Clang, and in Lily. It needs nothing beyond the C standard library and what Windows or POSIX offer.
+
+    make                                 # ./lily
+    ./lily run ../examples/slopes.lil
+    ./lily core ../examples/slopes.lil   # Core, the language inside the compiler
+    make test                            # every check; see CONTRIBUTING.md
+
+## How it fits together
+
+```
+your text  -->  syntax tree  -->  Core  -->  checked Core  -->  a module
+           lex, parse       lower      check
+```
+
+Four folders, each with one job. `core` knows nothing of the modules or the command, and works without them.
+
+| Folder | Job |
+|---|---|
+| `core/` | from source to checked Core |
+| `modules/` | what is done with Core. Each folder is a module, and you choose which ones go in: see `modules/README.md` |
+| `command/` | the command `lily`. Everything it says and decides is in `main.lil` and `repl.lil` |
+| `library/` | the standard library, in Lily |
+
+**In `core/`, begin with the headers.** Each is short, and says what its part is for:
+
+| Header | What it describes | Made by |
+|---|---|---|
+| `ir.h` | **Core, the IR**: types, values, operations, instructions, functions | `ir.c` prints it, `check.c` checks it |
+| `compile.h` | a whole program as Core, and the plug for whatever runs it | `program.c`; `lower.c` with the parts in `lower/` |
+| `syntax.h` | tokens and the syntax tree | `lex.c`, `parse.c`, `tree.c` |
+| `packages.h` | files, the library, and approving packages | `packages.c` |
+| `system.h` | Windows, the others, and a bare chip | `system.c` |
+| `base.h` | memory, text and messages | `base.c` |
+| `module.h` | how a module joins the command | |
+
+To see Core for yourself: `lily core FILE`. It is valid Lily, so it can be read, saved, edited and compiled again.
+
+## No objects
+
+Types hold data and nothing else. Functions stand on their own, and all of the arguments decide which definition is used. A dot reaches into data or a package; it never calls a function on a value. To read left to right, write `x |> f(y)`, which means `f(x, y)`.
+
+## Which definition runs
+
+Functions are chosen by the types of **all** values, while compiling, and each combination of types gets its own copy. The rule, in `core/lower/loops.c`:
+
+1. A definition in your own file that fits comes first.
+2. Otherwise all definitions that can be seen are compared, in the files you use and in the library. The one whose types say most wins.
+3. If two say equally much, Lily asks, and shows how to write the one you mean. A package cannot take over a name for types that are not its own.
+
+Where a value can be one of several things, as in `Array[Shape]`, which one it is gets read while running: one small function per name, with one jump for each such value (`core/lower/interfaces.c`). Names are compared by address, not letter by letter: `core/symbols.c` keeps each one once.
+
+## Calling C
+
+`library m:` and its list become a place with functions in it (`core/lower/outside.c`). In Core each is one line, `cos(x: f64) -> f64 = foreign("m", "cos")`, and nothing later knows another form. [Calling C](../docs/calling-c.md) has the whole story.
+
+`public library m:` offers the list to every file that uses this one. The definitions of the operating systems, `library/posix.lil` and its siblings, are made of such lists: see [the operating system](../docs/os.md).
+
+## Failing
+
+`-> Int or NotFound` says what can go wrong: the result first, then every way to fail. A failure is an ordinary value, given back with `return`. `if try f(x, var y)` asks whether there is a result, `try` passes a failure on, `catch` deals with it, and `finally` always runs last. Stating failures is optional in ordinary code, where the compiler works them out. `proven` functions must state their result in full. For `public` functions it is good practice, and `lily check` advises it without refusing anything. Nothing is unwound or allocated: a failure is a number and a branch. Mistakes such as a bad index stop the program; `catch` and `finally` do not see them. See `examples/errors.lil` and `examples/asking.lil`.
+
+`tests/failures.py` writes random programs and compares them with the same programs written with Python exceptions.
+
+## Lists
+
+A list of up to 64 fixed values lives in the frame. Others live on a second stack used only for lists. Every list inside a `var` has memory of its own, at any depth, so a part can grow or change without touching the rest. Reading a list out of a var shares that memory, and the compiler puts in a copy only where the var changes while the reader still needs it.
+
+A function that gives a list back copies it to where its own part of that stack began, and everything above is free again; each pass of a loop does the same. `tests/lists.py` and `tests/nested.py` write random programs that make, grow, change, hand over and drop lists of lists and trees, and compare them with Python, where everything is copied. They run in `lily-checked`, a build that stops at the first wrong step in memory.
+
+## Text
+
+A `Text` is a list of bytes that nobody can change, in UTF-8. Being a list, it is kept, copied and let go like one, and needed almost no code of its own. `"{a} and {b}"` becomes `gather()`, a write for each part, and `Text.written()`.
+
+## The conversation
+
+Typing `lily` runs `command/repl.lil`. Each thing you type becomes a small program: your definitions, your names with their values, and the new piece. Afterwards the values are kept as source, so nothing slow is worked out twice. Lily asks C for one thing, `host(0, ...)`, to try a program; the few things that can be asked are listed in `compile.h`. Keys, colours and the window are `library/terminal.lil`, which speaks to each system directly. Lily's own parts are only ever taken from inside the program, never from files that lie around.
+
+## While compiling
+
+The `value` of a `Runner` runs a finished function and gives its result as `Data`, which `ir.c` writes as `@...`. One budget covers the whole compilation. `quote` is turned into the calls that build a `Code`, and `@` turns a `Code` back into source, which is then checked like everything else.
+
+## The base library
+
+`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `grid` for nested lists, `show` for printing, `Pair` and `Triple` for `(a, b)`, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `place` in the file of a type makes `x[i, j]` work, and `put` lets `x[i] = v` add something new. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
+
+## Packages and laws
+
+`run`, `check` and the conversation try the laws of every claim after compiling, in the interpreter, for at most 20 million steps. Code there can only compute, and what it prints is thrown away. A counterexample refuses the program. Packages reach this point only after their hash is approved.
+
+`tests/packages.py` and `tests/security.py` hold the attacks tried so far; [SECURITY.md](../SECURITY.md) has the rules behind them. A function with concept conditions is compiled once with a made-up type of which only the conditions are known; nothing of that pass is kept.
+
+## Not supported yet
+
+The parser reads the whole language. The compiler covers part of it, and says so with a line number when it meets something it cannot do:
+
+- units, and sizes as part of types
+- fetching packages, version rules, a public log of hashes, and reviews
+- failures in proven functions
+- contexts (`with`), so no GPU or collected memory yet
+- quoting several lines, and showing the code when an error is inside code that `@` put in
+
+`proven` functions compile here, but this compiler does not prove them. [The prover](../prover/README.md) does that with the output of `lily core`.

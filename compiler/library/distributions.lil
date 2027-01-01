@@ -1,0 +1,147 @@
+# Probability distributions. density, below, quantile, mean, variance and draw work for of them.
+use statistics, special, random
+public type Normal:
+    mean: Real
+    std: Real where std > 0.0
+public type Uniform:
+    low: Real
+    high: Real
+public type Exponential:
+    rate: Real where rate > 0.0
+public type StudentT:
+    freedom: Real where freedom > 0.0
+public type ChiSquared:
+    freedom: Real where freedom > 0.0
+public type FisherF:
+    above: Real where above > 0.0
+    under: Real where under > 0.0
+public type Gamma:
+    shape: Real where shape > 0.0
+    scale: Real where scale > 0.0
+public type Beta:
+    a: Real where a > 0.0
+    b: Real where b > 0.0
+public type Binomial:
+    n: Int where n >= 0
+    p: Real where 0.0 <= p <= 1.0
+public type Poisson:
+    rate: Real where rate > 0.0
+
+# how likely values around x are; for whole numbers, how likely exactly x is
+public open density(d, x)
+public open density(d: Normal, x: Real) = exp(-0.5 * ((x - d.mean) / d.std)^2) / (d.std * 2.5066282746310002)
+public open density(d: Uniform, x: Real) = if x >= d.low and x <= d.high: 1.0 / (d.high - d.low) else: 0.0
+public open density(d: Exponential, x: Real) = if x < 0.0: 0.0 else: d.rate * exp(-d.rate * x)
+public open density(d: StudentT, x: Real) = exp(-0.5 * (d.freedom + 1.0) * log1p(x * x / d.freedom) - logbeta(0.5 * d.freedom, 0.5)) / sqrt(d.freedom)
+public open density(d: ChiSquared, x: Real) = density(Gamma(0.5 * d.freedom, 2.0), x)
+public open density(d: Gamma, x: Real) = if x < 0.0: 0.0 else if x == 0.0: gammaedge(d) else: exp((d.shape - 1.0) * log(x / d.scale) - x / d.scale - loggamma(d.shape)) / d.scale
+gammaedge(d: Gamma) = if d.shape > 1.0: 0.0 else if d.shape == 1.0: 1.0 / d.scale else: 1.0 / 0.0
+public open density(d: Beta, x: Real) = if x <= 0.0 or x >= 1.0: 0.0 else: exp((d.a - 1.0) * log(x) + (d.b - 1.0) * log1p(-x) - logbeta(d.a, d.b))
+public open density(d: FisherF, x: Real) -> Real:
+    if x <= 0.0: return 0.0
+    r = d.above / d.under
+    exp(0.5 * d.above * log(r) + (0.5 * d.above - 1.0) * log(x) - 0.5 * (d.above + d.under) * log1p(r * x) - logbeta(0.5 * d.above, 0.5 * d.under))
+public open density(d: Binomial, k: Int) -> Real:
+    if k < 0 or k > d.n: return 0.0
+    if d.p == 0.0 or d.p == 1.0: return if (k == 0) == (d.p == 0.0) and (k == 0 or k == d.n): 1.0 else: 0.0
+    exp(loggamma(Real(d.n + 1)) - loggamma(Real(k + 1)) - loggamma(Real(d.n - k + 1)) + Real(k) * log(d.p) + Real(d.n - k) * log1p(-d.p))
+public open density(d: Poisson, k: Int) = if k < 0: 0.0 else: exp(Real(k) * log(d.rate) - d.rate - loggamma(Real(k + 1)))
+
+# how likely a value of at most x is
+public open below(d, x)
+public open below(d: Normal, x: Real) = 0.5 * erfc((d.mean - x) / (d.std * 1.4142135623730951))
+public open below(d: Uniform, x: Real) = clamp((x - d.low) / (d.high - d.low), 0.0, 1.0)
+public open below(d: Exponential, x: Real) = if x < 0.0: 0.0 else: -expm1(-d.rate * x)
+public open below(d: StudentT, x: Real) -> Real:
+    tail = 0.5 * betalower(0.5 * d.freedom, 0.5, d.freedom / (d.freedom + x * x))
+    if x > 0.0: 1.0 - tail else: tail
+public open below(d: ChiSquared, x: Real) = if x <= 0.0: 0.0 else: gammalower(0.5 * d.freedom, 0.5 * x)
+public open below(d: Gamma, x: Real) = if x <= 0.0: 0.0 else: gammalower(d.shape, x / d.scale)
+public open below(d: Beta, x: Real) = betalower(d.a, d.b, clamp(x, 0.0, 1.0))
+public open below(d: FisherF, x: Real) = if x <= 0.0: 0.0 else: betalower(0.5 * d.above, 0.5 * d.under, d.above * x / (d.above * x + d.under))
+public open below(d: Binomial, k: Int) = if k < 0: 0.0 else if k >= d.n: 1.0 else: betalower(Real(d.n - k), Real(k + 1), 1.0 - d.p)
+public open below(d: Poisson, k: Int) = if k < 0: 0.0 else: gammaupper(Real(k + 1), d.rate)
+
+# where they start and end
+ends(d: Normal) = Range(-1.0 / 0.0, 1.0 / 0.0)
+ends(d: StudentT) = Range(-1.0 / 0.0, 1.0 / 0.0)
+ends(d: Beta) = Range(0.0, 1.0)
+ends(d) = Range(0.0, 1.0 / 0.0)
+type Range:
+    low: Real
+    high: Real
+# the x with below(d, x) == p
+extend quantile(d: Uniform, p: Real) = d.low + p * (d.high - d.low)
+extend quantile(d: Exponential, p: Real) = -log1p(-p) / d.rate
+extend quantile(d: Normal, p: Real) = d.mean + d.std * searched(Normal(0.0, 1.0), p)
+extend quantile(d: StudentT, p: Real) = searched(d, p)
+extend quantile(d: ChiSquared, p: Real) = searched(d, p)
+extend quantile(d: FisherF, p: Real) = searched(d, p)
+extend quantile(d: Gamma, p: Real) = searched(d, p)
+extend quantile(d: Beta, p: Real) = searched(d, p)
+searched(d, p: Real) -> Real:
+    check(p >= 0.0 and p <= 1.0, "p must lie between 0 and 1")
+    e = ends(d)
+    if p == 0.0: return e.low
+    if p == 1.0: return e.high
+    if e.low < 0.0 and p == 0.5: return 0.0
+    if e.low < 0.0 and p > 0.5: return -searched(d, 1.0 - p)        # both that go below 0 are symmetric, and small p is exact
+    var low = if e.low < 0.0: -1.0 else: 0.0
+    var high = if e.low < 0.0: 0.0 else if isfinite(e.high): e.high else: 1.0
+    while e.low < 0.0 and below(d, low) > p: low *= 2.0
+    while not isfinite(e.high) and e.low == 0.0 and below(d, high) < p: high *= 2.0
+    for 200 times:
+        middle = 0.5 * (low + high)
+        if middle <= low or middle >= high: break
+        if below(d, middle) < p: low = middle else: high = middle
+    0.5 * (low + high)
+
+extend mean(d: Normal) = d.mean
+extend mean(d: Uniform) = 0.5 * (d.low + d.high)
+extend mean(d: Exponential) = 1.0 / d.rate
+extend mean(d: Gamma) = d.shape * d.scale
+extend mean(d: ChiSquared) = d.freedom
+extend mean(d: Beta) = d.a / (d.a + d.b)
+extend mean(d: Binomial) = Real(d.n) * d.p
+extend mean(d: Poisson) = d.rate
+extend variance(d: Normal) = d.std^2
+extend variance(d: Uniform) = (d.high - d.low)^2 / 12.0
+extend variance(d: Exponential) = 1.0 / d.rate^2
+extend variance(d: Gamma) = d.shape * d.scale^2
+extend variance(d: ChiSquared) = 2.0 * d.freedom
+extend variance(d: Beta) = d.a * d.b / ((d.a + d.b)^2 * (d.a + d.b + 1.0))
+extend variance(d: Binomial) = Real(d.n) * d.p * (1.0 - d.p)
+extend variance(d: Poisson) = d.rate
+
+# one random value
+public open draw(dice: var Array[u64, 4], d: Normal) = normal(var dice, d.mean, d.std)
+public open draw(dice: var Array[u64, 4], d: Uniform) = uniform(var dice, d.low, d.high)
+public open draw(dice: var Array[u64, 4], d: Exponential) = exponential(var dice, d.rate)
+public open draw(dice: var Array[u64, 4], d: Gamma) = d.scale * gamma(var dice, d.shape)
+public open draw(dice: var Array[u64, 4], d: ChiSquared) = 2.0 * gamma(var dice, 0.5 * d.freedom)
+public open draw(dice: var Array[u64, 4], d: StudentT) = normal(var dice) / sqrt(draw(var dice, ChiSquared(d.freedom)) / d.freedom)
+public open draw(dice: var Array[u64, 4], d: Poisson) = poisson(var dice, d.rate)
+public open draw(dice: var Array[u64, 4], d: Binomial) -> Int = sum(for i in 0..<d.n: if uniform(var dice) < d.p: 1 else: 0)
+public open draw(dice: var Array[u64, 4], d: Beta) -> Real:
+    x = gamma(var dice, d.a)
+    x / (x + gamma(var dice, d.b))
+
+# ---- tests. pvalue: how often chance alone would give something at least this far off
+public type Test:
+    statistic: Real
+    freedom: Real
+    pvalue: Real
+twosided(t: Real, freedom: Real) = Test(t, freedom, 2.0 * below(StudentT(freedom), -abs(t)))
+# is the mean different from `expected`?
+public ttest(xs: Array[Real], expected: Real) = twosided((mean(xs) - expected) / standarderror(xs), Real(size(xs) - 1))
+# do two groups have different means? Their spreads may differ (Welch)
+public ttest(xs: Array[Real], ys: Array[Real]) -> Test:
+    a = variance(xs) / Real(size(xs))
+    b = variance(ys) / Real(size(ys))
+    twosided((mean(xs) - mean(ys)) / sqrt(a + b), (a + b)^2 / (a^2 / Real(size(xs) - 1) + b^2 / Real(size(ys) - 1)))
+public pairedtest(xs: Array[Real], ys: Array[Real]) = ttest(xs - ys, 0.0)
+# do these counts fit the expected ones?
+public chisquaretest(counts: Array[Real], expected: Array[Real]) -> Test:
+    x = sum(for (o, e) in zip(counts, expected): (o - e)^2 / e)
+    n = Real(size(counts) - 1)
+    Test(x, n, gammaupper(0.5 * n, 0.5 * x))

@@ -1,0 +1,25 @@
+# Count primes with a sieve, then check a few with a law over a range.
+countprimes(limit: Int) -> Int:
+    var composite = filled(1000000, false)
+    check(limit <= size(composite), "the limit is too large")
+    var count = 0
+    for i in 2..<limit:
+        if composite[i]: continue
+        count += 1
+        var k = i * i
+        while k < limit:
+            composite[k] = true
+            k += i
+    count
+
+isprime(n) = n >= 2 and for all d in 2..<n: d * d > n or n % d != 0
+
+print(countprimes(100), countprimes(1000000))
+print(for all n in 2..50: isprime(n) or not isprime(n))
+for n in 90..100: if isprime(n): print("{n} is prime")
+nameof(n) = match n % 3:
+    0: 100
+    1: 101
+    k where k > 5: 0
+    else: 102
+print(nameof(3), nameof(4), nameof(5))

@@ -1,0 +1,28 @@
+# The part that must not fail. Every line here is proved before a compiler sees it.
+proven pump(level: i32, wason: Bool, faults: i32) -> (on: Bool)
+    where faults >= 0
+    where not on or level < 9000             # never pump into a nearly full tank
+    where on or level >= 2000 or faults >= 3 # never let it run dry while healthy
+    where not on or faults < 3:              # never run on a broken sensor
+    if faults >= 3: false
+    else if level >= 9000: false
+    else if level < 2000: true
+    else: wason
+
+proven countfaults(readings: Array[i32, n]) -> (faults: i32)
+    where 0 <= faults <= n:
+    var bad: i32 = 0
+    for i in 0..<n where 0 <= bad <= i:
+        if readings[i] < 0 or readings[i] > 10_000: bad += 1
+    bad
+
+proven averagelevel(readings: Array[i32, n]) -> (level: i32)
+    where 0 < n <= 1000
+    where for all i in 0..<n: 0 <= readings[i] <= 10_000
+    where 0 <= level <= 10_000:
+    var sum: i32 = 0
+    for i in 0..<n where 0 <= sum <= 10_000 * i:
+        sum += readings[i]
+    sum / n
+
+print(pump(1500, false, 0), pump(9500, true, 0), pump(5000, true, 3))

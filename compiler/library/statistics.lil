@@ -1,0 +1,125 @@
+# Statistics of lists. For one direction of a grid, say collapse(mean, g, 0).
+public open mean(xs: Array[T]) -> T:
+    check(size(xs) > 0, "the mean of no values is not defined")
+    scaled(sum(xs), 1.0 / Real(size(xs)))
+public open mean(xs: Array[Int]) -> Real:
+    check(size(xs) > 0, "the mean of no values is not defined")
+    sum(for x in xs: Real(x)) / Real(size(xs))
+# summed twice, so that rounding in the first round is taken out by the second
+public open mean(xs: Array[Real]) -> Real:
+    check(size(xs) > 0, "the mean of no values is not defined")
+    n = Real(size(xs))
+    first = sum(xs) / n
+    if not isfinite(first): return first
+    first + sum(for x in xs: x - first) / n
+public open mean(g: Grid[T]) = mean(g.data)
+public open mean(g: Grid[T], along: Int) = collapse(xs => mean(xs), g, along)
+public weightedmean(xs: Array[Real], weights: Array[Real]) = dot(xs, weights) / sum(weights)
+# divides by n - 1, as for a sample. Julia and MATLAB do the same
+public open variance(xs: Array[Real]) -> Real:
+    check(size(xs) > 1, "the variance needs at least 2 values")
+    m = mean(xs)
+    sum(for x in xs: (x - m)^2) / Real(size(xs) - 1)
+public std(xs: Array[Real]) = sqrt(variance(xs))
+public standarderror(xs: Array[Real]) = std(xs) / sqrt(Real(size(xs)))
+public median(xs: Array[Real]) = quantile(xs, 0.5)
+# between two values it follows a straight line: definition 7 of Hyndman and Fan, the default in Julia, R and NumPy
+public open quantile(xs: Array[Real], p: Real) -> Real:
+    check(size(xs) > 0, "a quantile needs at least 1 value")
+    check(p >= 0.0 and p <= 1.0, "p must lie between 0 and 1")
+    ys = sort(xs)
+    if isnan(ys[last]): return ys[last]
+    at = p * Real(size(ys) - 1)
+    i = Int(floor(at))
+    if i + 1 >= size(ys): return ys[last]
+    ys[i] + (at - Real(i)) * (ys[i + 1] - ys[i])
+public spread(xs: Array[Real]) = max(xs) - min(xs)
+public covariance(xs: Array[Real], ys: Array[Real]) -> Real:
+    check(size(xs) == size(ys) and size(xs) > 1, "covariance needs two lists of the same length, of at least 2")
+    a = mean(xs)
+    b = mean(ys)
+    sum(for (x, y) in zip(xs, ys): (x - a) * (y - b)) / Real(size(xs) - 1)
+public correlation(xs: Array[Real], ys: Array[Real]) = covariance(xs, ys) / (std(xs) * std(ys))
+# every row is one observation, every column one quantity
+public covariance(g: Grid[Real]) -> Grid[Real] = build(g.shape[1], g.shape[1], (i, j) => covariance(column(g, i), column(g, j)))
+public correlation(g: Grid[Real]) -> Grid[Real] = build(g.shape[1], g.shape[1], (i, j) => correlation(column(g, i), column(g, j)))
+# the k-th average power of the distance from the mean
+public moment(xs: Array[Real], k: Int) -> Real:
+    m = mean(xs)
+    sum(for x in xs: wholepower(x - m, k)) / Real(size(xs))
+wholepower(x: Real, k: Int) -> Real:
+    var p = 1.0
+    for k times: p *= x
+    p
+public skewness(xs: Array[Real]) = moment(xs, 3) / pow(moment(xs, 2), 1.5)
+# 0 for a normal distribution
+public kurtosis(xs: Array[Real]) = moment(xs, 4) / moment(xs, 2)^2 - 3.0
+# with mean 0 and standard deviation 1
+public standardize(xs: Array[Real]) -> Array[Real]:
+    m = mean(xs)
+    s = std(xs)
+    for x in xs: (x - m) / s
+# the average over `width` values around each place, and over fewer near the ends
+public movingmean(xs: Array[Real], width: Int) -> Array[Real]:
+    check(width >= 1, "the width must be at least 1")
+    for i in indices(xs): mean(part(xs, max(i - width / 2, 0), min(i - width / 2 + width, size(xs))))
+# places from 1; equal values share their average place
+public ranks(xs: Array[Real]) -> Array[Real]:
+    o = order(xs)
+    var out = filled(size(xs), 0.0)
+    var i = 0
+    while i < size(xs):
+        var j = i
+        while j + 1 < size(xs) and xs[o[min(j + 1, size(xs) - 1)]] == xs[o[i]]: j += 1
+        for k in i..j: out[o[k]] = Real(i + j) / 2.0 + 1.0
+        i = j + 1
+    out
+public rankcorrelation(xs: Array[Real], ys: Array[Real]) = correlation(ranks(xs), ranks(ys))
+
+public type Histogram:
+    edges: Array[Real]
+    counts: Array[Int]
+# each bin takes its lower edge; the last one also its upper edge
+public histogram(xs: Array[Real], bins: Int) -> Histogram:
+    check(bins >= 1 and size(xs) > 0, "a histogram needs at least 1 bin and 1 value")
+    low = min(xs)
+    high = max(xs)
+    edges = if low == high: spaced(low - 0.5, high + 0.5, bins + 1) else: spaced(low, high, bins + 1)
+    histogram(xs, edges)
+public histogram(xs: Array[Real], edges: Array[Real]) -> Histogram:
+    check(size(edges) >= 2 and issorted(edges), "the edges must go up")
+    var counts = filled(size(edges) - 1, 0)
+    for x in xs:
+        if x == edges[last]: counts[last] += 1
+        else if x >= edges[0] and x < edges[last]:
+            i = search(edges, x)
+            counts[if edges[i] == x: i else: i - 1] += 1
+    Histogram(edges, counts)
+
+public type Line:
+    slope: Real
+    start: Real                               # the value at x = 0
+    r2: Real                                  # 1: the line explains everything
+    slopeerror: Real
+    starterror: Real
+# the straight line with the least squared distance
+public fit(as: Type[Line], xs: Array[Real], ys: Array[Real]) -> Line:
+    n = Real(size(xs))
+    slope = covariance(xs, ys) / variance(xs)
+    start = mean(ys) - slope * mean(xs)
+    left = sum(for (x, y) in zip(xs, ys): (y - start - slope * x)^2)
+    whole = variance(ys) * (n - 1.0)
+    noise = if n > 2.0: left / (n - 2.0) else: 0.0
+    sxx = variance(xs) * (n - 1.0)
+    Line(slope, start, if whole == 0.0: 1.0 else: 1.0 - left / whole, sqrt(noise / sxx), sqrt(noise * (1.0 / n + mean(xs)^2 / sxx)))
+
+public type Summary:
+    n: Int
+    mean: Real
+    std: Real
+    min: Real
+    quarter: Real
+    median: Real
+    threequarters: Real
+    max: Real
+public summary(xs: Array[Real]) = Summary(size(xs), mean(xs), std(xs), min(xs), quantile(xs, 0.25), median(xs), quantile(xs, 0.75), max(xs))

@@ -1,0 +1,510 @@
+/* A part of lower.c. What a type in the source means, and choices as types: T or E, T?, and named ones. */
+
+/* ---- types */
+static Type *resolve(L *, const Node *, bool must);
+static Type *resolve_choice(L *, const Node *, bool must);
+static Type *make_choice(L *, const Node *, Type **, int, const char *, Type *into);
+static int parts(const Node *, const Node **, int, int);
+static Type *resolve_arrow(L *, const Node *, bool must);
+static int function_in(L *, const Node *, Arrow *, Type *);
+static TypeDef *type_in(const Space *s, const char *n) {
+    TypeDef *d = s->types;
+    while (d && !is_same(d->name, n)) d = d->next;
+    return d;
+}
+/* A name means what this file says. Failing that, what the one package it uses says. Two packages: the reader must be told which. */
+static TypeDef *typedef_of(G *g, const char *n) {
+    TypeDef *d = type_in(g->now, n), *e;
+    if (d) return d;
+    for (int i = 0; i < g->now->unit->nuse; i++)
+        if ((e = type_in(g->now->use[i], n)) && e->shared) {
+            if (d)
+                ly_fail(g->ly, g->line, 0, "'%s' is in both %s and %s; write %s.%s or %s.%s", n, d->from->unit->name,
+                        e->from->unit->name, d->from->unit->name, n, e->from->unit->name, n);
+            d = e;
+        }
+    if (!d && g->base && g->base != g->now && (e = type_in(g->base, n)) && e->shared) d = e;
+    return d;
+}
+static Space *used(G *g, const Node *n) {
+    if (n->kind == N_NAME && library_named(g, str(n))) return library_named(g, str(n));
+    if (n->kind == N_NAME)
+        for (int i = 0; i < g->now->unit->nuse; i++)
+            if (is_same(g->now->use[i]->unit->name, str(n))) return g->now->use[i];
+    if (is_name(n, "base")) return g->base;
+    return NULL;
+}
+static TypeDef *named_type(L *l, const Node *n) { /* Sphere or shapes.Sphere */
+    l->g->line = n->line;
+    if (n->kind == N_NAME && n->n > 1 && is_same(n->kid[1]->text, "base")) return type_in(l->g->base, str(n));
+    if (n->kind == N_NAME) return typedef_of(l->g, str(n));
+    Space *s = n->kind == N_FIELD ? used(l->g, n->kid[0]) : NULL;
+    if (!s) return NULL;
+    TypeDef *d = type_in(s, n->kid[1]->text);
+    if (d && !d->shared)
+        AT(l, n, "%s keeps the type '%s' to itself; its author would have to mark it public", s->unit->name, d->name);
+    return d;
+}
+static Type *lookup_type(TypeBind *b, const char *n) {
+    while (b && !is_same(b->name, n)) b = b->next;
+    return b ? b->type : NULL;
+}
+static TypeBind *bind_type(Arena *a, TypeBind *next, const char *n, Type *t) {
+    TypeBind *b = arena_get(a, sizeof *b);
+    b->next = next;
+    b->name = n;
+    b->type = t;
+    return b;
+}
+static Space *enter(G *g, Space *s) { /* go to another file: its names, and its text for messages */
+    Space *was = g->now;
+    g->now = s;
+    g->ly->file = s->unit->file;
+    g->ly->src = s->unit->src;
+    g->ly->len = s->unit->len;
+    return was;
+}
+/* Does a value of type t hold one of type in, without a list between them? A type that is still being made may. */
+static bool contains(const Type *t, const Type *in) {
+    if (t == in || ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->nfield < 0)) return true;
+    if (t->kind == T_STRUCT || t->kind == T_CHOICE)
+        for (int i = 0; i < t->nfield; i++)
+            if (contains(t->ftype[i], in)) return true;
+    return false;
+}
+static bool leads(const Type *t, const Type *to, int deep) {
+    if (deep > 30) return false;
+    if (t == to || ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->nfield < 0)) return true;
+    if (t->kind == T_ARRAY) return leads(t->elem, to, deep + 1);
+    if (t->kind == T_STRUCT || t->kind == T_CHOICE)
+        for (int i = 0; i < t->nfield; i++)
+            if (leads(t->ftype[i], to, deep + 1)) return true;
+    return false;
+}
+static Type *part_type(const Type *t, int i) {
+    return t->boxed && t->boxed[i] ? t->ftype[i]->elem : t->ftype[i];
+} /* as the source sees it */
+static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
+    G *g = l->g;
+    for (int i = 0; i < d->nmade; i++) {
+        bool same = true;
+        for (int k = 0; k < d->nparam; k++) same &= d->made[i]->arg[k] == arg[k];
+        if (same) return d->made[i];
+    }
+    Arena *was = l->ly->arena;
+    l->ly->arena = g->keep;
+    TypeBind *env = l->types;
+    l->types = NULL;
+    Type *t = arena_get(g->keep, sizeof *t);
+    t->kind = T_STRUCT;
+    t->def = d->node;
+    t->narg = d->nparam;
+    t->arg = arena_get(g->keep, ((size_t)d->nparam + 1) * sizeof(Type *));
+    const char *name = d->name;
+    for (int k = 0; k < d->nparam; k++) {
+        t->arg[k] = arg[k];
+        l->types = bind_type(g->keep, l->types, d->param[k], arg[k]);
+        name = arena_fmt(g->keep, "%s_%s", name, arg[k]->name);
+    }
+    if (strlen(name) > 4000)
+        AT(l, at,
+           "this type is made of too many others to be of use; does a function call itself with something that wraps "
+           "its own value?");
+    if (!is_same(name, "none")) name = unique(g->keep, &g->type_names, name);
+    t->name = name;
+    t->id = g->m->nstruct;
+    t->nfield = -1;
+    t->home = d->from;
+    Space *asked = enter(g, d->from);
+    PUSH(g->keep, d->made, d->nmade, d->cap, t);
+    const Node *b = d->node->kid[3];
+    if (b->kind == N_BINARY && is_same(b->kid[0]->text, "or")) { /* type Figure = Circle or Box */
+        const Node *p[256];
+        Type *alt[256];
+        int n = parts(b, p, 0, 256);
+        if (n > 200) AT(l, b, "a choice can have at most 200 parts");
+        if (++l->ly->depth > LILY_DEEPEST) AT(l, at, "these types are nested deeper than I can follow");
+        t->kind = T_CHOICE;
+        for (int i = 0; i < n; i++) {
+            const Node *q = p[i]->kind == N_CALL ? p[i]->kid[0] : p[i];
+            TypeDef *part = q->kind == N_NAME ? type_in(d->from, str(q)) : NULL;
+            if (part && part->whole == d && part->nparam) { /* Some of Option[Int] is a Some[Int] */
+                Type **its = arena_get(g->keep, (size_t)part->nparam * sizeof *its);
+                for (int k = 0; k < part->nparam; k++) its[k] = lookup_type(l->types, part->param[k]);
+                alt[i] = make_struct(l, part, its, at);
+            } else alt[i] = resolve(l, q, true);
+        }
+        make_choice(l, b, alt, n, name, t);
+        l->ly->depth--;
+        l->types = env;
+        l->ly->arena = was;
+        enter(g, asked);
+        return t;
+    }
+    if (b->kind == N_NONE)
+        b = node_new(l->ly, N_BLOCK, b->line, b->col, 1,
+                     node_new(l->ly, N_LIST, b->line, b->col, 0)); /* a type without parts, such as Timeout */
+    if (b->kind != N_BLOCK)
+        ly_fail(l->ly, d->node->line, d->node->col, "I can only do this with types made of fields so far");
+    const Node *fields = b->kid[0];
+    int n = fields->n;
+    t->field = arena_get(g->keep, ((size_t)n + 1) * sizeof(char *));
+    t->ftype = arena_get(g->keep, ((size_t)n + 1) * sizeof(Type *));
+    if (++l->ly->depth > LILY_DEEPEST) AT(l, at, "these types are nested deeper than I can follow");
+    for (int i = 0; i < n; i++) {
+        const Node *f = fields->kid[i];
+        if (f->kind != N_DECLARE) AT(l, f, "a type is made of lines like 'name: Type'");
+        for (int k = 0; k < f->kid[3]->n; k++) {
+            not_both(l, f->kid[3]->kid[k], fields);
+            t->rules |= !layout_word(f->kid[3]->kid[k], fields, false);
+        }
+        for (int k = 0; k < i; k++)
+            if (is_same(t->field[k], f->kid[1]->text)) AT(l, f, "'%s' has two fields named '%s'", d->name, t->field[k]);
+        t->field[i] = f->kid[1]->text;
+        t->ftype[i] = resolve(l, f->kid[2], true);
+        if (t->ftype[i]->kind >= T_STRUCT &&
+            contains(t->ftype[i], t)) { /* a tree: the part is kept as a list of one, which has a size */
+            if (t->ftype[i]->kind == T_STRUCT)
+                AT(l, f,
+                   "'%s' would always contain itself, so none could ever be made; use %s? if it may be missing, or a "
+                   "list",
+                   d->name, type_text(l, t->ftype[i]));
+            if (!t->boxed) t->boxed = arena_get(g->keep, (size_t)n + 1);
+            t->boxed[i] = true;
+            t->ftype[i] = type_array(l->ly, t->ftype[i]);
+        }
+    }
+    l->ly->depth--;
+    t->nfield = n;
+    for (int i = 0; i < n; i++) t->loops |= leads(t->ftype[i], t, 0);
+    note_layout(l, t, d->node->kid[2], fields);
+    if (core_cells(t) > MOST_CELLS)
+        AT(l, t->def,
+           "one %s would take more than %d numbers, which is too many for a single value; keep them in a list", d->name,
+           MOST_CELLS);
+    t->id = g->m->nstruct;
+    PUSH(g->keep, g->m->structs, g->m->nstruct, g->m->capstruct, t);
+    l->types = env;
+    l->ly->arena = was;
+    enter(g, asked);
+    return t;
+}
+static const Node *taken(const Node *arrow, int i, int *n) { /* (A, B) -> C: what it takes, one by one */
+    const Node *a = arrow->kid[0];
+    *n = a->kind == N_TUPLE ? a->kid[0]->n : 1;
+    return i >= *n ? NULL : a->kind == N_TUPLE ? a->kid[0]->kid[i] : a;
+}
+static Type *resolve_arrow(L *l, const Node *n, bool must) {
+    G *g = l->g;
+    int k;
+    taken(n, 0, &k);
+    Type **takes = arena_get(g->keep, ((size_t)k + 1) * sizeof *takes);
+    for (int i = 0; i < k; i++)
+        if (!(takes[i] = resolve(l, taken(n, i, &k), must))) return NULL;
+    Type *gives = is_name(n->kid[1], "nothing") ? NOTHING : resolve(l, n->kid[1], must);
+    if (!gives) return NULL;
+    for (Arrow *a = g->arrows; a; a = a->next)
+        if (a->n == k && a->gives == gives && !memcmp(a->takes, takes, (size_t)k * sizeof *takes)) return a->type;
+    Arena *was = l->ly->arena;
+    l->ly->arena = g->keep;
+    Arrow *a = arena_get(g->keep, sizeof *a);
+    Type *t = arena_get(g->keep, sizeof *t);
+    *a = (Arrow){.next = g->arrows, .type = t, .takes = takes, .gives = gives, .n = k};
+    g->arrows = a;
+    const char *name = "function";
+    for (int i = 0; i < k; i++) name = arena_fmt(g->keep, "%s_%s", name, takes[i]->name);
+    *t = (Type){.kind = T_CHOICE, .named = true, .arrow = a, .id = g->m->nstruct};
+    t->name = unique(g->keep, &g->type_names, arena_fmt(g->keep, "%s_to_%s", name, gives->name));
+    PUSH(g->keep, g->m->structs, g->m->nstruct, g->m->capstruct, t);
+    function_in(l, n, a, &ly_none); /* nobody is ever this one, but it makes every such value the same size */
+    l->ly->arena = was;
+    return t;
+}
+/* (Int, Text) as a type is Pair[Int, Text], and (1, "a") is a Pair */
+static const Node *pair_name(L *l, const Node *n) {
+    if (n->kid[0]->n < 2 || n->kid[0]->n > 3)
+        AT(l, n, "I can put two or three things together like this; for more, make a type, so they have names");
+    return node_new(l->ly, N_NAME, n->line, n->col, 2,
+                    node_str(l->ly, n->kid[0]->n == 2 ? "Pair" : "Triple", n->line, n->col),
+                    node_str(l->ly, "base", n->line, n->col));
+}
+static Node *pair_type(L *l, const Node *n) {
+    return node_new(l->ly, N_INDEX, n->line, n->col, 2, (Node *)pair_name(l, n), n->kid[0]);
+}
+static bool array_name(const char *s) { return is_same(s, "Array") || is_same(s, "Span"); }
+/* which of the functions in an arrow is this? A new one is added */
+static int function_in(L *l, const Node *at, Arrow *a, Type *f) {
+    G *g = l->g;
+    Arena *was = l->ly->arena;
+    l->ly->arena = g->keep;
+    Type *one = type_array(l->ly, f);
+    l->ly->arena = was;
+    for (int i = 0; i < a->type->nfield; i++)
+        if (a->type->ftype[i] == one) return i;
+    int n = a->type->nfield, c1 = a->cap, c2 = a->cap, n1 = n, n2 = n;
+    l->ly->arena = g->keep;
+    at = node_new(l->ly, N_NAME, at->line, at->col, 1,
+                  node_str(l->ly, "the function", at->line, at->col)); /* the line itself may be gone by then */
+    l->ly->arena = was;
+    PUSH(g->keep, a->at, n1, c1, at);
+    PUSH(g->keep, a->from, n2, c2, g->now);
+    PUSH(g->keep, a->type->ftype, a->type->nfield, a->cap, one);
+    return n;
+}
+static Type *resolve(L *l, const Node *n, bool must) {
+    if (n->kind == N_NAME) {
+        Type *t = lookup_type(l->types, str(n));
+        if (t) return t;
+        if ((t = type_base(str(n)))) return t;
+        TypeDef *d = typedef_of(l->g, str(n));
+        if (d && !d->nparam) return make_struct(l, d, NULL, n);
+        if (d && must) AT(l, n, "'%s' needs its types, as in %s[f64]", d->name, d->name);
+        Concept *c = about_one(l, n);
+        if (c) return any_of(l, c, n);
+        if (must) AT(l, n, "I don't know a type named '%s'%s", str(n), mean(l, str(n), false, false, true));
+        return NULL;
+    }
+    if (n->kind == N_FIELD) {
+        TypeDef *d = named_type(l, n);
+        if (d && !d->nparam) return make_struct(l, d, NULL, n);
+        Concept *c = about_one(l, n);
+        if (c) return any_of(l, c, n);
+        if (must) AT(l, n, "I don't know a type '%s'", show(l, n));
+        return NULL;
+    }
+    if (n->kind == N_INDEX && (n->kid[0]->kind == N_NAME || n->kid[0]->kind == N_FIELD)) {
+        const char *base = n->kid[0]->kind == N_NAME ? str(n->kid[0]) : "";
+        const Node *a = n->kid[1];
+        if (array_name(base) && a->n >= 1 && a->n <= 2) {
+            Type *e = resolve(l, a->kid[0], must);
+            if (!e) return NULL;
+            Arena *was = l->ly->arena;
+            l->ly->arena = l->g->keep;
+            Type *t = type_array(l->ly, e);
+            l->ly->arena = was;
+            return t;
+        }
+        TypeDef *d = named_type(l, n->kid[0]);
+        if (d && a->n == d->nparam && d->nparam) {
+            Type **arg = arena_get(l->ly->arena, (size_t)a->n * sizeof *arg);
+            for (int i = 0; i < a->n; i++) {
+                if (!(arg[i] = resolve(l, a->kid[i], must))) return NULL;
+            }
+            return make_struct(l, d, arg, n);
+        }
+        if (must && type_base(base)) AT(l, n, "I can't work with units yet, such as '%s'", show(l, n));
+    }
+    if (n->kind == N_MAYBE || (n->kind == N_BINARY && is_same(n->kid[0]->text, "or")))
+        return resolve_choice(l, n, must);
+    if (n->kind == N_ARROW) return resolve_arrow(l, n, must);
+    if (n->kind == N_TUPLE) return resolve(l, pair_type(l, n), must);
+    if (must) AT(l, n, "I can't work with this type yet: '%s'", show(l, n));
+    return NULL;
+}
+static bool unknown_letter(L *l, const char *s) {
+    for (int i = 0; l->unknown && i < l->unknown->nparam; i++)
+        if (is_same(l->unknown->param[i], s)) return true;
+    if (strchr(s, ' ')) return true; /* some Shape: see interfaces.c */
+    return s[0] && !s[1] && !type_base(s) &&
+           !type_in(l->g->now, s); /* a letter stands for any type, unless this very file says otherwise */
+}
+static TypeDef *def_of(const Type *t) { /* where a type of somebody's own was written down */
+    if (!t || (t->kind != T_STRUCT && t->kind != T_CHOICE) || !t->def || !t->home || t->calls) return NULL;
+    TypeDef *d = ((Space *)t->home)->types;
+    while (d && d->node != t->def) d = d->next;
+    return d;
+}
+/* Cash and Card(...) are different types, but both are a Payment, so together they are Payments. NULL if they have nothing in common */
+static Type *both_are(L *l, Type *a, Type *b, const Node *at) {
+    if (!a || !b || a == b) return a;
+    if (a->kind == T_CHOICE && accepts(a, b)) return a;
+    if (b->kind == T_CHOICE && accepts(b, a)) return b;
+    const TypeDef *x = def_of(a), *y = def_of(b);
+    return x && y && x->whole && x->whole == y->whole && !x->whole->nparam ? make_struct(l, x->whole, NULL, at) : NULL;
+}
+/* The one thing that want asks for and that d makes, such as Some[Int] in Option[Int]. */
+static Type *wanted_as(const TypeDef *d, Type *want) {
+    if (!want || (want->kind != T_STRUCT && want->kind != T_CHOICE)) return NULL;
+    if (want->def == d->node) return want;
+    Type *t = NULL;
+    for (int i = 0; want->kind == T_CHOICE && i < want->nfield && !t; i++) t = wanted_as(d, want->ftype[i]);
+    return t;
+}
+/* ---- choices as types: T or E, T?, and named ones such as type Figure = Circle or Box */
+static bool no_result(const Type *t) { return t->kind == T_NOTHING || (can_fail(t) && t->ftype[0]->kind == T_NOTHING); }
+/* Can a value of type s be kept in a t? A result stays a result: what was asked for never turns into a failure. */
+static bool accepts(const Type *t, const Type *s) {
+    if (t == s) return true;
+    if (t->kind != T_CHOICE) return false;
+    if (t->arrow) return s->kind == T_STRUCT && s->calls;
+    for (int i = 0; i < t->nfield; i++)
+        if (t->ftype[i] == s || (t->ftype[i]->kind == T_CHOICE && accepts(t->ftype[i], s))) return true;
+    if (s->kind != T_CHOICE || (can_fail(s) && (!can_fail(t) || !accepts(t->ftype[0], s->ftype[0])))) return false;
+    for (int i = can_fail(s); i < s->nfield; i++)
+        if (!accepts(t, s->ftype[i])) return false;
+    return true;
+}
+static Type *make_choice(L *l, const Node *at, Type **alt, int n, const char *name, Type *into) {
+    Arena *a = l->g->keep;
+    Type **one = arena_get(a, (size_t)n * sizeof *one);
+    int k = 0;
+    for (int i = 0; i < n; i++) { /* the same thing twice is one thing */
+        if (alt[i]->kind == T_NOTHING && (i || name)) AT(l, at, "'nothing' can only be the result, which comes first");
+        if (can_fail(alt[i]) && (i || name || alt[i]->ftype[alt[i]->nfield - 1] != &ly_none))
+            AT(l, at, "one result sits inside another here; list everything once, as in A or B or C");
+        if (alt[i] == into) AT(l, at, "'%s' would contain itself, so it would have no size", name);
+        bool again = false;
+        for (int j = 0; j < k; j++) again |= one[j] == alt[i];
+        if (again && i < 2) AT(l, at, "%s cannot be both the result and the way it goes wrong", type_text(l, alt[i]));
+        if (!again) one[k++] = alt[i];
+    }
+    if (k > 200) AT(l, at, "a choice can have at most 200 parts");
+    if (!name)
+        for (Type *t = one[0]->choices; t; t = t->next_choice)
+            if (t->nfield == k && !memcmp(t->ftype, one, (size_t)k * sizeof *one)) return t;
+    Type *t = into ? into : arena_get(a, sizeof *t);
+    t->kind = T_CHOICE;
+    t->named = name != NULL;
+    t->ftype = one;
+    t->nfield = k;
+    t->name = name;
+    if (!name) {
+        t->name = one[0]->name;
+        for (int i = 1; i < k; i++) t->name = arena_fmt(a, "%s_or_%s", t->name, one[i]->name);
+        t->next_choice = one[0]->choices;
+        one[0]->choices = t;
+    }
+    t->id = l->g->m->nstruct;
+    PUSH(a, l->g->m->structs, l->g->m->nstruct, l->g->m->capstruct, t);
+    return t;
+}
+static int parts(const Node *n, const Node **out, int k, int most) { /* A or B or C -> A, B, C */
+    if (n->kind == N_BINARY && is_same(n->kid[0]->text, "or")) {
+        k = parts(n->kid[1], out, k, most);
+        n = n->kid[2];
+    }
+    if (k < most) out[k] = n;
+    return k + 1;
+}
+static Type *resolve_choice(L *l, const Node *n, bool must) {
+    Type *t[256];
+    const Node *p[256];
+    int k = 1;
+    if (n->kind == N_MAYBE) {
+        p[0] = n->kid[0];
+        t[1] = &ly_none;
+    } else {
+        k = parts(n, p, 0, 256);
+        if (k > 256) AT(l, n, "a choice can have at most 200 parts");
+    }
+    for (int i = 0; i < k; i++)
+        if (!(t[i] = !i && is_name(p[i], "nothing") ? NOTHING : resolve(l, p[i], must))) return NULL;
+    return make_choice(l, n, t, k + (n->kind == N_MAYBE), NULL, NULL);
+}
+static bool has_letter(L *l, const Node *n) {
+    if (n->kind == N_NAME) return unknown_letter(l, str(n));
+    if (n->kind == N_INDEX) {
+        for (int i = 0; i < n->kid[1]->n; i++)
+            if (!(i == 1 && n->kid[0]->kind == N_NAME && array_name(str(n->kid[0]))) &&
+                has_letter(l, n->kid[1]->kid[i]))
+                return true;
+        return false;
+    }
+    if (n->kind == N_ARROW) return true;
+    if (n->kind == N_TUPLE) return has_letter(l, pair_type(l, n));
+    if (n->kind == N_MAYBE || n->kind == N_BINARY)
+        for (int i = 0; i < n->n; i++)
+            if (has_letter(l, n->kid[i])) return true;
+    return false;
+}
+/* How well a type fits a pattern: 3 exact, 2 partly known, 1 an unknown letter, -1 not at all */
+/* the type that a function says it takes in place i: Int in (x: Int) => x > 0 */
+static Type *says_it_takes(L *l, const Type *f, int i, int n) {
+    const Def *one = NULL;
+    for (const Def *d = f->home ? defs_of(l->g, f->calls) : NULL; d; d = d->next) {
+        if (!is_same(d->name, f->calls) || d->home != f->home || d->nparam != f->nfield + n) continue;
+        if (one) return NULL;
+        one = d;
+    }
+    bool var;
+    const Node *p = one ? pattern(one->params->kid[f->nfield + i], &var) : NULL;
+    if (!p || p->kind == N_ARROW) return NULL;
+    Space *here = enter(l->g, one->from);
+    TypeBind *was = l->types;
+    l->types = one->types;
+    Type *t = resolve(l, p, false);
+    l->types = was;
+    enter(l->g, here);
+    return t;
+}
+static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
+    if (p->kind == N_TUPLE) p = pair_type(l, p);
+    if (p->kind == N_ARROW) {
+        if (t->kind == T_STRUCT && t->calls) { /* f: Real -> Real; what it takes is checked where it is called */
+            int many, k = 0;
+            taken(p, 0, &many);
+            for (int i = 0; i < many; i++) {
+                const Node *q = taken(p, i, &k);
+                Type *w = open_type(l, q, *env) ? says_it_takes(l, t, i, many) : NULL;
+                if (w) fits(l, q, w, env);
+            }
+            return 2;
+        }
+        int n;
+        taken(p, 0, &n);
+        if (!t->arrow || t->arrow->n != n) return -1;
+        for (int i = 0; i < n; i++)
+            if (fits(l, taken(p, i, &n), t->arrow->takes[i], env) < 0) return -1;
+        return is_name(p->kid[1], "nothing")                  ? (t->arrow->gives == NOTHING ? 2 : -1)
+               : fits(l, p->kid[1], t->arrow->gives, env) < 0 ? -1
+                                                              : 2;
+    }
+    if (p->kind == N_NAME && unknown_letter(l, str(p))) {
+        Type *b = lookup_type(*env, str(p));
+        if (b) return b == t ? 1 : -1;
+        *env = bind_type(l->g->keep, *env, str(p), t);
+        return 1;
+    }
+    if (p->kind == N_INDEX && (p->kid[0]->kind == N_NAME || p->kid[0]->kind == N_FIELD)) {
+        const char *base = p->kid[0]->kind == N_NAME ? str(p->kid[0]) : "";
+        const Node *a = p->kid[1];
+        if (array_name(base) && a->n >= 1) {
+            if (!is_list(t)) return -1;
+            int k = fits(l, a->kid[0], t->elem, env);
+            return k < 0 ? -1 : k == 3 ? 3 : 2;
+        }
+        TypeDef *d = named_type(l, p->kid[0]);
+        if (d && d->nparam == a->n) {
+            TypeDef *part = t->def != d->node ? def_of(t) : NULL;
+            if (part && part->whole == d) { /* a Some[Int] where an Option[T] is asked for */
+                for (int i = 0; i < part->nparam; i++)
+                    for (int k = 0; k < d->nparam; k++)
+                        if (is_same(part->param[i], d->param[k]) && fits(l, a->kid[k], t->arg[i], env) < 0) return -1;
+                return 2;
+            }
+            if ((t->kind != T_STRUCT && t->kind != T_CHOICE) || t->def != d->node) return -1;
+            int r = 3;
+            for (int i = 0; i < a->n; i++) {
+                int k = fits(l, a->kid[i], t->arg[i], env);
+                if (k < 0) return -1;
+                if (k < 3) r = 2;
+            }
+            return r;
+        }
+    }
+    if (has_letter(l, p) && (p->kind == N_MAYBE || p->kind == N_BINARY)) { /* T or E, with unknowns in it */
+        const Node *q[256];
+        int n = p->kind == N_MAYBE ? 1 : parts(p, q, 0, 256);
+        if (p->kind == N_MAYBE) q[0] = p->kid[0];
+        if (!can_fail(t) || n > 256 || t->nfield != n + (p->kind == N_MAYBE) ||
+            (p->kind == N_MAYBE && t->ftype[1] != &ly_none))
+            return -1;
+        for (int i = 0; i < n; i++)
+            if (fits(l, q[i], t->ftype[i], env) < 0) return -1;
+        return 2;
+    }
+    return resolve(l, p, true) == t ? 3 : -1;
+}
+
+static Atom either(L *, const Node *, Atom, Type *);
+static void sure(L *, const Node *, Atom);

@@ -1,0 +1,10 @@
+# Writes the definitions of every operating system down for other languages: lily run tools/bindings.lil, or make bindings.
+# They go into build/bindings.
+use bindings, files
+
+target = "build/bindings"
+for folder in ["build", target]: make(Folder(folder)) catch pass()
+for name in ["libc", "posix", "linux", "macos", "windows"]:
+    d = try definitions(name, try read(Text, File("library/{name}.lil")))
+    for t in translations(d): try write(t.text, File("{target}/{t.name}"))
+    print("{name}: {size(d.constants)} numbers, {size(d.structures)} structs, {size(d.functions)} functions")

@@ -1,0 +1,35 @@
+/* Syntax tree -> Core. Works out types, chooses definitions, and makes one copy of a function per set of
+   argument types. Everything it produces is read again by check.c, which does not rely on this file.
+
+   It is one unit in several parts. Each part uses only the ones above it, and the few functions that shared.h announces. */
+#include "compile.h"
+#include <ctype.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "lower/shared.h"
+/* clang-format off */
+#include "lower/helpers.c"        /* Names, guesses for "did you mean ...?", and making instructions. */
+#include "lower/types.c"          /* What a type in the source means, and choices as types: T or E, T?, and named ones. */
+#include "lower/values.c"         /* What a number, a name or a choice stands for. */
+#include "lower/failing.c"        /* A failure is an ordinary value on its way out. */
+#include "lower/loops.c"          /* Every loop becomes one kind: count from a to b. */
+#include "lower/choices.c"        /* if and match. */
+#include "lower/catching.c"       /* try, catch and finally. */
+#include "lower/text.c"           /* Building text, and printing. */
+#include "lower/layouts.c"        /* Where C keeps the fields of a struct: saying it with where, and asking. */
+#include "lower/operators.c"      /* + and its friends, comparing, and the conditions a type puts on its fields. */
+#include "lower/calls.c"          /* Fields and calls: which definition a call means, and what the built-in functions become. */
+#include "lower/early.c"          /* Functions as values, and running things while compiling. */
+#include "lower/quotes.c"         /* Code as a value: quote(a + 1). */
+#include "lower/expressions.c"    /* One case for each kind of expression. */
+#include "lower/statements.c"     /* One case for each kind of statement. */
+#include "lower/functions.c"      /* One copy of a function for each set of types, and what it gives back. */
+#include "lower/outside.c"        /* Functions of other libraries: m.cos(x), where m = library("m"). */
+#include "lower/concepts.c"       /* What a type can do and the laws it keeps. */
+#include "lower/interfaces.c"     /* A concept as an interface: f(s: Shape), Array[Shape], and calls that go to the definition for what is really there. */
+#include "lower/laws.c"           /* A program that tries every law of every claim on made-up values. */
+#include "lower/unused.c"         /* Functions that nobody calls are read too: a name that means nothing is a mistake now, and not when somebody first needs them. */
+#include "lower/program.c"        /* The files of a program, from top to bottom. */

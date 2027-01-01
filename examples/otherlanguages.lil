@@ -1,0 +1,32 @@
+# Calling libraries written in C, and Python, directly. Run it: lily run otherlanguages.lil
+# List the functions you need, as the documentation has them. Calling one is like calling any other function.
+# The library can have several names, one for system. The first that is there counts.
+
+library z("libz.so.1, z, zlib1"):
+    compressBound(n: u64) -> u64
+    compress(out: var Array[u8], out_size: var u64, input: Array[u8], n: u64) -> i32
+    uncompress(out: var Array[u8], out_size: var u64, input: Array[u8], n: u64) -> i32
+
+type CompressError:
+    code: i32
+
+# C promises nothing, so wrap it once in a function that does, and use only that
+compress(input: Array[u8]) -> Array[u8] or CompressError:
+    n = u64(size(input))
+    var written = z.compressBound(n)
+    var out = filled(Int(written), u8(0))
+    code = z.compress(var out, var written, input, n)
+    if code != 0: return CompressError(code)
+    part(out, 0, Int(written))
+
+expand(input: Array[u8], length: Int) -> Array[u8] or CompressError:
+    var out = filled(length, u8(0))
+    var written = u64(length)
+    code = z.uncompress(var out, var written, input, u64(size(input)))
+    if code != 0: return CompressError(code)
+    part(out, 0, Int(written))
+
+text = repeated("Lily says it twice. ", 20)
+small = try compress(bytes(text))
+print("{size(bytes(text))} bytes became {size(small)}")
+print("and came back whole: {Text.words(try expand(small, 1000)) == text}")

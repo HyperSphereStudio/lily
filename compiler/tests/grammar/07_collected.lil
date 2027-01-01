@@ -1,0 +1,13 @@
+type Person:
+    name: Text
+    friends: List[Ref[Person]]
+
+introduce(a: Ref[Person], b: Ref[Person]) where heap: Collected:
+    add(a.friends, b)
+    add(b.friends, a)
+
+with heap = collected:
+    ann = Ref(Person("Ann", []))
+    bob = Ref(Person("Bob", []))
+    introduce(ann, bob)
+    names = copy(map(ann.friends, .name))

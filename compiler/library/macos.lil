@@ -1,0 +1,13 @@
+# Definitions: where macOS differs from its relatives.
+
+use foreign
+
+public TIOCGWINSZ = 0x40087468                  # for ioctl: how large is the window?
+public CLOCK_MONOTONIC = 6
+public SC_PAGESIZE = 29                         # _SC_PAGESIZE, for sysconf
+public SC_NPROCESSORS = 58                      # _SC_NPROCESSORS_ONLN
+public DIRENT_NAME = 21                         # where the name begins in a struct dirent
+public TERMIOS_SIZE = 72                        # the size of a struct termios
+
+public library c:
+    sysctlbyname(name: Text, to: var Array[u8], room: var Size, from: Address, length: Size) -> i32

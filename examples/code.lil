@@ -1,0 +1,40 @@
+use code
+derivative(c: Code, x: Text) -> Code = match c:
+    Whole(n): Whole(0)
+    Number(n): Whole(0)
+    Name(s, _): if s == x: Whole(1) else: Whole(0)
+    Call(f, a, _): rule(f, a, x)
+    else: c
+rule(f: Text, a: Array[Code], x: Text) -> Code:
+    d: Array[Code] = for p in a: derivative(p, x)
+    if f == "+": return quote($(d[0]) + $(d[1]))
+    if f == "-": return quote($(d[0]) - $(d[1]))
+    if f == "*": return quote($(d[0]) * $(a[1]) + $(a[0]) * $(d[1]))
+    if f == "sin": return quote(cos($(a[0])) * $(d[0]))
+    if f == "exp": return quote(exp($(a[0])) * $(d[0]))
+    Call(f, a)
+simple(c: Code) -> Code = match c:
+    Call(f, a, _): shorter(c, f, a)
+    else: c
+shorter(c: Code, f: Text, a: Array[Code]) -> Code:
+    zero = Whole(0)
+    one = Whole(1)
+    if f == "*":
+        if a[0] == zero or a[1] == zero: return zero
+        if a[0] == one: return a[1]
+        if a[1] == one: return a[0]
+    if f == "+":
+        if a[0] == zero: return a[1]
+        if a[1] == zero: return a[0]
+    c
+f = quote(x * x * 3 + sin(x) * 2.0)
+g = rewrite(derivative(f, "x"), simple)
+print(f)
+print(g)
+print(count(f), count(derivative(f, "x")), count(g), uses(g, "cos"))
+slope(x: Real) = @rewrite(derivative(f, "x"), simple)
+print(slope(1.5), 6 * 1.5 + 2 * cos(1.5))
+print(quote((a - (b - c)) ^ 2 / f(x, [1, 2])[i].size), quote(x => if x > 0 and not done: -x else: "no"))
+power(n: Int) -> Code = if n == 0: Whole(1) else: quote(x * $(power(n - 1)))
+cube(x: Real) = @power(3)
+print(cube(2.0), power(3))

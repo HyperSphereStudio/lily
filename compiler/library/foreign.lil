@@ -1,0 +1,118 @@
+# Working with other libraries. List the functions you need, each as the documentation of the library has it, and call them like any other:
+#
+#     library m:
+#         cos(x: Real) -> Real
+#     library c:
+#         strlen(t: Text) -> u64
+#         open(name: Text, flags: i32, ..., mode: i32) -> i32       what comes after ... is what C has as ...
+#     library z("libz.so.1, z, zlib1"):                             its file has other names; the first that is there counts
+#         crc32(start: u64, data: Array[u8], n: u32) -> u64
+#     library blas(findblas()):                                    a function of yours says where it is, when it is first needed
+#         cblas_dasum(n: i32, x: Array[Real], step: i32) -> Real
+#     print(m.cos(1), c.strlen("hello"))
+#
+# They take numbers of any kind, Text, structs, and lists of numbers or structs. Values become what C wants. What is a `var` comes back changed.
+#
+# A type made of numbers is a struct in C. Its fields lie where the C compiler for this machine puts them, unless the type says more:
+#
+#     type Header where packed:                 no gaps. packed(2): as with #pragma pack(2)
+#         kind: u8
+#         length: u32 where bigendian          the high byte first, as in most files and network messages
+#         crc: u32 where at(8)                  exactly 8 bytes from the start
+#         name: Array[u8, 16]                   char name[16]
+#     type Block where bytes(64), aligned(16)   the size of the whole, and what its address is a multiple of
+#
+# print(layout(Header)) shows all of it. sizeof(Header), alignof(Header) and offsetof(Header.crc) give one number.
+# bytes(h) gives the bytes of a value, and read(Header, raw) reads them.
+# This file is for what such libraries give and take: addresses, and what lies there.
+
+# somewhere in memory. 0 is nowhere
+public type Address where bytes(pointer):
+    at: u64
+# numbers whose size in C depends on the machine: long, and size_t
+public type Long where bytes(long):
+    value: i64
+public type Size where bytes(pointer):
+    value: u64
+extend convert(as: Type[Int], x: Long) = Int(x.value)
+extend convert(as: Type[Int], x: Size) = Int(x.value)
+extend convert(as: Type[Long], x: Int) = Long(x)
+extend convert(as: Type[Size], x: Int) = Size(u64(x))
+public nowhere = Address(0)
+public exists(a: Address) = a.at != 0
+public after(a: Address, bytes: Int) -> Address = Address(a.at + u64(bytes))
+
+library c:
+    memcpy(to: var Array[u8], from: Address, n: u64)
+    calloc(n: u64, width: u64) -> Address
+    free(a: Address)
+    strerror(code: i32) -> Text
+library cout("c"):
+    memcpy(to: Address, from: Array[u8], n: u64)
+library kernel32:
+    FormatMessageW(flags: u32, from: Address, code: u32, language: u32, to: var Array[u16], n: u32, more: Address) -> u32
+# nobody can check that so many bytes are really there, so ask only for what the library promised
+extend read(as: Type[Array[u8]], from: Address, n: Int) -> Array[u8] or BadBytes:
+    if n < 0: return BadBytes("there cannot be {n} bytes")
+    var raw = filled(n, u8(0))
+    if n > 0: c.memcpy(var raw, from, u64(n))
+    raw
+# what lies at an address: read(Point, a), or many of them: read(Array[Point], a, 10). And write(p, a) puts it there
+extend read(as: Type[T], from: Address) -> T or BadBytes = read(T, try read(Array[u8], from, sizeof(T)))
+extend read(as: Type[Array[T]], from: Address, n: Int) -> Array[T] or BadBytes = read(Array[T], try read(Array[u8], from, n * sizeof(T)))
+extend write(raw: Array[u8], to: Address): if size(raw) > 0: cout.memcpy(to, raw, u64(size(raw)))
+extend write(x: T, to: Address): write(bytes(x), to)
+public memory(n: Int) -> Address = c.calloc(u64(max(n, 1)), 1)           # filled with zeros; give it back with free
+public free(a: Address) -> nothing = c.free(a)
+
+# a text inside a struct: char name[16] with a zero at its end, and back
+public withzero(t: Text, room: Int) -> Array[u8]:
+    raw = bytes(t)
+    check(size(raw) < room, "'{t}' needs {size(raw) + 1} bytes with the zero at its end, and there is room for {room}")
+    for i in 0..<room: if i < size(raw): raw[i] else: u8(0)
+# what is no UTF-8 in it shows as the letter U+FFFD
+public untilzero(raw: Array[u8]) -> Text = Text.words(raw[0..<(find(b => b == 0, raw) catch size(raw))])
+
+public lasterror() -> Int = read(Int, host(4)) catch 0       # what the system said about the last call of another library
+public whynot() -> Text:                       # the same in words
+    code = lasterror()
+    if host(1) != "windows": return c.strerror(i32(code))
+    var said = filled(400, u16(0))
+    kernel32.FormatMessageW(0x1200, nowhere, u32(code), 0, var said, 400, nowhere)
+    trim(read(Text, said))
+
+# ---- letters as numbers. Windows wants its texts in units of 16 bits, with a zero at the end
+public point(l: Text) -> Int:                   # the number of a letter in Unicode
+    raw = bytes(l)
+    if size(raw) == 0: return 0
+    a = Int(raw[0])
+    var c = if a < 128: a else if a < 224: a - 192 else if a < 240: a - 224 else: a - 240
+    for i in 1..<size(raw): c = c * 64 + Int(raw[i]) - 128
+    c
+public letter(c: Int) -> Text:                  # and the letter of a number
+    if c < 128: Text.words([u8(c)])
+    else if c < 2048: Text.words([u8(192 + c / 64), u8(128 + c % 64)])
+    else if c < 65536: Text.words([u8(224 + c / 4096), u8(128 + c / 64 % 64), u8(128 + c % 64)])
+    else: Text.words([u8(240 + c / 262144), u8(128 + c / 4096 % 64), u8(128 + c / 64 % 64), u8(128 + c % 64)])
+public wide(t: Text) -> Array[u16]:
+    var out: Array[u16] = []
+    for l in letters(t):
+        c = point(l)
+        if c < 65536: add(out, u16(c))
+        else:
+            add(out, u16(55296 + (c - 65536) / 1024))
+            add(out, u16(56320 + (c - 65536) % 1024))
+    add(out, u16(0))
+    out
+public ishigh(unit: u16) = unit >= 55296 and unit < 56320           # the first half of a letter that takes two
+public read(as: Type[Text], units: Array[u16]) -> Text:    # up to the zero, if there is one
+    var found: Array[Text] = []
+    var i = 0
+    while i < size(units) and units[i] != 0:
+        if ishigh(units[i]) and i + 1 < size(units):
+            add(found, letter(65536 + (Int(units[i]) - 55296) * 1024 + Int(units[i + 1]) - 56320))
+            i += 2
+        else:
+            add(found, letter(Int(units[i])))
+            i += 1
+    join(found, "")

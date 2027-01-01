@@ -1,0 +1,9 @@
+open collide(a: Shape, b: Shape) -> Contact?
+extend collide(a: Capsule, b: Sphere) -> Contact? = ...
+
+type Figure = Circle(r: Real[m]) or Box(w: Real[m], h: Real[m])
+
+area(s: Figure) = match s:
+    Circle(r): pi * r^2
+    Box(w, h) where w == h: w^2
+    Box(w, h): w * h

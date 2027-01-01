@@ -1,0 +1,3 @@
+# heat on a plate, written with neighbours instead of index arithmetic
+heat(u, alpha, dt, dx) = for p in u.interior:
+    u[p] + alpha * dt / dx^2 * (u[p.left] + u[p.right] + u[p.up] + u[p.down] - 4 * u[p])

@@ -1,0 +1,33 @@
+# A little menu. Up and down move, Enter chooses, Escape leaves. Runs today: lily run menu.lil
+use terminal
+
+choose(title: Text, options: Array[Text]) -> Int?:
+    var at = 0
+    hidecursor()
+    print(bold(title))
+    while true:
+        for i in indices(options):
+            clearline()
+            print(if i == at: cyan("> {options[i]}") else: "  {options[i]}")
+        key = read(Key, Keyboard)
+        moveup(size(options))
+        match key:
+            Up: if at > 0: at -= 1
+            Down: if at < last(indicesof(options)): at += 1
+            Enter: break
+            Escape:
+                at = -1
+                break
+            Closed:
+                at = -1
+                break
+            else: pass()
+    movedown(size(options))
+    showcursor()
+    if at < 0: none else: at
+indicesof(xs: Array[Text]) -> Array[Int] = for i in indices(xs): i
+
+flowers = ["lily", "rose", "tulip"]
+match choose("Which flower?", flowers):
+    none: print(gray("Another time, then."))
+    i: print("A {green(flowers[i])}. Good choice.")

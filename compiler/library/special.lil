@@ -1,0 +1,88 @@
+# Special functions of mathematics
+public erf(x: Real) = f64.erf(x)
+public erfc(x: Real) = f64.erfc(x)
+public gamma(x: Real) = f64.gamma(x)
+# of the size of gamma(x)
+public loggamma(x: Real) = f64.lgamma(x)
+public beta(a: Real, b: Real) = exp(logbeta(a, b))
+public logbeta(a: Real, b: Real) = loggamma(a) + loggamma(b) - loggamma(a + b)
+public factorial(n: Int) -> Int:
+    check(n >= 0 and n <= 20, "factorial fits in an Int only for 0 to 20; for larger n use gamma(n + 1)")
+    product(for k in 1..n: k)
+# in how many ways k things can be chosen from n
+public choose(n: Int, k: Int) -> Int:
+    if k < 0 or k > n: return 0
+    var out = 1
+    for i in 1..min(k, n - k):
+        g = shared(out, i)
+        out = out / g * ((n - min(k, n - k) + i) / (i / g))
+    out
+shared(a: Int, b: Int) -> Int = if b == 0: a else: shared(b, a % b)
+# the slope of loggamma
+public digamma(x: Real) -> Real:
+    if x <= 0.0 and x == floor(x): return sqrt(-1.0)
+    if x < 0.0: return digamma(1.0 - x) - pi / tan(pi * x)
+    var y = x
+    var out = 0.0
+    while y < 10.0:
+        out -= 1.0 / y
+        y += 1.0
+    r = 1.0 / (y * y)
+    out + log(y) - 0.5 / y - r * (1.0 / 12.0 - r * (1.0 / 120.0 - r * (1.0 / 252.0 - r * (1.0 / 240.0 - r * (1.0 / 132.0 - r * (691.0 / 32760.0 - r / 12.0))))))
+# the share of gamma(a) that lies below x, from 0 to 1
+public gammalower(a: Real, x: Real) -> Real:
+    check(a > 0.0 and x >= 0.0, "gammalower needs a > 0 and x >= 0")
+    if x == 0.0: return 0.0
+    if x < a + 1.0: gammaseries(a, x) else: 1.0 - gammafraction(a, x)
+public gammaupper(a: Real, x: Real) -> Real:
+    check(a > 0.0 and x >= 0.0, "gammaupper needs a > 0 and x >= 0")
+    if x == 0.0: return 1.0
+    if x < a + 1.0: 1.0 - gammaseries(a, x) else: gammafraction(a, x)
+gammaseries(a: Real, x: Real) -> Real:
+    var term = 1.0 / a
+    var total = term
+    var k = a
+    for 10000 times:
+        k += 1.0
+        term *= x / k
+        total += term
+        if abs(term) < abs(total) * 1e-17: break
+    total * exp(-x + a * log(x) - loggamma(a))
+gammafraction(a: Real, x: Real) -> Real:
+    tiny = 1e-300
+    var b = x + 1.0 - a
+    var c = 1.0 / tiny
+    var d = 1.0 / b
+    var h = d
+    for i in 1..10000:
+        k = -Real(i) * (Real(i) - a)
+        b += 2.0
+        d = 1.0 / nonzero(k * d + b, tiny)
+        c = nonzero(b + k / c, tiny)
+        h *= d * c
+        if abs(d * c - 1.0) < 1e-16: break
+    exp(-x + a * log(x) - loggamma(a)) * h
+nonzero(x: Real, tiny: Real) = if abs(x) < tiny: tiny else: x
+# the share of beta(a, b) that lies below x, from 0 to 1
+public betalower(a: Real, b: Real, x: Real) -> Real:
+    check(a > 0.0 and b > 0.0 and x >= 0.0 and x <= 1.0, "betalower needs a, b > 0 and x from 0 to 1")
+    if x == 0.0 or x == 1.0: return x
+    front = exp(a * log(x) + b * log1p(-x) - logbeta(a, b))
+    if x < (a + 1.0) / (a + b + 2.0): front * betafraction(a, b, x) / a else: 1.0 - front * betafraction(b, a, 1.0 - x) / b
+betafraction(a: Real, b: Real, x: Real) -> Real:
+    tiny = 1e-300
+    var c = 1.0
+    var d = 1.0 / nonzero(1.0 - (a + b) * x / (a + 1.0), tiny)
+    var h = d
+    for i in 1..10000:
+        m = Real(i)
+        up = m * (b - m) * x / ((a + 2.0 * m - 1.0) * (a + 2.0 * m))
+        d = 1.0 / nonzero(1.0 + up * d, tiny)
+        c = nonzero(1.0 + up / c, tiny)
+        h *= d * c
+        down = -(a + m) * (a + b + m) * x / ((a + 2.0 * m) * (a + 2.0 * m + 1.0))
+        d = 1.0 / nonzero(1.0 + down * d, tiny)
+        c = nonzero(1.0 + down / c, tiny)
+        h *= d * c
+        if abs(d * c - 1.0) < 1e-16: break
+    h

@@ -1,0 +1,56 @@
+# Complex numbers over any kind of real number: Complex(1.0, 2.0) is 1 + 2i
+public type Complex[T]:
+    re: T
+    im: T
+
+(a: Complex[T]) + (b: Complex[T]) = Complex(a.re + b.re, a.im + b.im)
+(a: Complex[T]) - (b: Complex[T]) = Complex(a.re - b.re, a.im - b.im)
+(a: Complex[T]) * (b: Complex[T]) = Complex(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re)
+# dividing by the larger part first avoids overflow on the way
+(a: Complex[T]) / (b: Complex[T]) -> Complex[T]:
+    if weight(b.re) >= weight(b.im):
+        r = b.im / b.re
+        d = b.re + b.im * r
+        return Complex((a.re + a.im * r) / d, (a.im - a.re * r) / d)
+    r = b.re / b.im
+    d = b.re * r + b.im
+    Complex((a.re * r + a.im) / d, (a.im * r - a.re) / d)
+-(a: Complex[T]) = Complex(-a.re, -a.im)
+(a: Complex[T]) + (b: T) = Complex(a.re + b, a.im)
+(a: T) + (b: Complex[T]) = Complex(a + b.re, b.im)
+(a: Complex[T]) - (b: T) = Complex(a.re - b, a.im)
+(a: T) - (b: Complex[T]) = Complex(a - b.re, -b.im)
+(a: Complex[T]) * (b: T) = Complex(a.re * b, a.im * b)
+(a: T) * (b: Complex[T]) = Complex(a * b.re, a * b.im)
+(a: Complex[T]) / (b: T) = Complex(a.re / b, a.im / b)
+(a: T) / (b: Complex[T]) = Complex(a, zero(a)) / b
+
+extend zero(z: Complex[T]) = Complex(zero(z.re), zero(z.re))
+extend one(z: Complex[T]) = Complex(one(z.re), zero(z.re))
+extend conjugate(z: Complex[T]) = Complex(z.re, -z.im)
+extend abs(z: Complex[Real]) = hypot(z.re, z.im)
+extend weight(z: Complex[Real]) = hypot(z.re, z.im)
+# the angle from -pi to pi
+public phase(z: Complex[Real]) = angle(z.re, z.im)
+public polar(size: Real, phase: Real) = Complex(size * cos(phase), size * sin(phase))
+public complex(x: T) = Complex(x, zero(x))
+extend convert(as: Type[Complex[T]], x: Int) = complex(T(x))
+extend convert(as: Type[Complex[T]], x: Real) = complex(T(x))
+public complex(z: Complex[T]) = z
+
+extend sqrt(z: Complex[Real]) -> Complex[Real]:
+    if z.re == 0.0 and z.im == 0.0: return z
+    w = sqrt((abs(z.re) + abs(z)) / 2.0)
+    if z.re >= 0.0: return Complex(w, z.im / (2.0 * w))
+    Complex(abs(z.im) / (2.0 * w), if z.im < 0.0: -w else: w)
+extend exp(z: Complex[Real]) = polar(exp(z.re), z.im)
+extend log(z: Complex[Real]) = Complex(log(abs(z)), phase(z))
+extend sin(z: Complex[Real]) = Complex(sin(z.re) * cosh(z.im), cos(z.re) * sinh(z.im))
+extend cos(z: Complex[Real]) = Complex(cos(z.re) * cosh(z.im), -(sin(z.re) * sinh(z.im)))
+extend tan(z: Complex[Real]) = sin(z) / cos(z)
+extend pow(z: Complex[Real], p: Real) = polar(pow(abs(z), p), p * phase(z))
+extend pow(z: Complex[Real], p: Complex[Real]) = exp(p * log(z))
+extend show(z: Complex[T]) = write("{z.re} + {z.im}i")
+extend show(z: Complex[Real]):
+    if z.im < 0.0: write("{z.re} - {-z.im}i")
+    else: write("{z.re} + {z.im}i")

@@ -1,0 +1,38 @@
+/* From text to the syntax tree: lex.c makes tokens, parse.c makes the tree, tree.c prints it. */
+#ifndef LILY_SYNTAX_H
+#define LILY_SYNTAX_H
+#include "base.h"
+
+/* ---- tokens */
+typedef enum { K_NAME, K_WORD, K_NUM, K_STR, K_OP, K_NL, K_INDENT, K_DEDENT, K_EOF } TokKind;
+typedef struct { TokKind kind; const char *text; int line, col; bool in_brace; int n; char level; } Tok;      /* n: how long the text is */
+const char *ly_value_end(const char *s, const char *end, int deep);       /* s is at a { in a text: just after its }, or NULL */
+void ly_know_words(Ly *);                                /* before anything else, while ly->arena is the one that lasts longest */
+Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);
+
+/* ---- syntax tree: every node has a kind and children in a fixed order */
+#define NODE_KINDS(X) \
+    X(STR, "str*") X(LIST, "list*") X(PAIR, "pair*") X(NONE, "none*") \
+    X(PROGRAM, "program") X(BLOCK, "block") X(USE, "use") X(TYPE, "type") X(CONCEPT, "concept") X(CLAIM, "claim") X(LIBRARY, "library") \
+    X(DEFINE, "define") X(DECLARE, "declare") X(ASSIGN, "assign") X(EXPR, "expr") X(RETURN, "return") \
+    X(BREAK, "break") X(CONTINUE, "continue") X(WHILE, "while") X(NAMED, "named") X(ARROW, "arrow") \
+    X(LAMBDA, "lambda") X(BINARY, "binary") X(COMPARE, "compare") X(NOT, "not") X(UNARY, "unary") \
+    X(CALL, "call") X(INDEX, "index") X(FIELD, "field") X(SPLICE_FIELD, "splice_field") X(MAYBE, "maybe") \
+    X(OPERATOR, "operator") X(FOR, "for") X(FOR_ALL, "for all") X(QUANTITY, "quantity") \
+    X(NUM, "num") X(TEXT, "str") X(NAME, "name") X(CONST, "const") X(ROW_FIELD, "row_field") \
+    X(COMPILE_TIME, "compile_time") X(SPLICE, "splice") X(TUPLE, "tuple") X(ARRAY, "list") X(IF, "if") \
+    X(MATCH, "match") X(WITH, "with") X(TRUSTED, "trusted") X(QUOTE, "quote") X(TRY, "try")
+#define X(a, b) N_##a,
+typedef enum { NODE_KINDS(X) N_COUNT } NodeKind;
+#undef X
+extern const char *const node_name[N_COUNT];
+typedef struct Node Node;
+struct Node { NodeKind kind; int line, col, depth, n, cap; const char *text; Node **kid; };
+Node *node_new(Ly *, NodeKind, int line, int col, int n, ...);   /* n children follow */
+Node *node_str(Ly *, const char *text, int line, int col);
+void node_add(Ly *, Node *list, Node *kid);
+void node_dump(Buf *, const Node *);                      /* exact form, for comparing parsers */
+void node_show(Buf *, const Node *);                      /* readable Lily, for expressions */
+Node *ly_parse(Ly *, const char *src, size_t len);
+Node *ly_parse_expr(Ly *, const char *src, size_t len, int line, int col);
+#endif

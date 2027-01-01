@@ -1,0 +1,48 @@
+# Exact fractions. fraction(6, -4) is -3/2. A number too large for Int stops the program instead of rounding.
+public type Fraction:
+    top: Int
+    bottom: Int where bottom > 0
+common(a: Int, b: Int) -> Int:
+    var x = abs(a)
+    var y = abs(b)
+    while y != 0:
+        r = x % y
+        x = y
+        y = r
+    x
+public fraction(top: Int, bottom: Int) -> Fraction:
+    check(bottom != 0, "a fraction cannot have 0 below the line")
+    g = common(top, bottom)
+    if bottom < 0: Fraction(-top / g, -bottom / g) else: Fraction(top / g, bottom / g)
+public fraction(n: Int) = Fraction(n, 1)
+(a: Fraction) + (b: Fraction) -> Fraction:
+    g = common(a.bottom, b.bottom)
+    fraction(a.top * (b.bottom / g) + b.top * (a.bottom / g), a.bottom / g * b.bottom)
+(a: Fraction) - (b: Fraction) = a + -b
+(a: Fraction) * (b: Fraction) -> Fraction:
+    g = common(a.top, b.bottom)
+    h = common(b.top, a.bottom)
+    fraction((a.top / max(g, 1)) * (b.top / max(h, 1)), (a.bottom / max(h, 1)) * (b.bottom / max(g, 1)))
+(a: Fraction) / (b: Fraction) -> Fraction:
+    check(b.top != 0, "this divides by zero")
+    a * fraction(b.bottom, b.top)
+-(a: Fraction) = Fraction(-a.top, a.bottom)
+(a: Fraction) + (n: Int) = a + fraction(n)
+(n: Int) + (a: Fraction) = fraction(n) + a
+(a: Fraction) - (n: Int) = a - fraction(n)
+(n: Int) - (a: Fraction) = fraction(n) - a
+(a: Fraction) * (n: Int) = a * fraction(n)
+(n: Int) * (a: Fraction) = fraction(n) * a
+(a: Fraction) / (n: Int) = a / fraction(n)
+(n: Int) / (a: Fraction) = fraction(n) / a
+extend zero(a: Fraction) = Fraction(0, 1)
+extend one(a: Fraction) = Fraction(1, 1)
+extend abs(a: Fraction) = Fraction(abs(a.top), a.bottom)
+extend weight(a: Fraction) = abs(Real(a))
+(a: Fraction) < (b: Fraction) = a.top * b.bottom < b.top * a.bottom
+extend convert(as: Type[Fraction], n: Int) = fraction(n, 1)
+extend convert(as: Type[Real], a: Fraction) = Real(a.top) / Real(a.bottom)
+public less(a: Fraction, b: Fraction) = (a - b).top < 0
+extend show(a: Fraction):
+    if a.bottom == 1: write(a.top)
+    else: write("{a.top}/{a.bottom}")

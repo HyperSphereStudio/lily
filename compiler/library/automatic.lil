@@ -1,0 +1,83 @@
+# Exact derivatives of ordinary functions, without formulas and without small steps.
+# A Dual carries a value and how fast it changes. derivative(x => sin(x) * x, 1.0) just runs the function on one.
+public type Dual[T]:
+    value: T
+    slope: T
+(a: Dual[T]) + (b: Dual[T]) = Dual(a.value + b.value, a.slope + b.slope)
+(a: Dual[T]) - (b: Dual[T]) = Dual(a.value - b.value, a.slope - b.slope)
+(a: Dual[T]) * (b: Dual[T]) = Dual(a.value * b.value, a.slope * b.value + a.value * b.slope)
+(a: Dual[T]) / (b: Dual[T]) -> Dual[T]:
+    q = a.value / b.value
+    Dual(q, (a.slope - q * b.slope) / b.value)
+-(a: Dual[T]) = Dual(-a.value, -a.slope)
+(a: Dual[T]) + (b: T) = Dual(a.value + b, a.slope)
+(a: T) + (b: Dual[T]) = Dual(a + b.value, b.slope)
+(a: Dual[T]) - (b: T) = Dual(a.value - b, a.slope)
+(a: T) - (b: Dual[T]) = Dual(a - b.value, -b.slope)
+(a: Dual[T]) * (b: T) = Dual(a.value * b, a.slope * b)
+(a: T) * (b: Dual[T]) = Dual(a * b.value, a * b.slope)
+(a: Dual[T]) / (b: T) = Dual(a.value / b, a.slope / b)
+(a: T) / (b: Dual[T]) = Dual(a, zero(a)) / b
+# a plain real next to a derivative of a derivative
+(a: Dual[Dual[T]]) + (b: T) = Dual(a.value + b, a.slope)
+(a: T) + (b: Dual[Dual[T]]) = Dual(a + b.value, b.slope)
+(a: Dual[Dual[T]]) - (b: T) = Dual(a.value - b, a.slope)
+(a: T) - (b: Dual[Dual[T]]) = Dual(a - b.value, -b.slope)
+(a: Dual[Dual[T]]) * (b: T) = Dual(a.value * b, a.slope * b)
+(a: T) * (b: Dual[Dual[T]]) = Dual(a * b.value, a * b.slope)
+(a: Dual[Dual[T]]) / (b: T) = Dual(a.value / b, a.slope / b)
+(a: T) / (b: Dual[Dual[T]]) = (a * one(b)) / b
+
+# a number that is written down is a constant, whose slope is 0
+extend convert(as: Type[Dual[T]], x: Int) = Dual(T(x), zero(T(x)))
+extend convert(as: Type[Dual[T]], x: Real) = Dual(T(x), zero(T(x)))
+(a: Dual[T]) < (b: Dual[T]) = before(a.value, b.value)          # a test looks only at the value, so every branch has its own slope
+extend zero(x: Dual[T]) = Dual(zero(x.value), zero(x.value))
+extend one(x: Dual[T]) = Dual(one(x.value), zero(x.value))
+extend weight(x: Dual[T]) = weight(x.value)
+extend sqrt(x: Dual[T]) -> Dual[T]:
+    r = sqrt(x.value)
+    Dual(r, x.slope / (r + r))
+extend exp(x: Dual[T]) -> Dual[T]:
+    e = exp(x.value)
+    Dual(e, e * x.slope)
+extend log(x: Dual[T]) = Dual(log(x.value), x.slope / x.value)
+extend sin(x: Dual[T]) = Dual(sin(x.value), cos(x.value) * x.slope)
+extend cos(x: Dual[T]) = Dual(cos(x.value), -(sin(x.value) * x.slope))
+extend tan(x: Dual[T]) -> Dual[T]:
+    t = tan(x.value)
+    Dual(t, (one(t) + t * t) * x.slope)
+extend asin(x: Dual[T]) = Dual(asin(x.value), x.slope / sqrt(one(x.value) - x.value * x.value))
+extend acos(x: Dual[T]) = Dual(acos(x.value), -(x.slope / sqrt(one(x.value) - x.value * x.value)))
+extend atan(x: Dual[T]) = Dual(atan(x.value), x.slope / (one(x.value) + x.value * x.value))
+extend sinh(x: Dual[T]) = Dual(sinh(x.value), cosh(x.value) * x.slope)
+extend cosh(x: Dual[T]) = Dual(cosh(x.value), sinh(x.value) * x.slope)
+extend tanh(x: Dual[T]) -> Dual[T]:
+    t = tanh(x.value)
+    Dual(t, (one(t) - t * t) * x.slope)
+extend abs(x: Dual[Real]) = if x.value < 0.0: -x else: x
+extend pow(x: Dual[Real], p: Real) = Dual(pow(x.value, p), p * pow(x.value, p - 1.0) * x.slope)
+extend max(a: Dual[Real], b: Dual[Real]) = if a.value >= b.value: a else: b
+extend min(a: Dual[Real], b: Dual[Real]) = if a.value <= b.value: a else: b
+extend scaled(x: Dual[Real], by: Real) = x * by
+
+# the derivative of f at x. It can be used inside itself: derivative(t => derivative(f, t), x)
+public derivative(f, x: T) = f(Dual(x, one(x))).slope
+# for a function of a list: how fast it changes with each value
+public gradient(f, at: Array[Real]) -> Array[Real] = for i in indices(at): f(lifted(at, i)).slope
+lifted(at: Array[Real], i: Int) -> Array[Dual[Real]] = for k in indices(at): Dual(at[k], if k == i: 1.0 else: 0.0)
+# for a function from a list to a list: row i holds how result i changes with each value
+public jacobian(f, at: Array[Real]) -> Grid[Real]:
+    n = size(at)
+    check(n > 0, "a jacobian needs at least one value")
+    m = size(f(lifted(at, 0)))
+    var out = filled(m * n, 0.0)
+    for j in 0..<n:
+        ys = f(lifted(at, j))
+        for i in 0..<m: out[i + j * m] = ys[i].slope
+    grid(out, [m, n])
+# the second derivatives of a function of a list
+public hessian(f, at: Array[Real]) -> Grid[Real]:
+    n = size(at)
+    build(n, n, (i, j) => f(twicelifted(at, i, j)).slope.slope)
+twicelifted(at: Array[Real], i: Int, j: Int) -> Array[Dual[Dual[Real]]] = for k in indices(at): Dual(Dual(at[k], if k == i: 1.0 else: 0.0), Dual(if k == j: 1.0 else: 0.0, 0.0))

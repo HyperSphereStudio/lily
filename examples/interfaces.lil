@@ -1,0 +1,45 @@
+concept Shape:
+    area(s: Shape) -> Real
+    describe(s: Shape) -> Text = "something of {area(s)}"
+type Circle:
+    r: Real
+type Box:
+    w: Real
+    h: Real
+type Dot
+area(c: Circle) = pi * c.r^2
+area(b: Box) = b.w * b.h
+area(d: Dot) = 0.0
+describe(b: Box) = "a box"
+claim Shape[Circle]
+claim Shape[Box]
+claim Shape[Dot]
+things: Array[Shape] = [Circle(1), Box(2, 3), Dot]
+for t in things: print(t, area(t), describe(t))
+larger(a: Shape, b: Shape) = area(a) > area(b)
+print(larger(Circle(1), Box(1, 2)), larger(things[0], things[1]), describe(Circle(2)))
+total(xs: Array[Shape]) = sum(for x in xs: area(x))
+print(total(things), total([Box(1, 1), Box(2, 2)]))
+type Scene:
+    title: Text
+    parts: Array[Shape]
+s = Scene("all", things)
+print(s)
+meet(a: Circle, b: Box) = "round meets square"
+meet(a: Shape, b: Shape) = "two shapes"
+meet(a: Box, b: Box) = "two boxes"
+for a in things: print(for b in things: meet(a, b))
+print(sortby(area, things))
+type Hand:
+    cards: Array[Int]
+extend items(h: Hand) = h.cards
+h = Hand([3, 1, 2])
+print(sum(h), sort(h), max(h), map(x => x + 1, h), size(h), filter(x => x > 1, h), contains(h, 3))
+type Ring:
+    xs: Array[Int]
+extend at(r: Ring, i: Int) = r.xs[i % size(r.xs)]
+extend items(r: Ring) = r.xs
+extend put(r: var Ring, i: Int, x: Int): r.xs[i % size(r.xs)] = x
+var r = Ring([1, 2, 3])
+r[4] = 9
+print(r[4], r[last], r, sum(r))

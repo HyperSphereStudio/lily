@@ -1,0 +1,59 @@
+# What can go wrong is part of the type. The result comes first, then every way to fail.
+type AccountError = Closed(id: Int) or TooLittle(balance: Real, wanted: Real)
+type Unknown:
+    id: Int
+
+balance(id: Int) -> Real or Unknown or AccountError:
+    if id == 1: return 100
+    if id == 2: return Closed(id)
+    Unknown(id)
+
+take(id: Int, wanted: Real) -> Real or Unknown or AccountError:
+    have = try balance(id)                  # a failure leaves from here; otherwise go on
+    if wanted > have: return TooLittle(have, wanted)
+    have - wanted
+
+# nothing is written here about types: the compiler works out what can fail
+move(from, to, amount):
+    left = try take(from, amount)
+    try balance(to)
+    left
+
+for (from, to, amount) in zip([1, 1, 2, 3], [1, 9, 1, 1], [30.0, 5.0, 1.0, 1.0]):
+    try:
+        print("moved {amount}, {move(from, to, amount)} left")
+    catch TooLittle(have, wanted):
+        print("only {have} there, {wanted} wanted")
+    catch (e: AccountError):
+        print("the account does not allow it: {e}")
+    catch e:
+        print("no such account: {e.id}")
+    finally:
+        print("  done with {from}")
+
+print(take(1, 500) catch 0.0)
+print(take(1, 40) catch 0.0)
+print(take(7, 40) catch e: match e { Unknown(id): Real(id); else: 0.0 })
+
+# a value that may be absent
+find(xs: Array[Int, n], wanted: Int) -> Int?:
+    for i in 0..<n: if xs[i] == wanted: return i
+    none
+
+xs = [4, 8, 15, 16, 23, 42]
+print(find(xs, 15) catch -1, find(xs, 5) catch -1, find(xs, 42))
+match find(xs, 16):
+    none: print("absent")
+    i: print("at {i}")
+
+# choices without failure
+type Figure = Circle(r: Real) or Box(w: Real, h: Real) or Dot
+area(f: Figure) = match f:
+    Circle(r): 3.0 * r^2
+    Box(w, h): w * h
+    Dot: 0.0
+print(area(Circle(2)), area(Box(2, 3)), area(Dot))
+
+total = try take(1, 1) + try take(1, 2)
+print(total)
+try move(1, 2, 10.0)                          # nobody deals with this one

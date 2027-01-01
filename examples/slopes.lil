@@ -1,0 +1,28 @@
+# Exact derivatives of ordinary code. `cubic` never mentions derivatives or types.
+type Dual[F]:
+    value: F
+    slope: F
+
+(a: Dual[F]) + (b: Dual[F]) = Dual(a.value + b.value, a.slope + b.slope)
+(a: Dual[F]) - (b: Dual[F]) = Dual(a.value - b.value, a.slope - b.slope)
+(a: Dual[F]) * (b: Dual[F]) = Dual(a.value * b.value, a.slope * b.value + a.value * b.slope)
+(a: Dual[F]) - (k: Real) = Dual(a.value - k, a.slope)
+(k: Real) * (a: Dual[F]) = Dual(k * a.value, k * a.slope)
+
+cubic(x) = x^3 - 2.0 * x - 5.0
+
+root(guess: Real) -> Real:                  # Newton's method
+    var x = guess
+    for i in 0..<20:
+        y = cubic(Dual(x, 1.0))
+        if abs(y.value) < 1e-14: break
+        x -= y.value / y.slope
+    x
+
+print("cubic(3) = {cubic(3.0)}, slope there {cubic(Dual(3.0, 1.0)).slope}")
+r = root(2.0)
+print("root: {r}, cubic there: {abs(cubic(r)) < 1e-12}")
+
+# the slope of the slope, from the same definition
+nested = cubic(Dual(Dual(3.0, 1.0), Dual(1.0, 0.0)))
+print("second slope: {nested.slope.slope}")

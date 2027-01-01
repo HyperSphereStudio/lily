@@ -1,0 +1,47 @@
+# State and roadmap
+
+Lily is a first draft. This page says what you can rely on, what you cannot, and what would help most.
+
+## What works
+
+- The whole language as the [guides](guide/1-first-steps.md) describe it, run by an interpreter. Every example in the guides was run and gives what it shows.
+- A [standard library](library.md) written in Lily: collections, text, files, the terminal, linear algebra, statistics, calculus, automatic derivatives and more. Its mathematics was compared with NumPy and SciPy.
+- Calling C libraries, and being called from C.
+- One way to use [the operating system](os.md) on Linux, macOS and Windows, and its definitions for five other languages.
+- Approving packages by their content.
+- A conversation, `lily`, for trying things.
+
+## Where it was tested
+
+| | |
+|---|---|
+| Linux on Intel and AMD | every test |
+| Windows | under Wine only. Never on a real one |
+| macOS | never on a real one. Only its rules for calling C were tested, in an emulation |
+| ARM, 64 and 32 bits | calling C in both directions, emulated, also on a Cortex-M7 without an operating system |
+| GPUs | not at all. Nothing in the language stands in the way, but there is no module for them |
+
+## Known weaknesses
+
+- **Speed.** Calls take a few hundred nanoseconds. Heavy loops are many times slower than C.
+- **Small numbers take 8 bytes each** in the interpreter, so a large list of `u8` needs eight times what it should.
+- **`ys = xs` is refused for a list that can change, but `first = rows[0]` copies silently.** One rule should cover both.
+- **Sizes are not part of types,** so two matrices that do not fit are found while running, not before.
+- `var` cannot be used for a value whose definition is only chosen while running.
+- Only a few functions can be proven, and the prover is a separate program.
+- The numbers in `macos.lil` were never compared with the headers of a real Mac.
+- No outside expert has looked at the security.
+
+## What would help most
+
+1. **Lists of numbers at their true size.** Less memory, faster, and the layout that C, GPUs and LLVM expect.
+2. **CSV, JSON and dates,** and upper and lower case. Small modules in Lily, good first contributions.
+3. **A module for machine code,** with LLVM. It reads `core/ir.h`; nothing in the core has to change.
+4. **Sizes in types:** `Matrix[T, rows, columns]`.
+5. **Handing Lily functions to C,** for libraries that call back.
+6. **Work in parallel,** with nothing shared that can change.
+7. **Contracts for other surroundings** beside that for operating systems: microchips, and GPUs.
+8. **Units,** such as `3 [m] / 2 [s]`. The parser reads them already.
+9. **The parser in Lily,** as the first step to a compiler without C. `tests/parity.py` can already compare it.
+
+Before a first public release: an address for reporting security holes, a test run on real Windows and macOS machines, and a promise about what will not change any more.

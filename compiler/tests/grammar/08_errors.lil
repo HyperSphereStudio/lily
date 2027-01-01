@@ -1,0 +1,31 @@
+use json
+
+type LoadError = Unreadable(path: Path) or Empty(path: Path) or TooLarge(size: Int)
+
+# the result comes first, then everything that can go wrong
+public load_config(path: Path) -> Config or LoadError or json.Error where files: Files:
+    text = read(files, path) catch: return Unreadable(path)
+    if empty(text): return Empty(path)
+    if size(text) > 10 MB: return TooLarge(size(text))
+    try json.parse(text)
+
+width = load_config("a.json").width catch 80
+
+try:
+    config = load_config("settings.json")
+    start(config)
+catch Unreadable(path):
+    print("cannot read {path}")
+catch (e: LoadError) where strict():
+    stop(e)
+catch e:
+    print("the settings are wrong: {e}")
+finally:
+    close(log)
+
+r = try { f(x) } catch e { g(e) } finally { h() }
+
+var tries = 0
+while (ready(server) catch false) and tries < 3:
+    tries += 1
+    wait(200 ms)

@@ -1,0 +1,10 @@
+type Particle:
+    id:  Int
+    pos: Vec3[m]
+
+table = @sine_table(256)
+
+builder(T: Type) -> Code = quote:
+    to_json(x: $T) -> Json = Json.object($(for f in T.fields: (f.name, to_json(x.$f))))
+
+@builder(Particle)

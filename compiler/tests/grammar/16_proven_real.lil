@@ -1,0 +1,37 @@
+# floating point, proved as if every number were exact
+proven mix(a: f32, b: f32, t: f32) -> (out: f32)
+    where arithmetic.exact
+    where a <= b, 0 <= t <= 1
+    where a <= out <= b:
+    a + (b - a) * t
+
+# how far a filter should trust a new measurement
+proven gain(variance: f32, noise: f32) -> (k: f32)
+    where arithmetic.exact
+    where variance >= 0, noise > 0
+    where 0 <= k < 1:
+    variance / (variance + noise)
+
+proven drive(error: f32, total: f32, step: f32) -> (power: f32)
+    where arithmetic.exact
+    where 0 <= power <= 100:
+    wanted: f32 = 2.5 * error + 0.4 * (total + error * step)
+    if wanted < 0: 0
+    else if wanted > 100: 100
+    else: wanted
+
+proven mean(xs: Array[f32, n], limit: f32) -> (m: f32)
+    where arithmetic.exact
+    where n > 0
+    where for all i in 0..<n: 0 <= xs[i] <= limit
+    where 0 <= m <= limit:
+    var sum: f32 = 0
+    for i in 0..<n where 0 <= sum <= limit * i:
+        sum += xs[i]
+    sum / f32(n)
+
+proven distance(x: f32, y: f32) -> (d: f32)
+    where arithmetic.exact
+    where d >= 0
+    where d * d == x * x + y * y:
+    sqrt(x * x + y * y)

@@ -1,0 +1,272 @@
+# The conversation: you type or paste something, and Lily works it out.
+#
+# Every piece becomes a small program: what you defined so far, the values of your names, and then the new piece.
+# When it has run, the values its names hold are kept as source, so nothing that took long is ever worked out twice.
+# The compiler helps with one thing that Lily cannot do yet: host(0, "talk\nwhat you typed\n" + program) tries a program. Everything else is here.
+
+use terminal
+
+type Value:
+    name: Text
+    source: Text                   # var total: Int = 5
+type Session:
+    definitions: Array[Text]       # functions, types, concepts, claims and what is used
+    values: Array[Value]
+    kept: Array[Text]              # names that hold a function, as they were written
+    history: Array[Text]
+    over: Bool
+
+# ---- reading: what did they type?
+
+# a line without its comment, and with every text in it emptied, so that only marks that count are left
+bare(line: Text) -> Text:
+    var out: Array[u8] = []
+    var inside = false
+    var skip = false
+    for b in bytes(line):
+        if skip: skip = false
+        else if inside:
+            if b == 92: skip = true
+            else if b == 34:
+                inside = false
+                add(out, b)
+        else:
+            if b == 35: break
+            if b == 34: inside = true
+            add(out, b)
+    Text.words(out)
+
+# how many brackets are still open
+openbrackets(text: Text) -> Int:
+    var n = 0
+    for b in bytes(text):
+        if b == 40 or b == 91 or b == 123: n += 1
+        if b == 41 or b == 93 or b == 125: n -= 1
+    n
+
+indented(line: Text) -> Bool = startswith(line, " ") or startswith(line, "\t")
+firstword(line: Text) -> Text:
+    var out: Array[u8] = []
+    for b in bytes(line):
+        if not ((b >= 97 and b <= 122) or (b >= 65 and b <= 90) or (b >= 48 and b <= 57) or b == 95 or b > 127): break
+        add(out, b)
+    Text.words(out)
+
+# is there more to come before this makes sense?
+unfinished(text: Text) -> Bool:
+    plain = for l in lines(text): bare(l)
+    if openbrackets(join(plain, "\n")) > 0: return true
+    if trim(last(plain)) == "": return false
+    end = trim(last(plain))
+    endswith(end, ":") or endswith(end, "=") or endswith(end, ",") or indented(last(plain))
+
+# what was pasted, cut where a new piece begins at the left edge
+pieces(text: Text) -> Array[Text]:
+    var found: Array[Text] = []
+    var now: Array[Text] = []
+    var deep = 0
+    for line in lines(text):
+        plain = bare(line)
+        word = firstword(plain)
+        goeson = deep > 0 or trim(plain) == "" or indented(plain) or word == "else" or word == "catch" or word == "finally" or startswith(plain, ")") or startswith(plain, "]") or startswith(plain, "\}")
+        if not goeson and size(now) > 0:
+            add(found, join(now, "\n"))
+            now = []
+        if size(now) > 0 or trim(plain) != "": add(now, line)
+        deep += openbrackets(plain)
+    if size(now) > 0: add(found, join(now, "\n"))
+    found
+
+# the part before the first = or : that is not in brackets. f(x: Int) = 2 * x gives f(x: Int)
+head(piece: Text) -> Text:
+    if trim(piece) == "": return ""
+    line = bytes(bare(first(lines(piece))))
+    var deep = 0
+    var passed = -1                # the second mark of a ==
+    for i in 0..<size(line):
+        b = line[i]
+        if i == passed: continue
+        if b == 61 and i + 1 < size(line) and line[i + 1] == 61:
+            passed = i + 1
+            continue
+        if b == 40 or b == 91 or b == 123: deep += 1
+        if b == 41 or b == 93 or b == 125: deep -= 1
+        if deep == 0 and (b == 58 or b == 61 or (b == 45 and i + 1 < size(line) and line[i + 1] == 62)):
+            return trim(Text.words(part(line, 0, i)))
+    trim(Text.words(line))
+
+wordsbefore = ["type", "concept", "claim", "use", "public", "open", "extend", "proven"]
+wordsafter = ["if", "while", "for", "match", "print", "try", "return", "var", "not", "copy"]
+defines(piece: Text) -> Bool:
+    word = firstword(piece)
+    if contains(wordsbefore, word): return true
+    if contains(wordsafter, word) or (word == "" and not startswith(piece, "(")): return false
+    h = head(piece)
+    h != trim(bare(first(lines(piece)))) and h != "" and endswith(split(h, " where ")[0], ")") and size(givennames(piece)) == 0
+
+# x = 5, var x = 5 and x: Int = 5 all give a name its value
+givenname(piece: Text) -> Text:
+    h = head(piece)
+    if h == "" or h == trim(bare(first(lines(piece)))): return ""
+    name = if startswith(h, "var "): trim(part(h, 4, size(h))) else: h
+    if firstword(name) == name and not contains(wordsafter, name): name else: ""
+
+# and (a, b) = f(x) gives two of them one
+givennames(piece: Text) -> Array[Text]:
+    h = head(piece)
+    if not startswith(h, "(") or not endswith(h, ")") or h == trim(bare(first(lines(piece)))): return []
+    names = map(t => trim(t), split(part(h, 1, size(h) - 1), ","))
+    if every(t => t != "" and firstword(t) == t, names): names else: []
+
+# ---- working it out
+
+type Answer = Fine(names: Array[Value]) or Refused(why: Text) or Stopped(why: Text)
+rest(xs: Array[Text]) -> Array[Text] = part(xs, 1, size(xs))
+readnames(got: Text) -> Array[Value]:        # the answer has one line for name. A ? says that it holds a function
+    for line in rest(lines(got)):
+        if startswith(line, "?"): Value(part(line, 1, size(line)), "")
+        else:
+            start = if startswith(line, "var "): 4 else: 0
+            at = find(line, ":") catch start
+            Value(part(line, start, at), line)
+changeable(v: Value) = startswith(v.source, "var ")
+placeless(text: Text) -> Text:             # the line number is ours, not theirs
+    t = part(text, 1, size(text))
+    if not startswith(t, "what you typed:"): return t
+    if try find(t, ": ", var i): part(t, i + 2, size(t)) else: t
+ask(s: Session, values: Array[Value], piece: Text) -> Answer:
+    sources = for v in values: v.source
+    program = join(join(join(s.definitions, sources), join(s.kept, [if piece == "": "pass()" else: piece, ""])), "\n")
+    got = host(0, "talk\nwhat you typed\n" + program)
+    if startswith(got, "F"): Fine(readnames(got))
+    else if startswith(got, "R"): Refused(placeless(got))
+    else: Stopped(placeless(got))
+
+keep(s: var Session, names: Array[Value], piece: Text):
+    name = givenname(piece)
+    var values = filter(v => v.source != "", names)
+    var again = name != "" and some(v => v.source == "" and v.name == name, names)
+    # what was kept is read back. What cannot be read back, such as a type that a package keeps to itself, is worked out again from what was typed
+    if name != "" and not again and some(v => v.name == name and contains(part(v.source, 0, min(size(v.source), 300)), "("), values):
+        match ask(s, values, ""):
+            Refused(why): again = true
+            else: pass()
+    if again:
+        values = filter(v => v.name != name, values)
+        s.kept = filter(k => givenname(k) != name, s.kept)
+        add(s.kept, piece)
+    s.values = reverse(values)
+known(s: Session, name: Text) = some(v => v.name == name, s.values) or some(k => givenname(k) == name, s.kept)
+
+tell(why: Text):                               # the message first, and the place under it in gray
+    parts = lines(why)
+    print(red(trim(parts[0])))
+    for p in rest(parts): print(gray(p))
+
+# functions and types, all at once, so that they may use each other. One with the same beginning takes the place of the old one
+learn(s: var Session, new: Array[Text]) -> Bool:
+    was = s.definitions
+    heads = for n in new: head(n)
+    s.definitions = join(filter(d => not contains(heads, head(d)), was), new)
+    match ask(s, s.values, ""):
+        Fine(names):
+            keep(var s, names, "")
+            return true
+        Refused(why): tell(why)
+        Stopped(why): tell(why)
+    s.definitions = was
+    false
+
+workout(s: var Session, piece: Text) -> Bool:
+    name = givenname(piece)
+    settled = not some(v => v.name == name and changeable(v), s.values)
+    if name != "" and known(s, name) and (settled or startswith(piece, "var ")):      # a name that stays as it is may still be given again, from the start
+        rest = filter(v => v.name != name, s.values)
+        kept = s.kept
+        s.kept = filter(v => givenname(v) != name, s.kept)
+        match ask(s, rest, piece):
+            Fine(names):
+                keep(var s, names, piece)
+                return true
+            Stopped(why):
+                s.kept = kept
+                tell(why)
+                return false
+            Refused(why):
+                s.kept = kept
+                if not contains(why, "I don't know '{name}'") and not contains(why, "working out '{name}' needs"):
+                    tell(why)
+                    return false
+    many = givennames(piece)
+    if some(n => known(s, n), many):
+        match ask(s, filter(v => not (v.name in many), s.values), piece):
+            Fine(names):
+                keep(var s, names, piece)
+                return true
+            else: pass()
+    var also = ""
+    if name == "":                             # if it has a value, they want to see it
+        match ask(s, s.values, "print({trim(piece)})"):
+            Fine(names):
+                keep(var s, names, piece)
+                return true
+            Stopped(why):
+                tell(why)
+                return false
+            Refused(why): also = why
+    match ask(s, s.values, piece):
+        Fine(names):
+            keep(var s, names, piece)
+            true
+        Refused(why):
+            tell(if contains(why, "and then never used") and also != "": also else: why)
+            false
+        Stopped(why):
+            tell(why)
+            false
+
+# ---- the conversation
+
+help = "Type or paste anything, and I'll work it out. Some things to try:\n\n    2 + 2\n    x = 20\n    x * 2 + 2\n    area(w, h) = w * h\n    area(3, 4)\n    for i in 1..3: print(i, i * i)\n\nAn empty line ends a function or a loop of several lines. A mistake costs nothing: everything you had is still there.\n\n    names     what you have made so far\n    forget    start again with a clean page\n    bye       close\n\ndocs/cheat-sheet.md shows the whole language on one page."
+hello = "Hello, I'm Lily. Type or paste something, and I'll work it out. help gives ideas, bye closes.\n"
+
+listen(s: var Session) -> Text:                # the next thing to work out, which may take several lines
+    var heard = ""
+    while true:
+        match editline(if heard == "": "> " else: ". ", s.history):
+            Over:
+                s.over = true
+                return heard
+            Dropped: heard = ""
+            Typed(line):
+                if trim(line) != "" and (size(s.history) == 0 or last(s.history) != line) and not contains(line, "\n"): add(s.history, line)
+                if heard != "" or trim(line) != "":
+                    heard = heard + line + "\n"
+                    if not typedwithin(0.02) and not unfinished(heard): return heard
+
+shownames(s: Session):
+    if size(s.definitions) + size(s.values) + size(s.kept) == 0: print("Nothing yet.")
+    for d in s.definitions: print(head(d))
+    for v in s.values: print(if contains(v.source, " = @long("): "{split(v.source, " = ")[0]} = (a long value)" else if size(v.source) > 100: part(v.source, 0, 97) + "..." else: v.source)
+    for k in s.kept: print(first(lines(k)))
+
+var s = Session([], [], [], [], false)
+if iskeyboard(): print(hello)
+while not s.over:
+    heard = listen(var s)
+    word = trim(heard)
+    if word != "" and known(s, word): workout(var s, word)
+    else if word == "help": print(help)
+    else if word == "names": shownames(s)
+    else if word == "forget":
+        s = Session([], [], [], s.history, false)
+        print("A clean page.")
+    else if word == "bye" or word == "exit" or word == "quit":
+        print("Bye for now.")
+        break
+    else:
+        everypiece = pieces(heard)
+        new = filter(p => defines(p), everypiece)
+        if size(new) == 0 or learn(var s, new):
+            for p in filter(q => not defines(q), everypiece):
+                if not workout(var s, p): break

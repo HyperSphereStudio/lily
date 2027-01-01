@@ -1,0 +1,137 @@
+# Definitions: Windows. Texts go over as 16-bit units with a zero at the end, which is what wide(text) in foreign.lil makes.
+
+use foreign
+
+public INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF      # INVALID_HANDLE_VALUE
+public STD_INPUT_HANDLE = -10
+public STD_OUTPUT_HANDLE = -11
+public FILE_ATTRIBUTE_REPARSE_POINT = 0x400     # a link, or something like it
+public INVALID_FILE_ATTRIBUTES = 0xFFFFFFFF
+public ENABLE_VIRTUAL_TERMINAL_PROCESSING = 4
+public STARTF_USESTDHANDLES = 0x100
+public HANDLE_FLAG_INHERIT = 1
+public INFINITE = 0xFFFFFFFF
+
+public type FileTime:                           # FILETIME: steps of 100 ns since the year 1601
+    low: u32
+    high: u32
+public type FindData:                           # WIN32_FIND_DATAW
+    attributes: u32
+    created: FileTime
+    read: FileTime
+    written: FileTime
+    sizehigh: u32
+    sizelow: u32
+    reserved: Array[u32, 2]
+    name: Array[u16, 260]
+    shortname: Array[u16, 14]
+public type SystemInfo:                         # SYSTEM_INFO
+    kind: u16
+    reserved: u16
+    pagesize: u32
+    lowest: Address
+    highest: Address
+    mask: Size
+    processors: u32
+    processor: u32
+    granularity: u32
+    level: u16
+    revision: u16
+public type MemoryStatus:                       # MEMORYSTATUSEX
+    length: u32
+    load: u32
+    total: u64
+    available: u64
+    totalpage: u64
+    availablepage: u64
+    totalvirtual: u64
+    availablevirtual: u64
+    extended: u64
+public type SecurityAttributes:                 # SECURITY_ATTRIBUTES
+    length: u32
+    descriptor: Address
+    inherit: i32
+public type StartupInfo:                        # STARTUPINFOW
+    length: u32
+    reserved: Address
+    desktop: Address
+    title: Address
+    place: Array[u32, 7]
+    flags: u32
+    show: u16
+    more: u16
+    data: Address
+    input: Address
+    output: Address
+    errors: Address
+public type ProcessInformation:                 # PROCESS_INFORMATION
+    process: Address
+    thread: Address
+    processid: u32
+    threadid: u32
+public type Coordinates:                        # COORD
+    x: i16
+    y: i16
+public type ScreenInfo:                         # CONSOLE_SCREEN_BUFFER_INFO
+    size: Coordinates
+    cursor: Coordinates
+    attributes: u16
+    window: Array[i16, 4]                       # left, top, right, bottom
+    largest: Coordinates
+public type InputRecord:                        # INPUT_RECORD, as it is for a key
+    kind: u16
+    down: i32
+    repeat: u16
+    key: u16
+    scan: u16
+    letter: u16
+    control: u32
+
+public library c:                               # the C library of Windows has a wide form of each of these
+    _wfopen(name: Array[u16], mode: Array[u16]) -> Address
+    _wremove(name: Array[u16]) -> i32
+    _wrename(from: Array[u16], to: Array[u16]) -> i32
+    _wmkdir(name: Array[u16]) -> i32
+    _wrmdir(name: Array[u16]) -> i32
+    _write(file: i32, from: Array[u8], count: u32) -> i32
+
+public library kernel32:
+    # files and folders
+    FindFirstFileW(name: Array[u16], to: var FindData) -> Address
+    FindNextFileW(search: Address, to: var FindData) -> i32
+    FindClose(search: Address) -> i32
+    GetFileAttributesW(name: Array[u16]) -> u32
+    ReadFile(file: Address, to: var Array[u8], count: u32, got: var u32, overlapped: Address) -> i32
+    CloseHandle(handle: Address) -> i32
+    GetCurrentDirectoryW(room: u32, to: var Array[u16]) -> u32
+    SetCurrentDirectoryW(name: Array[u16]) -> i32
+    GetTempPathW(room: u32, to: var Array[u16]) -> u32
+    # programs
+    CreatePipe(read: var Address, write: var Address, security: var SecurityAttributes, room: u32) -> i32
+    SetHandleInformation(handle: Address, mask: u32, flags: u32) -> i32
+    CreateProcessW(name: Address, line: var Array[u16], process: Address, thread: Address, inherit: i32, flags: u32, environment: Address, folder: Address, start: var StartupInfo, made: var ProcessInformation) -> i32
+    WaitForSingleObject(handle: Address, milliseconds: u32) -> u32
+    GetExitCodeProcess(process: Address, code: var u32) -> i32
+    GetCurrentProcessId() -> u32
+    # the computer
+    GetNativeSystemInfo(to: var SystemInfo)
+    GlobalMemoryStatusEx(to: var MemoryStatus) -> i32
+    GetComputerNameW(to: var Array[u16], room: var u32) -> i32
+    SetEnvironmentVariableW(name: Array[u16], value: Array[u16]) -> i32
+    GetEnvironmentVariableW(name: Array[u16], to: var Array[u16], room: u32) -> u32
+    # time
+    GetSystemTimeAsFileTime(to: var FileTime)
+    QueryPerformanceCounter(to: var i64) -> i32
+    QueryPerformanceFrequency(to: var i64) -> i32
+    GetTickCount64() -> u64
+    Sleep(milliseconds: u32)
+    # the terminal
+    GetStdHandle(which: i32) -> Address
+    GetFileType(file: Address) -> u32
+    GetConsoleMode(console: Address, mode: var u32) -> i32
+    SetConsoleMode(console: Address, mode: u32) -> i32
+    ReadConsoleW(console: Address, to: var Array[u16], count: u32, got: var u32, control: Address) -> i32
+    PeekConsoleInputW(console: Address, to: var Array[InputRecord], count: u32, got: var u32) -> i32
+    ReadConsoleInputW(console: Address, to: var Array[InputRecord], count: u32, got: var u32) -> i32
+    PeekNamedPipe(pipe: Address, to: Address, count: u32, got: Address, there: var u32, left: Address) -> i32
+    GetConsoleScreenBufferInfo(console: Address, to: var ScreenInfo) -> i32

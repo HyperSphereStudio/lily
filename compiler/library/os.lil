@@ -1,0 +1,263 @@
+# The operating system: time, programs, settings, and what kind of computer this is. The same on Linux, macOS and Windows.
+#
+#     print(processors(), hostname(), home())
+#     done = try run(["git", "status", "--short"])
+#     print(done.output)
+#     start = ticks()
+#     ...
+#     print("that took {fixed(ticks() - start, 3)} seconds")
+#
+# It has three layers:
+#     1. what is there     libc.lil, posix.lil, linux.lil, macos.lil and windows.lil: numbers, structs and functions, and nothing else
+#     2. the contract      the concept System below: what a computer with an operating system can do
+#     3. the systems       for each of them, how it does that, in terms of layer 1
+# For a new system, write its definitions, add it to layer 3, and the compiler says what is missing. See docs/os.md.
+# A package may use this only if its user approved it with --allow=foreign, because who can start programs can do anything.
+
+use foreign, libc, posix, linux, macos, windows
+
+# ---- 2. the contract
+concept System:
+    now(on: System) -> Real                     # seconds since the beginning of 1970, in UTC
+    ticks(on: System) -> Real                   # seconds since some moment, for measuring. It never goes back
+    sleep(on: System, seconds: Real) -> nothing
+    processors(on: System) -> Int               # how many things this computer can do at once
+    memorysize(on: System) -> Int               # in bytes
+    pagesize(on: System) -> Int
+    hostname(on: System) -> Text
+    processid(on: System) -> Int
+    setting(on: System, name: Text) -> Text?    # a variable of the environment, such as PATH
+    change(on: System, name: Text, value: Text) -> Bool
+    workingfolder(on: System) -> Text
+    enter(on: System, folder: Text) -> Bool
+    home(on: System) -> Text
+    temporary(on: System) -> Text
+    start(on: System, command: Array[Text]) -> Finished or NoProgram
+
+public type Linux
+public type MacOS
+public type Windows
+type Posix = Linux or MacOS
+public type Known = Linux or MacOS or Windows
+claim System[Linux]
+claim System[MacOS]
+claim System[Windows]
+
+public here() -> Known:                             # the one that this program runs on
+    name = host(1)
+    check(name != "bare", "there is no operating system here")
+    if name == "windows": Windows else if name == "macos": MacOS else: Linux
+public iswindows() -> Bool = host(1) == "windows"
+public ismacos() -> Bool = host(1) == "macos"
+public islinux() -> Bool = host(1) == "linux"
+public isposix() -> Bool = ismacos() or islinux()
+
+# ---- what programs use
+public now() -> Real = now(here())
+public ticks() -> Real = ticks(here())
+public sleep(seconds: Real): if seconds > 0.0: sleep(here(), seconds)
+public processors() -> Int = processors(here())
+public memorysize() -> Int = memorysize(here())
+public pagesize() -> Int = pagesize(here())
+public hostname() -> Text = hostname(here())
+public processid() -> Int = processid(here())
+public setting(name: Text) -> Text?:
+    if not plain(name): return none
+    setting(here(), name)
+public set(name: Text, value: Text):            # for this program, and for those it starts
+    check(plain(name) and not contains(name, "="), "'{name}' cannot be the name of a setting")
+    check(value == "" or plain(value), "a setting cannot have a zero byte in it")
+    check(change(here(), name, value), "I could not set '{name}'")
+public workingfolder() -> Text = workingfolder(here())
+public enter(folder: Text) -> Bool = plain(folder) and enter(here(), folder)      # makes it the working folder. false if that is not possible
+public home() -> Text = home(here())            # the folder of the person who started this
+public temporary() -> Text = temporary(here())  # a folder for files that nobody needs tomorrow
+public exit(code: Int):                         # ends the program at once. 0 means that all is well
+    c.exit(i32(code))
+    pass()
+
+public type Finished:
+    code: Int                                   # 0 if the program says that all is well
+    output: Text                                # what it printed. Its messages go to the place for messages
+public type NoProgram:
+    name: Text
+    why: Text
+# Starts a program, waits for it and gives what it printed. Each text arrives as exactly one value, whatever is in it: no shell reads it.
+public run(command: Array[Text]) -> Finished or NoProgram:
+    if size(command) == 0: return NoProgram("", "there is no program to start")
+    for word in command: if contains(bytes(word), u8(0)): return NoProgram(command[0], "a zero byte would end '{word}' early")
+    if command[0] == "": return NoProgram("", "a program needs a name")
+    try start(here(), command)
+
+plain(t: Text) = t != "" and not contains(bytes(t), u8(0))
+
+# ---- 3. Linux, macOS and their relatives
+clock(id: Int) -> Real:
+    var t = TimeSpec(Long(0), Long(0))
+    check(c.clock_gettime(i32(id), var t) == 0, "this computer has no such clock")
+    Real(t.seconds.value) + Real(t.nanoseconds.value) / 1.0e9
+now(on: Posix) -> Real = clock(posix.CLOCK_REALTIME)
+ticks(on: Linux) -> Real = clock(linux.CLOCK_MONOTONIC)
+ticks(on: MacOS) -> Real = clock(macos.CLOCK_MONOTONIC)
+sleep(on: Posix, seconds: Real):
+    whole = Int(floor(seconds))
+    c.nanosleep([TimeSpec(Long(whole), Long(Int(floor((seconds - Real(whole)) * 1.0e9))))], nowhere)
+    pass()
+processors(on: Linux) -> Int = max(1, Int(c.sysconf(linux.SC_NPROCESSORS)))
+processors(on: MacOS) -> Int = max(1, Int(c.sysconf(macos.SC_NPROCESSORS)))
+pagesize(on: Linux) -> Int = Int(c.sysconf(linux.SC_PAGESIZE))
+pagesize(on: MacOS) -> Int = Int(c.sysconf(macos.SC_PAGESIZE))
+memorysize(on: Linux) -> Int = Int(c.sysconf(linux.SC_PHYS_PAGES)) * pagesize(on)
+memorysize(on: MacOS) -> Int:
+    var raw = filled(8, u8(0))
+    var room = Size(8)
+    if c.sysctlbyname("hw.memsize", var raw, var room, nowhere, 0) != 0: return 0
+    read(Int, raw) catch 0
+hostname(on: Posix) -> Text:
+    var raw = filled(256, u8(0))
+    if c.gethostname(var raw, 255) != 0: "" else: untilzero(raw)
+processid(on: Posix) -> Int = Int(c.getpid())
+setting(on: Posix, name: Text) -> Text? = c.getenv(name)
+change(on: Posix, name: Text, value: Text) -> Bool = c.setenv(name, value, 1) == 0
+workingfolder(on: Posix) -> Text:
+    var raw = filled(4096, u8(0))
+    if exists(c.getcwd(var raw, 4096)): untilzero(raw) else: "."
+enter(on: Posix, folder: Text) -> Bool = c.chdir(folder) == 0
+home(on: Posix) -> Text = setting(on, "HOME") catch "/"
+temporary(on: Posix) -> Text = setting(on, "TMPDIR") catch "/tmp"
+
+# what a program prints arrives through a pipe. A second pipe closes by itself when the program starts, and says why if it does not
+start(on: Posix, command: Array[Text]) -> Finished or NoProgram:
+    var output = [i32(0), i32(0)]
+    var trouble = [i32(0), i32(0)]
+    if c.pipe(var output) != 0: return NoProgram(command[0], whynot())
+    if c.pipe(var trouble) != 0:
+        why = whynot()
+        closeall(output)
+        return NoProgram(command[0], why)
+    for file in join(output, trouble): c.fcntl(file, posix.F_SETFD, posix.FD_CLOEXEC)
+    words = clist(command)
+    child = c.fork()
+    if child == 0:                              # from here on there are two of this program, and this is the new one
+        c.dup2(output[1], posix.STDOUT)
+        c.execvp(command[0], words)
+        c.write(trouble[1], bytes(whynot()), size(bytes(whynot())))
+        c._exit(127)
+    why = if child < 0: whynot() else: ""
+    c.close(output[1])
+    c.close(trouble[1])
+    freelist(words, size(command))
+    failed = if child < 0: why else: Text.words(everything(trouble[0]))
+    said: Array[u8] = if failed == "": everything(output[0]) else: []
+    c.close(output[0])
+    c.close(trouble[0])
+    var status: i32 = 0
+    if child > 0: c.waitpid(child, var status, 0)
+    if failed != "": return NoProgram(command[0], failed)
+    ended = Int(status) % 128                   # the signal that ended it, or 0
+    Finished(if ended == 0: Int(status) / 256 % 256 else: 128 + ended, Text.words(said))
+closeall(files: Array[i32]): for file in files: c.close(file)
+everything(file: i32) -> Array[u8]:             # until the other end is closed
+    var found: Array[u8] = []
+    while true:
+        var piece = filled(65536, u8(0))
+        n = Int(c.read(file, var piece, size(piece)))
+        if n < 1: break
+        found = join(found, piece[0..<n])
+    found
+clist(texts: Array[Text]) -> Address:           # char *list[], with a zero at the end
+    width = sizeof(Address)
+    list = memory((size(texts) + 1) * width)
+    for (i, t) in numbered(texts):
+        at = memory(size(bytes(t)) + 1)
+        write(bytes(t), at)
+        write(at, after(list, i * width))
+    list
+freelist(list: Address, n: Int):
+    for i in 0..<n: free(read(Address, after(list, i * sizeof(Address))) catch nowhere)
+    free(list)
+
+# ---- 3. Windows
+now(on: Windows) -> Real:
+    var t = FileTime(0, 0)
+    kernel32.GetSystemTimeAsFileTime(var t)
+    (Real(t.high) * 4294967296.0 + Real(t.low)) / 1.0e7 - 11644473600.0
+ticks(on: Windows) -> Real:
+    var n: i64 = 0
+    var each: i64 = 1
+    kernel32.QueryPerformanceCounter(var n)
+    kernel32.QueryPerformanceFrequency(var each)
+    Real(n / each) + Real(n % each) / Real(each)
+sleep(on: Windows, seconds: Real): kernel32.Sleep(u32(min(floor(seconds * 1000.0) + 1.0, 4.0e9)))
+systeminfo() -> SystemInfo:
+    var i = SystemInfo(0, 0, 0, nowhere, nowhere, Size(0), 0, 0, 0, 0, 0)
+    kernel32.GetNativeSystemInfo(var i)
+    i
+processors(on: Windows) -> Int = max(1, Int(systeminfo().processors))
+pagesize(on: Windows) -> Int = Int(systeminfo().pagesize)
+memorysize(on: Windows) -> Int:
+    var m = MemoryStatus(u32(sizeof(MemoryStatus)), 0, 0, 0, 0, 0, 0, 0, 0)
+    if kernel32.GlobalMemoryStatusEx(var m) == 0: 0 else: Int(m.total)
+hostname(on: Windows) -> Text:
+    var raw = filled(256, u16(0))
+    var room: u32 = 256
+    if kernel32.GetComputerNameW(var raw, var room) == 0: "" else: read(Text, raw)
+processid(on: Windows) -> Int = Int(kernel32.GetCurrentProcessId())
+setting(on: Windows, name: Text) -> Text?:
+    var raw = filled(32768, u16(0))
+    if kernel32.GetEnvironmentVariableW(wide(name), var raw, 32768) == 0: none else: read(Text, raw)
+change(on: Windows, name: Text, value: Text) -> Bool = kernel32.SetEnvironmentVariableW(wide(name), wide(value)) != 0
+workingfolder(on: Windows) -> Text:
+    var raw = filled(32768, u16(0))
+    if kernel32.GetCurrentDirectoryW(32768, var raw) == 0: "." else: read(Text, raw)
+enter(on: Windows, folder: Text) -> Bool = kernel32.SetCurrentDirectoryW(wide(folder)) != 0
+home(on: Windows) -> Text = setting(on, "USERPROFILE") catch "C:\\"
+temporary(on: Windows) -> Text:
+    var raw = filled(32768, u16(0))
+    if kernel32.GetTempPathW(32768, var raw) == 0: "." else: read(Text, raw)
+start(on: Windows, command: Array[Text]) -> Finished or NoProgram:
+    name = command[0]
+    if script(name): return NoProgram(name, "a .bat or .cmd file goes through a shell, which would read the values as commands")
+    var ours = nowhere
+    var theirs = nowhere
+    var shared = SecurityAttributes(u32(sizeof(SecurityAttributes)), nowhere, 1)
+    if kernel32.CreatePipe(var ours, var theirs, var shared, 0) == 0: return NoProgram(name, whynot())
+    kernel32.SetHandleInformation(ours, windows.HANDLE_FLAG_INHERIT, 0)
+    var info = StartupInfo(u32(sizeof(StartupInfo)), nowhere, nowhere, nowhere, filled(7, u32(0)), windows.STARTF_USESTDHANDLES, 0, 0, nowhere, kernel32.GetStdHandle(-10), theirs, kernel32.GetStdHandle(-12))
+    var made = ProcessInformation(nowhere, nowhere, 0, 0)
+    var line = wide(join(for word in command: quoted(word), " "))
+    ok = kernel32.CreateProcessW(nowhere, var line, nowhere, nowhere, 1, 0, nowhere, nowhere, var info, var made) != 0
+    why = if ok: "" else: whynot()
+    kernel32.CloseHandle(theirs)
+    if not ok:
+        kernel32.CloseHandle(ours)
+        return NoProgram(name, why)
+    var said: Array[u8] = []
+    while true:
+        var piece = filled(65536, u8(0))
+        var n: u32 = 0
+        if kernel32.ReadFile(ours, var piece, 65536, var n, nowhere) == 0 or n == 0: break
+        said = join(said, piece[0..<Int(n)])
+    kernel32.WaitForSingleObject(made.process, windows.INFINITE)
+    var code: u32 = 0
+    kernel32.GetExitCodeProcess(made.process, var code)
+    for h in [ours, made.process, made.thread]: kernel32.CloseHandle(h)
+    Finished(Int(code), Text.words(said))
+script(name: Text) -> Bool:                     # Windows ignores dots and spaces at the end, and whether letters are capital
+    parts = letters(name)
+    var n = size(parts)
+    while n > 0 and (parts[n - 1] == "." or parts[n - 1] == " "): n -= 1
+    end = lowered(join(parts[max(n - 4, 0)..<n], ""))
+    end == ".bat" or end == ".cmd"
+lowered(t: Text) -> Text = join(for l in letters(t): if l >= "A" and l <= "Z": letter(point(l) + 32) else: l, "")
+# Windows hands over one line, and each program takes it apart. This is the rule that programs made with the C library follow
+quoted(word: Text) -> Text:
+    if word != "" and not some(l => l in [" ", "\t", "\n", "\x0b", "\""], letters(word)): return word
+    var out = "\""
+    var slashes = 0
+    for l in letters(word):
+        if l == "\\": slashes += 1
+        else:
+            out += repeated("\\", if l == "\"": 2 * slashes + 1 else: slashes) + l
+            slashes = 0
+    out + repeated("\\", 2 * slashes) + "\""

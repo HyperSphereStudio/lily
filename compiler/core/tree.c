@@ -1,0 +1,180 @@
+#include "syntax.h"
+#include <string.h>
+#define X(a, b) b,
+const char *const node_name[N_COUNT] = {NODE_KINDS(X)};
+#undef X
+
+static void deepen(Ly *ly, Node *n, const Node *kid) {
+    if (kid && kid->depth >= n->depth) n->depth = kid->depth + 1;
+    if (n->depth > LILY_DEEPEST)
+        ly_fail(ly, n->line, n->col,
+                "this is nested deeper than I can follow; giving a part of it its own name will help");
+}
+Node *node_new(Ly *ly, NodeKind k, int line, int col, int n, ...) {
+    Node *x = arena_get(ly->arena, sizeof *x);
+    x->kind = k;
+    x->line = line;
+    x->col = col;
+    if (n) {
+        x->kid = arena_get(ly->arena, (size_t)n * sizeof(Node *));
+        x->n = x->cap = n;
+    }
+    va_list v;
+    va_start(v, n);
+    for (int i = 0; i < n; i++) {
+        x->kid[i] = va_arg(v, Node *);
+        if (!x->kid[i]) x->kid[i] = node_new(ly, N_NONE, line, col, 0);
+        deepen(ly, x, x->kid[i]);
+    }
+    va_end(v);
+    return x;
+}
+Node *node_str(Ly *ly, const char *text, int line, int col) {
+    Node *x = node_new(ly, N_STR, line, col, 0);
+    x->text = symbol(ly, text);
+    return x;
+}
+void node_add(Ly *ly, Node *list, Node *kid) {
+    PUSH(ly->arena, list->kid, list->n, list->cap, kid);
+    deepen(ly, list, kid);
+}
+
+void node_dump(Buf *b, const Node *n) {
+    if (n->kind == N_NONE) {
+        buf_add(b, "~", 1);
+        return;
+    }
+    if (n->kind == N_STR) {
+        buf_fmt(b, "'%s'", n->text);
+        return;
+    }
+    buf_add(b, n->kind == N_LIST ? "[" : "(", 1);
+    if (n->kind != N_LIST && n->kind != N_PAIR) buf_fmt(b, "%s", node_name[n->kind]);
+    for (int i = 0; i < n->n; i++) {
+        if (i || (n->kind != N_LIST && n->kind != N_PAIR)) buf_add(b, " ", 1);
+        node_dump(b, n->kid[i]);
+    }
+    buf_add(b, n->kind == N_LIST ? "]" : ")", 1);
+}
+static void list(Buf *b, const Node *l) {
+    for (int i = 0; i < l->n; i++) {
+        if (i) buf_fmt(b, ", ");
+        node_show(b, l->kid[i]);
+    }
+}
+static void wrap(Buf *b, const Node *n) {
+    switch (n->kind) {
+    case N_NAME:
+    case N_NUM:
+    case N_TEXT:
+    case N_CONST:
+    case N_CALL:
+    case N_INDEX:
+    case N_FIELD:
+    case N_ARRAY:
+    case N_TUPLE:
+    case N_QUANTITY:
+    case N_ROW_FIELD: node_show(b, n); return;
+    default:
+        buf_fmt(b, "(");
+        node_show(b, n);
+        buf_fmt(b, ")");
+    }
+}
+void node_show(Buf *b, const Node *n) {
+    switch (n->kind) {
+    case N_STR: buf_fmt(b, "%s", n->text); break;
+    case N_NAME:
+    case N_NUM:
+    case N_TEXT:
+    case N_CONST:
+    case N_OPERATOR: buf_fmt(b, "%s", n->kid[0]->text); break;
+    case N_ROW_FIELD: buf_fmt(b, ".%s", n->kid[0]->text); break;
+    case N_NAMED:
+        buf_fmt(b, "%s: ", n->kid[0]->text);
+        node_show(b, n->kid[1]);
+        break;
+    case N_QUANTITY:
+        buf_fmt(b, "%s [", n->kid[0]->text);
+        node_show(b, n->kid[1]);
+        buf_fmt(b, "]");
+        break;
+    case N_TUPLE:
+        buf_fmt(b, "(");
+        list(b, n->kid[0]);
+        buf_fmt(b, n->kid[0]->n == 1 ? ",)" : ")");
+        break;
+    case N_ARRAY:
+        buf_fmt(b, "[");
+        list(b, n->kid[0]);
+        buf_fmt(b, "]");
+        break;
+    case N_CALL:
+        wrap(b, n->kid[0]);
+        buf_fmt(b, "(");
+        list(b, n->kid[1]);
+        buf_fmt(b, ")");
+        break;
+    case N_INDEX:
+        wrap(b, n->kid[0]);
+        buf_fmt(b, "[");
+        list(b, n->kid[1]);
+        buf_fmt(b, "]");
+        break;
+    case N_FIELD:
+        wrap(b, n->kid[0]);
+        buf_fmt(b, ".%s", n->kid[1]->text);
+        break;
+    case N_MAYBE:
+        wrap(b, n->kid[0]);
+        buf_fmt(b, "?");
+        break;
+    case N_BINARY:
+        wrap(b, n->kid[1]);
+        buf_fmt(b, " %s ", n->kid[0]->text);
+        wrap(b, n->kid[2]);
+        break;
+    case N_ARROW:
+        wrap(b, n->kid[0]);
+        buf_fmt(b, " -> ");
+        wrap(b, n->kid[1]);
+        break;
+    case N_UNARY:
+        buf_fmt(b, "%s%s", n->kid[0]->text, n->kid[0]->text[0] == '-' ? "" : " ");
+        wrap(b, n->kid[1]);
+        break;
+    case N_NOT:
+        buf_fmt(b, "not ");
+        wrap(b, n->kid[0]);
+        break;
+    case N_COMPARE:
+        wrap(b, n->kid[1]->kid[0]);
+        for (int i = 0; i < n->kid[0]->n; i++) {
+            buf_fmt(b, " %s ", n->kid[0]->kid[i]->text);
+            wrap(b, n->kid[1]->kid[i + 1]);
+        }
+        break;
+    case N_EXPR: node_show(b, n->kid[0]); break;
+    case N_FOR:
+    case N_FOR_ALL: {
+        const Node *g = n->kid[0], *body = n->kid[1]->kid[0];
+        buf_fmt(b, "%s ", node_name[n->kind]);
+        for (int i = 0; i < g->n; i++) {
+            if (i) buf_fmt(b, ", ");
+            list(b, g->kid[i]->kid[0]);
+            if (g->kid[i]->kid[1]->kind != N_NONE) {
+                buf_fmt(b, " in ");
+                node_show(b, g->kid[i]->kid[1]);
+            }
+        }
+        buf_fmt(b, " { ");
+        for (int i = 0; i < body->n; i++) {
+            if (i) buf_fmt(b, "; ");
+            node_show(b, body->kid[i]);
+        }
+        buf_fmt(b, " }");
+        break;
+    }
+    default: buf_fmt(b, "%s ...", node_name[n->kind]);
+    }
+}

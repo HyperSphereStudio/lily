@@ -1,0 +1,4 @@
+use data, plot
+
+runs = read_csv("runs.csv")
+runs |> filter(.temp > 300 K) |> group(.sample) |> mean(.yield) |> plot.bar

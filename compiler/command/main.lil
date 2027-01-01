@@ -1,0 +1,127 @@
+# The command `lily`. What is typed after it comes in here, and everything Lily says about it is said here.
+# Only the work itself is asked of the C around it: host(0, ...) reads, checks and runs a program.
+
+use files
+
+# ---- modules. Each one that was built into this Lily can bring a command, with a program of its own in Lily
+type Extra:
+    command: Text
+    script: Text
+    about: Text
+extras() -> Array[Extra] = for l in filter(x => x != "", split(host(5), "\n")): extra(split(l, "\t"))
+extra(words: Array[Text]) -> Extra = Extra(words[0], words[1], words[2])
+added() -> Text:                                # what they say about themselves, for help
+    found = extras()
+    if size(found) == 0: return ""
+    "from modules:\n" + join(for e in found: "  lily {e.command} FILE{repeated(" ", max(1, 9 - size(e.command)))}{e.about}\n", "") + "\n"
+knownmodules = [Extra("export", "export-c", "writing C for other programs to call")]      # known, but not in here
+
+help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nYour first program can be one line:  print(\"hello\")\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
+
+# what was typed may hold characters that a terminal obeys
+visible(t: Text) -> Text = read(Text, for b in bytes(t): if (b < 32 and b != 10) or b == 127: u8(63) else: b) catch "?"
+refuse(why: Text) -> Int:
+    warn("lily: " + visible(why))
+    2
+ask(work: Text, name: Text, program: Text) -> Text = host(0, "{work}\n{name}\n{program}")
+afterletter(t: Text) -> Text:
+    at = find(b => b == 10, bytes(t)) catch size(bytes(t)) - 1
+    Text.words(part(bytes(t), at + 1, size(bytes(t))))
+reason(t: Text) -> Text = Text.words(part(bytes(t), 1, size(bytes(t))))
+endless(t: Text) -> Text = if endswith(t, "\n"): Text.words(part(bytes(t), 0, size(bytes(t)) - 1)) else: t
+tell(t: Text): if t != "": warn(endless(t))
+showanswer(t: Text): if t != "": print(endless(t))
+
+programin(name: Text) -> Text or NoFile:
+    match read(Text, File(name)):
+        NoFile(n, why):
+            if exists(File(name + ".lil")): NoFile(n, "I can't find a file '{name}' here. Did you mean '{name}.lil'?")
+            else if exists(File(name)): NoFile(n, "I can't open '{name}': {why}")
+            else if contains(why, "o such file") or contains(why, "annot find the") or contains(why, "ile not found"): NoFile(n, "I can't find a file '{name}' here; is the name right, and is this the right folder?")
+            else: NoFile(n, "I can't open '{name}': {why}")
+        t: t
+
+tree(names: Array[Text]) -> Int:
+    for name in names:
+        match programin(name):
+            NoFile(n, why):
+                refuse(why)
+                return 1
+            program:
+                got = ask("tree", name, program)
+                if startswith(got, "F"): print(afterletter(got))
+                else if size(names) == 1:
+                    tell(afterletter(got))
+                    return 1
+                else: print("ERR {reason(first(lines(got)))}")
+    0
+
+tested(got: Text):
+    numbers = split(afterletter(got), " ")
+    n = read(Int, numbers[0]) catch 0
+    bad = read(Int, numbers[1]) catch 0
+    if bad > 0: print("{n - bad} of {n} tests passed; the lines above say where to look")
+    else if n == 1: print("your test passed. Nice work.")
+    else if n > 1: print("all {n} tests passed. Nice work.")
+    else if numbers[2] == "0": print("there is nothing to test here yet. A function whose name starts with test is all it takes, such as testarea().")
+
+workon(what: Text, name: Text) -> Int:
+    match programin(name):
+        NoFile(n, why):
+            refuse(why)
+            1
+        program:
+            got = ask(what, name, program)
+            if not startswith(got, "F"):
+                tell(reason(got))
+                return 1
+            if what == "check":
+                tell(afterletter(got))
+                print("{visible(name)} looks good")
+            if what == "core": showanswer(afterletter(got))
+            if what == "test":
+                tested(got)
+                if split(afterletter(got), " ")[1] != "0": return 1
+            0
+
+# lily trust NAME HASH --allow=print --version=1.2
+trust(words: Array[Text]) -> Int:
+    var allow: Array[Text] = []
+    var version = "unnamed"
+    for w in part(words, 3, size(words)):
+        power = replace(w, "--allow=", "")
+        if startswith(w, "--allow=") and contains(["print", "terminal", "files", "foreign"], power): add(allow, power)
+        else if startswith(w, "--version="): version = replace(w, "--version=", "")
+        else: return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
+    packages(ask("trust", words[1], "{words[2]}\n{join(allow, " ")}\n{version}"))
+packages(got: Text) -> Int:
+    if startswith(got, "F"): 0
+    else:
+        tell(reason(got))
+        1
+ownpart(name: Text) -> Int = packages(ask("own", name, ""))
+
+nothere(what: Text) -> Int:
+    if try find(e => e.command == what, knownmodules, var i): refuse("{knownmodules[i].about} is the work of the module {knownmodules[i].script}, which is not in this Lily. To add it, build Lily with  make MODULES=\"interpreter {knownmodules[i].script}\"")
+    else: refuse("I don't know '{what}'; lily help lists what I can do")
+
+lily(words: Array[Text]) -> Int:
+    if size(words) == 0: return ownpart("repl")
+    what = words[0]
+    n = size(words)
+    if what == "help" or what == "--help" or what == "-h":
+        print(help())
+        return 0
+    if what == "look" and n == 2: return packages(ask("look", words[1], ""))
+    if what == "trust" and n >= 3: return trust(words)
+    if not contains(["run", "check", "core", "tree", "test"], what) and not some(e => e.command == what, extras()): return nothere(what)
+    if n < 2: return refuse("which file? For example: lily {what} hello.lil")
+    for w in part(words, 1, n): if startswith(w, "-"): return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
+    if what == "tree": return tree(part(words, 1, n))
+    if n > 2: return refuse("I don't know what to do with '{words[2]}' here; lily help lists what I can do")
+    if try find(e => e.command == what, extras(), var i): ownpart(extras()[i].script)
+    else: workon(what, words[1])
+
+typed = host(2)
+code = lily(filter(w => w != "", split(typed, "\n")))
+host(3, "{code}")

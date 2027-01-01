@@ -1,0 +1,85 @@
+# Curves through and near points
+use linear, polynomials
+# the value at x on straight lines between the points. xs must go up; outside, the nearest line goes on
+public interpolate(xs: Array[Real], ys: Array[Real], x: Real) -> Real:
+    check(size(xs) == size(ys) and size(xs) >= 2, "give at least 2 points")
+    i = clamp(search(xs, x) - 1, 0, size(xs) - 2)
+    ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i])
+# on a grid of any number of dimensions, at a position between whole numbers
+public interpolate(g: Grid[Real], at: Array[Real]) -> Real:
+    n = size(g.shape)
+    check(size(at) == n, "give a position in every dimension")
+    base = for d in 0..<n: clamp(Int(floor(at[d])), 0, max(g.shape[d] - 2, 0))
+    var corners = 1
+    for n times: corners *= 2
+    var total = 0.0
+    for k in 0..<corners:
+        var factor = 1.0
+        var left = k
+        var place = 0
+        var step = 1
+        for d in 0..<n:
+            up = left % 2
+            left /= 2
+            t = at[d] - Real(base[d])
+            factor *= if up == 1: t else: 1.0 - t
+            place += step * min(base[d] + up, g.shape[d] - 1)
+            step *= g.shape[d]
+        if factor != 0.0: total += factor * g.data[place]
+    total
+# a smooth curve through all points (cubic spline, with the bend at the ends as MATLAB and SciPy choose it)
+public type Spline:
+    xs: Array[Real]
+    ys: Array[Real]
+    slopes: Array[Real]
+public spline(xs: Array[Real], ys: Array[Real]) -> Spline:
+    n = size(xs)
+    check(n == size(ys) and n >= 2, "give at least 2 points")
+    for i in 1..<n: check(xs[i] > xs[i - 1], "the positions must go up")
+    h = difference(xs)
+    s = for i in 0..<n - 1: (ys[i + 1] - ys[i]) / h[i]
+    if n == 2: return Spline(xs, ys, [s[0], s[0]])
+    if n == 3:
+        c = (s[1] - s[0]) / (h[0] + h[1])
+        return Spline(xs, ys, [s[0] - c * h[0], s[0] + c * h[0], s[1] + c * h[1]])
+    var low = filled(n, 0.0)
+    var middle = filled(n, 0.0)
+    var high = filled(n, 0.0)
+    var right = filled(n, 0.0)
+    for i in 1..<n - 1:
+        low[i] = h[i]
+        middle[i] = 2.0 * (h[i - 1] + h[i])
+        high[i] = h[i - 1]
+        right[i] = 3.0 * (h[i] * s[i - 1] + h[i - 1] * s[i])
+    d = h[0] + h[1]
+    middle[0] = h[1]
+    high[0] = d
+    right[0] = ((h[0] + 2.0 * d) * h[1] * s[0] + h[0]^2 * s[1]) / d
+    e = h[n - 2] + h[n - 3]
+    middle[n - 1] = h[n - 3]
+    low[n - 1] = e
+    right[n - 1] = (h[n - 2]^2 * s[n - 3] + (2.0 * e + h[n - 2]) * h[n - 3] * s[n - 2]) / e
+    for i in 1..<n:
+        w = low[i] / middle[i - 1]
+        middle[i] -= w * high[i - 1]
+        right[i] -= w * right[i - 1]
+    var slopes = filled(n, 0.0)
+    slopes[n - 1] = right[n - 1] / middle[n - 1]
+    for k in 1..<n:
+        i = n - 1 - k
+        slopes[i] = (right[i] - high[i] * slopes[i + 1]) / middle[i]
+    Spline(xs, ys, slopes)
+extend evaluate(c: Spline, x: Real) -> Real:
+    i = clamp(search(c.xs, x) - 1, 0, size(c.xs) - 2)
+    h = c.xs[i + 1] - c.xs[i]
+    t = (x - c.xs[i]) / h
+    s = 1.0 - t
+    (1.0 + 2.0 * t) * s * s * c.ys[i] + t * s * s * h * c.slopes[i] + t * t * (3.0 - 2.0 * t) * c.ys[i + 1] - t * t * s * h * c.slopes[i + 1]
+# the polynomial of this degree with the least squared distance to the points
+public fit(as: Type[Polynomial[Real]], xs: Array[Real], ys: Array[Real], degree: Int) -> Polynomial[Real] or Singular:
+    powers = build(size(xs), degree + 1, (i, k) => power(xs[i], k))
+    Polynomial(try leastsquares(powers, ys))
+power(x: Real, k: Int) -> Real:
+    var p = 1.0
+    for k times: p *= x
+    p

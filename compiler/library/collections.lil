@@ -1,0 +1,63 @@
+# Lists with a rule about who goes next. Dictionaries and sets need no `use`: they are in the base library.
+
+# ---- a queue: first come, first served
+public type Queue[T]:
+    data: Array[T] = []
+    front: Int = 0                          # what is before this has left already
+public queue(xs: Array[T]) -> Queue[T] = Queue(copy(xs), 0)
+public add(q: var Queue[T], x: T): add(q.data, x)
+public next(q: Queue[T]) -> T:              # who is next; they stay where they are
+    check(size(q) > 0, "this queue is empty")
+    q.data[q.front]
+public take(q: var Queue[T]) -> T:          # and now they leave
+    x = next(q)
+    q.front += 1
+    if 2 * q.front > size(q.data):
+        q.data = part(q.data, q.front, size(q.data))
+        q.front = 0
+    x
+extend example(xs: Array[T]) -> Queue[T] = queue(xs)
+extend size(q: Queue[T]) = size(q.data) - q.front
+extend items(q: Queue[T]) -> Array[T] = part(q.data, q.front, size(q.data))
+(a: Queue[T]) == (b: Queue[T]) -> Bool = items(a) == items(b)
+extend hash(q: Queue[T]) -> u64 = hash(items(q))
+extend show(q: Queue[T]) = write("Queue({items(q)})")
+
+# ---- a heap: whoever comes first in the order goes first, however late they arrived
+public type Heap[T]:
+    data: Array[T] = []
+    first: (T, T) -> Bool = (a, b) => before(a, b)      # does a go before b?
+public heap(xs: Array[T]) -> Heap[T] = heap((a, b) => before(a, b), xs)
+public heap(first: (T, T) -> Bool, xs: Array[T]) -> Heap[T] = Heap(sort(first, xs), first)
+public add(h: var Heap[T], x: T):
+    add(h.data, x)
+    var i = size(h.data) - 1
+    while i > 0 and h.first(h.data[i], h.data[(i - 1) / 2]):
+        swap(var h.data, i, (i - 1) / 2)
+        i = (i - 1) / 2
+public next(h: Heap[T]) -> T:
+    check(size(h) > 0, "this heap is empty")
+    h.data[0]
+public take(h: var Heap[T]) -> T:
+    x = next(h)
+    y = takelast(var h.data)
+    if size(h.data) == 0: return x
+    h.data[0] = y
+    var i = 0
+    while 2 * i + 1 < size(h.data):         # y sinks to where it belongs
+        left = 2 * i + 1
+        child = if left + 1 < size(h.data) and h.first(h.data[left + 1], h.data[left]): left + 1 else: left
+        if not h.first(h.data[child], h.data[i]): break
+        swap(var h.data, i, child)
+        i = child
+    x
+swap(xs: var Array[T], i: Int, j: Int):
+    x = xs[i]
+    xs[i] = xs[j]
+    xs[j] = x
+extend example(xs: Array[T]) -> Heap[T] = heap(xs)
+extend size(h: Heap[T]) = size(h.data)
+extend items(h: Heap[T]) -> Array[T] = sort(h.first, h.data)     # in the order in which they will leave
+(a: Heap[T]) == (b: Heap[T]) -> Bool = items(a) == items(b)
+extend hash(h: Heap[T]) -> u64 = hash(items(h))
+extend show(h: Heap[T]) = write("Heap({items(h)})")

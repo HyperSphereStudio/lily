@@ -1,0 +1,221 @@
+# Zeros and lowest points. Where slopes are needed they are exact, from automatic: just write f.
+use automatic, linear
+public type NoRoot
+public type NotFound:
+    closest: Array[Real]
+# a zero of f between a and b, where f must have opposite signs (Brent)
+public findroot(f, a: Real, b: Real) -> Real or NoRoot:
+    var x = a
+    var y = b
+    var fx = f(a)
+    var fy = f(b)
+    if fx == 0.0: return a
+    if fy == 0.0: return b
+    if (fx > 0.0) == (fy > 0.0): return NoRoot
+    var z = x
+    var fz = fx
+    var d = y - x
+    var e = d
+    for 200 times:
+        if (fy > 0.0) == (fz > 0.0):
+            z = x
+            fz = fx
+            d = y - x
+            e = d
+        if abs(fz) < abs(fy):
+            x = y
+            y = z
+            z = x
+            fx = fy
+            fy = fz
+            fz = fx
+        small = 4.4e-16 * abs(y) + 1e-300
+        m = 0.5 * (z - y)
+        if abs(m) <= small or fy == 0.0: return y
+        if abs(e) >= small and abs(fx) > abs(fy):
+            s = fy / fx
+            var p = 0.0
+            var q = 0.0
+            if x == z:
+                p = 2.0 * m * s
+                q = 1.0 - s
+            else:
+                u = fx / fz
+                r = fy / fz
+                p = s * (2.0 * m * u * (u - r) - (y - x) * (r - 1.0))
+                q = (u - 1.0) * (r - 1.0) * (s - 1.0)
+            if p > 0.0: q = -q
+            p = abs(p)
+            if 2.0 * p < min(3.0 * m * q - abs(small * q), abs(e * q)):
+                e = d
+                d = p / q
+            else:
+                d = m
+                e = m
+        else:
+            d = m
+            e = m
+        x = y
+        fx = fy
+        y += if abs(d) > small: d else if m > 0.0: small else: -small
+        fy = f(y)
+    y
+# x with f(x) == 0 for as many equations as unknowns. f gets a list and gives a list (Newton, with shorter steps when needed)
+public solveequations(f, start: Array[Real]) -> Array[Real] or NotFound:
+    var x = copy(start)
+    var y = f(copy(x))
+    for 100 times:
+        if norm(y) == 0.0: return x
+        step = match solve(jacobian(f, copy(x)), -y):
+            (s: Array[Real]): s
+            Singular: return NotFound(x)
+        var t = 1.0
+        var better = false
+        for 40 times:
+            z = x + t * step
+            fz = f(z)
+            if norm(fz) < norm(y):
+                better = true
+                done = norm(step) * t <= 1e-14 * (1.0 + norm(z))
+                x = z
+                y = fz
+                if done: return x
+                break
+            t /= 2.0
+        if not better:
+            if norm(y) <= 1e-9 * (1.0 + norm(x)): return x
+            return NotFound(x)
+    if norm(y) <= 1e-9 * (1.0 + norm(x)): return x
+    NotFound(x)
+
+public type Lowest:
+    at: Array[Real]
+    value: Real
+# a lowest point of f near `start`. f gets a list and must be smooth (BFGS)
+public minimize(f, start: Array[Real]) -> Lowest:
+    n = size(start)
+    var x = copy(start)
+    var y = f(copy(x))
+    var g = gradient(f, copy(x))
+    var h = identity(n)
+    for 500 times:
+        if norm(g) <= 1e-10 * (1.0 + abs(y)): break
+        var step = -(h * g)
+        if dot(step, g) >= 0.0:
+            h = identity(n)
+            step = -g
+        slope = dot(step, g)
+        var t = 1.0
+        var moved = false
+        for 60 times:
+            z = x + t * step
+            fz = f(z)
+            if fz <= y + 0.0001 * t * slope:
+                gz = gradient(f, z)
+                s = z - x
+                u = gz - g
+                su = dot(s, u)
+                moved = norm(s) > 1e-16 * (1.0 + norm(x))
+                if su > 1e-300:
+                    hu = h * u
+                    k = (1.0 + dot(u, hu) / su) / su
+                    h = h + (k * outer(s, s) - (outer(hu, s) + outer(s, hu)) / su)
+                x = z
+                y = fz
+                g = gz
+                break
+            t /= 2.0
+        if not moved: break
+    Lowest(copy(x), y)
+# the lowest point between a and b of a function of one number, which may have a single dip there (golden section)
+public minimize(f, a: Real, b: Real) -> Real:
+    r = 0.6180339887498949
+    var low = a
+    var high = b
+    var x = high - r * (high - low)
+    var y = low + r * (high - low)
+    var fx = f(x)
+    var fy = f(y)
+    while abs(high - low) > 1.5e-8 * (abs(x) + abs(y)) + 1e-300:
+        if fx < fy:
+            high = y
+            y = x
+            fy = fx
+            x = high - r * (high - low)
+            fx = f(x)
+        else:
+            low = x
+            x = y
+            fx = fy
+            y = low + r * (high - low)
+            fy = f(y)
+    0.5 * (low + high)
+# without slopes, for functions that are not smooth or full of noise (Nelder and Mead)
+public minimizerough(f, start: Array[Real]) -> Lowest:
+    n = size(start)
+    var points = for i in 0..n, j in 0..<n: if i == j + 1: (if start[j] == 0.0: 0.00025 else: 1.05 * start[j]) else: start[j]
+    var values = for i in 0..n: f(for j in 0..<n: points[i * n + j])
+    for step in 1..400 * n:
+        o = order(values)
+        points = for i in o, j in 0..<n: points[i * n + j]
+        values = pick(copy(values), o)
+        if abs(values[n] - values[0]) <= 1e-14 * (abs(values[0]) + 1e-14) and spread(points, n) < 1e-9: break
+        middle = for j in 0..<n: sum(for i in 0..<n: points[i * n + j]) / Real(n)
+        worst = part(points, n * n, n * n + n)
+        away = 2.0 * middle - worst
+        fa = f(away)
+        var new = copy(away)
+        var fnew = fa
+        if fa < values[0]:
+            further = 3.0 * middle - 2.0 * worst
+            ff = f(further)
+            if ff < fa:
+                new = further
+                fnew = ff
+        else if fa >= values[n - 1]:
+            closer = if fa < values[n]: 1.5 * middle - 0.5 * worst else: 0.5 * middle + 0.5 * worst
+            fc = f(closer)
+            if fc < min(fa, values[n]):
+                new = closer
+                fnew = fc
+            else:
+                for i in 1..n:
+                    for j in 0..<n: points[i * n + j] = 0.5 * (points[i * n + j] + points[j])
+                    values[i] = f(for j in 0..<n: points[i * n + j])
+                continue
+        for j in 0..<n: points[n * n + j] = new[j]
+        values[n] = fnew
+    best = argmin(values)
+    Lowest(part(points, best * n, best * n + n), values[best])
+spread(points: Array[Real], n: Int) = max(for i in 0..<size(points): abs(points[i] - points[i % n]))
+# the numbers p that bring model(p, x) closest to every y (Levenberg and Marquardt)
+public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
+    check(size(xs) == size(ys), "there must be one y for every x")
+    n = size(start)
+    var p = copy(start)
+    var now = misses(model, xs, ys, copy(p))
+    var cost = dot(now, now)
+    var damping = 0.001
+    for 300 times:
+        j = jacobian(q => misses(model, xs, ys, q), copy(p))
+        jt = transpose(j)
+        a = jt * j
+        g = jt * now
+        var stopped = true
+        for 30 times:
+            damped = build(n, n, (i, k) => if i == k: a[i, k] * (1.0 + damping) + 1e-300 else: a[i, k])
+            step = solve(damped, -g) catch filled(n, 0.0)
+            q = p + step
+            next = misses(model, xs, ys, q)
+            c = dot(next, next)
+            if c < cost:
+                stopped = cost - c <= 1e-15 * cost and norm(step) <= 1e-10 * (1.0 + norm(q))
+                p = q
+                now = next
+                cost = c
+                damping /= 10.0
+                break
+            damping *= 10.0
+        if stopped: break
+    Lowest(copy(p), cost)
+misses(model, xs: Array[X], ys: Array[Real], p: Array[T]) -> Array[T] = for i in indices(xs): model(p, xs[i]) - ys[i]

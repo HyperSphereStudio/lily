@@ -1,0 +1,65 @@
+# Definitions: what Linux, macOS and every other system in the family of Unix have in common, by the POSIX standard.
+# Where they differ, in numbers and in the layout of structs, see linux.lil and macos.lil.
+
+use foreign
+
+public STDIN = 0
+public STDOUT = 1
+public STDERR = 2
+
+public F_SETFD = 2                              # for fcntl
+public FD_CLOEXEC = 1                           # a file that closes when another program takes over
+public TCSADRAIN = 1                            # for tcsetattr: after what was written has been shown
+public POLLIN = 1                               # for poll: there is something to read
+public CLOCK_REALTIME = 0
+
+public type TimeSpec:                           # struct timespec
+    seconds: Long
+    nanoseconds: Long
+public type PollFile:                           # struct pollfd
+    file: i32
+    wanted: i16
+    found: i16
+public type WindowSize:                         # struct winsize
+    rows: u16
+    columns: u16
+    width: u16
+    height: u16
+
+public library c:
+    # files and folders
+    read(file: i32, to: var Array[u8], count: Size) -> Long
+    write(file: i32, from: Array[u8], count: Size) -> Long
+    close(file: i32) -> i32
+    fcntl(file: i32, command: i32, ..., value: i32) -> i32
+    poll(files: var Array[PollFile], count: u64, milliseconds: i32) -> i32
+    mkdir(name: Text, mode: u32) -> i32
+    rmdir(name: Text) -> i32
+    readlink(name: Text, to: var Array[u8], room: Size) -> Long
+    opendir(name: Text) -> Address
+    readdir(folder: Address) -> Address
+    closedir(folder: Address) -> i32
+    getcwd(to: var Array[u8], room: Size) -> Address
+    chdir(name: Text) -> i32
+    # programs
+    fork() -> i32
+    execvp(program: Text, arguments: Address) -> i32
+    waitpid(process: i32, status: var i32, options: i32) -> i32
+    _exit(code: i32)
+    getpid() -> i32
+    pipe(files: var Array[i32]) -> i32
+    dup2(from: i32, to: i32) -> i32
+    # the computer
+    sysconf(name: i32) -> Long
+    gethostname(to: var Array[u8], room: Size) -> i32
+    setenv(name: Text, value: Text, replace: i32) -> i32
+    unsetenv(name: Text) -> i32
+    # time
+    clock_gettime(clock: i32, to: var TimeSpec) -> i32
+    nanosleep(time: Array[TimeSpec], left: Address) -> i32
+    # the terminal
+    isatty(file: i32) -> i32
+    tcgetattr(file: i32, settings: var Array[u8]) -> i32
+    tcsetattr(file: i32, when: i32, settings: Array[u8]) -> i32
+    cfmakeraw(settings: var Array[u8])
+    ioctl(file: i32, request: u64, ..., to: var WindowSize) -> i32
