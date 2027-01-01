@@ -81,7 +81,7 @@ void c_store(const Trip *trip, const Type *t, const Cell *c, unsigned char *to, 
         return;
     }
     const Layout *k = core_layout(keep, (Type *)t);
-    if (core_narrow(t)) { /* such as Long: as wide as C has it here */
+    if (core_narrow(t)) { /* such as Clong: as wide as C has it here */
         const Type *w = t->ftype[0];
         bool fits = k->size == 8 || (is_signed(w) ? c_widen(c->u, 8 * k->size) == c->u : !(c->u >> (8 * k->size)));
         if (!fits)

@@ -27,7 +27,7 @@ Layout *core_asked(Arena *a, Type *t) {
     for (size_t i = 0; i < n; i++) k->want[i] = k->count[i] = -1;
     return k;
 }
-/* type Long where bytes(long): value: i64. The number is as wide as C has it there */
+/* type Clong where bytes(clong): value: i64. The number is as wide as C has it there */
 bool core_narrow(const Type *t) {
     return t->kind == T_STRUCT && t->nfield == 1 && is_int(t->ftype[0]) && t->layout &&
            (t->layout->bytes < 0 || (t->layout->bytes && t->layout->bytes < type_bytes(t->ftype[0])));

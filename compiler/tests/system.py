@@ -50,9 +50,9 @@ check("a list of your own comes before a public one", r.stdout == "true 0\n", r.
 r = sh(
     CHECKED,
     "run",
-    write("use posix\ntype Size:\n    n: Int\nvar raw = filled(9, u8(0))\nprint(c.read(99, var raw, size(raw)))"),
+    write("use posix\ntype Csize:\n    n: Int\nvar raw = filled(9, u8(0))\nprint(c.read(99, var raw, size(raw)))"),
 )
-check("the types in a list mean what they mean in its own file", r.stdout == "Long(value: -1)\n", r.stderr)
+check("the types in a list mean what they mean in its own file", r.stdout == "Clong(value: -1)\n", r.stderr)
 r = sh(CHECKED, "run", write("use files\nprint(c.getpid())"))
 check("a list is public only in the file that says so", r.returncode == 1 and "getpid" in r.stderr, r.stdout + r.stderr)
 

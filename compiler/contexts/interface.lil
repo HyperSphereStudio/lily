@@ -12,7 +12,7 @@ concept Context:
     type Int                    # whole numbers, if nobody says how wide: i32 or i64
     type Real                   # numbers with a dot: f32 or f64
     type Pointer                # a whole number that can hold any address: u16, u32 or u64
-    type Long                   # what C calls long there: i32 or i64
+    type Clong                  # what C calls long there: i32 or i64
     system: Text                # the operating system, or "bare" without one
     alignment: Int              # no number has to lie at a multiple of more bytes than this: 1, 2, 4 or 8
     highfirst: Bool             # the order of the bytes of a number in memory

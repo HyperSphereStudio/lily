@@ -106,7 +106,7 @@ named(table: Dict[Text, Text], t: Text) -> Text = get(table, t) catch t
 
 public type C
 claim Language[C]
-ctypes = dict([("i8", "int8_t"), ("i16", "int16_t"), ("i32", "int32_t"), ("i64", "int64_t"), ("u8", "uint8_t"), ("u16", "uint16_t"), ("u32", "uint32_t"), ("u64", "uint64_t"), ("f32", "float"), ("f64", "double"), ("Long", "long"), ("Size", "size_t"), ("Address", "void *")])
+ctypes = dict([("i8", "int8_t"), ("i16", "int16_t"), ("i32", "int32_t"), ("i64", "int64_t"), ("u8", "uint8_t"), ("u16", "uint16_t"), ("u32", "uint32_t"), ("u64", "uint64_t"), ("f32", "float"), ("f64", "double"), ("Clong", "long"), ("Csize", "size_t"), ("Address", "void *")])
 incname(name: Text, k: Kind) -> Text = match k:
     Nothing: "void {name}"
     One(t): "{named(ctypes, t)} {name}"
@@ -128,7 +128,7 @@ closing(to: C, d: Definitions) = ""
 
 public type Python
 claim Language[Python]
-pytypes = dict([("i8", "c_int8"), ("i16", "c_int16"), ("i32", "c_int32"), ("i64", "c_int64"), ("u8", "c_uint8"), ("u16", "c_uint16"), ("u32", "c_uint32"), ("u64", "c_uint64"), ("f32", "c_float"), ("f64", "c_double"), ("Long", "c_long"), ("Size", "c_size_t"), ("Address", "c_void_p")])
+pytypes = dict([("i8", "c_int8"), ("i16", "c_int16"), ("i32", "c_int32"), ("i64", "c_int64"), ("u8", "c_uint8"), ("u16", "c_uint16"), ("u32", "c_uint32"), ("u64", "c_uint64"), ("f32", "c_float"), ("f64", "c_double"), ("Clong", "c_long"), ("Csize", "c_size_t"), ("Address", "c_void_p")])
 inpython(k: Kind) -> Text = match k:
     Nothing: "None"
     One(t): named(pytypes, t)
@@ -152,7 +152,7 @@ closing(to: Python, d: Definitions) = ""
 
 public type Julia
 claim Language[Julia]
-jltypes = dict([("i8", "Int8"), ("i16", "Int16"), ("i32", "Int32"), ("i64", "Int64"), ("u8", "UInt8"), ("u16", "UInt16"), ("u32", "UInt32"), ("u64", "UInt64"), ("f32", "Float32"), ("f64", "Float64"), ("Long", "Clong"), ("Size", "Csize_t"), ("Address", "Ptr\{Cvoid\}")])
+jltypes = dict([("i8", "Int8"), ("i16", "Int16"), ("i32", "Int32"), ("i64", "Int64"), ("u8", "UInt8"), ("u16", "UInt16"), ("u32", "UInt32"), ("u64", "UInt64"), ("f32", "Float32"), ("f64", "Float64"), ("Clong", "Clong"), ("Csize", "Csize_t"), ("Address", "Ptr\{Cvoid\}")])
 injulia(k: Kind) -> Text = match k:
     Nothing: "Cvoid"
     One(t): named(jltypes, t)
@@ -176,7 +176,7 @@ closing(to: Julia, d: Definitions) = "end\n"
 
 public type CSharp
 claim Language[CSharp]
-cstypes = dict([("i8", "sbyte"), ("i16", "short"), ("i32", "int"), ("i64", "long"), ("u8", "byte"), ("u16", "ushort"), ("u32", "uint"), ("u64", "ulong"), ("f32", "float"), ("f64", "double"), ("Long", "CLong"), ("Size", "UIntPtr"), ("Address", "IntPtr")])
+cstypes = dict([("i8", "sbyte"), ("i16", "short"), ("i32", "int"), ("i64", "long"), ("u8", "byte"), ("u16", "ushort"), ("u32", "uint"), ("u64", "ulong"), ("f32", "float"), ("f64", "double"), ("Clong", "CLong"), ("Csize", "UIntPtr"), ("Address", "IntPtr")])
 incsharp(k: Kind) -> Text = match k:
     Nothing: "void"
     One(t): named(cstypes, t)
@@ -206,7 +206,7 @@ closing(to: CSharp, d: Definitions) = "\}\n\}\n"
 
 public type Rust
 claim Language[Rust]
-rstypes = dict([("f32", "f32"), ("f64", "f64"), ("Long", "std::ffi::c_long"), ("Size", "usize"), ("Address", "*mut std::ffi::c_void")])
+rstypes = dict([("f32", "f32"), ("f64", "f64"), ("Clong", "std::ffi::c_long"), ("Csize", "usize"), ("Address", "*mut std::ffi::c_void")])
 inrust(k: Kind) -> Text = match k:
     Nothing: "()"
     One(t): named(rstypes, t)

@@ -33,7 +33,7 @@ C = {
     "i64": "__INT64_TYPE__",
     "f32": "float",
     "f64": "double",
-    "Long": "long",
+    "Clong": "long",
     "Address": "void *",
 }
 R = random.Random(7)
@@ -42,7 +42,7 @@ shapes = [[R.choice(list(C)) for _ in range(R.randint(1, 7))] for _ in range(40)
 
 def judged(name):
     use = [[t for t in s if name != "avr" or t != "f64"] or ["u8"] for s in shapes]  # there a double in C has 4 bytes
-    program = "use foreign\ntype Long where bytes(long):\n    value: i64\n"
+    program = "use foreign\ntype Clong where bytes(clong):\n    value: i64\n"
     program += "".join(f"type S{i}:\n" + "".join(f"    f{k}: {t}\n" for k, t in enumerate(s)) for i, s in enumerate(use))
     program += "".join(f"print(sizeof(S{i}), alignof(S{i}))\n" for i in range(len(use)))
     r = sh(CHECKED, "run", write(program, f"{name}.lil"), f"--for={name}")

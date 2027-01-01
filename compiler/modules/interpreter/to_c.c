@@ -27,7 +27,7 @@ typedef struct Way {
     Crossing *takes, gives;
     bool maybe; /* Text?: NULL becomes none */
 } Way;
-/* type Window: handle: u64 goes over as the number in it, and so does a type such as Long */
+/* type Window: handle: u64 goes over as the number in it, and so does a type such as Clong */
 static const Type *number_in(const Type *t) {
     while (t->kind == T_STRUCT && t->nfield == 1) t = t->ftype[0];
     return t;
@@ -40,7 +40,7 @@ static Crossing crossing(Arena *a, const Type *t, bool var) {
     else if (is_list(n) && !is_num(t))
         c.as = t->layout && t->layout->count[0] >= 0 ? AS_STRUCT : AS_LIST, c.type = c.as == AS_LIST ? n->elem : t;
     else if (var) c.as = AS_ADDRESS;
-    else if (is_num(n)) { /* Long stays Long, because it has a size of its own in C */
+    else if (is_num(n)) { /* Clong stays Clong, because it has a size of its own in C */
         while (!core_narrow(c.type) && !is_num(c.type)) c.type = c.type->ftype[0];
     } else if (t->kind != T_NOTHING) c.as = AS_STRUCT;
     const char *wrong;

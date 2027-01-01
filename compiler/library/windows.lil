@@ -31,7 +31,7 @@ public type SystemInfo:                         # SYSTEM_INFO
     pagesize: u32
     lowest: Address
     highest: Address
-    mask: Size
+    mask: Csize
     processors: u32
     processor: u32
     granularity: u32

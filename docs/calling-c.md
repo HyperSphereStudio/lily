@@ -117,7 +117,7 @@ The first number is where the field begins, the second how many bytes it takes. 
 | `aligned(16)` | the type | `__attribute__((aligned(16)))` |
 | `bigendian`, `littleendian` | both | the order of the bytes, the same on every machine |
 | `Array[u8, 16]` | a field | `uint8_t x[16]`; the list must have exactly 16 |
-| `Address`, `Long`, `Size` | a field or a value | `void *`, `long`, `size_t`, as wide as this machine has them |
+| `Address`, `Clong`, `Csize` | a field or a value | `void *`, `long`, `size_t`, as wide as this machine has them |
 
 These are ordinary `where` conditions: each says what must hold. One that cannot hold, such as a field at 4 when the one before it ends at 5, is refused when the program is read.
 

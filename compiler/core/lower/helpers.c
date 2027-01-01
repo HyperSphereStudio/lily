@@ -136,7 +136,7 @@ static const char *known(const char *s) { /* the same thing under its name elsew
         {"println", "print"},   {"printf", "print"}, {"puts", "print"},   {"echo", "print"},
         {"int", "Int"},         {"integer", "Int"},  {"float", "Real"},   {"double", "Real"},
         {"number", "Real"},     {"bool", "Bool"},    {"boolean", "Bool"}, {"string", "Text"},
-        {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"begin", "first"}, {"part", "slice"}, {"substring", "slice"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
+        {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"begin", "first"}, {"part", "slice"}, {"Long", "Clong"}, {"Size", "Csize"}, {"size_t", "Csize"}, {"substring", "slice"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
         {"toString", "\"{x}\""}};
     for (size_t i = 0; i < sizeof same / sizeof *same; i++)
         if (is_same(same[i][0], s)) return same[i][1];

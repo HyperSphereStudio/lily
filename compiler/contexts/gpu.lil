@@ -1,5 +1,5 @@
 context gpu on chip:
     about = "a graphics processor"
     extend type Pointer = u64
-    extend type Long = i64
+    extend type Clong = i64
     open growing = false

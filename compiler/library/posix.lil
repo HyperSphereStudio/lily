@@ -14,8 +14,8 @@ public POLLIN = 1                               # for poll: there is something t
 public CLOCK_REALTIME = 0
 
 public type TimeSpec:                           # struct timespec
-    seconds: Long
-    nanoseconds: Long
+    seconds: Clong
+    nanoseconds: Clong
 public type PollFile:                           # struct pollfd
     file: i32
     wanted: i16
@@ -28,18 +28,18 @@ public type WindowSize:                         # struct winsize
 
 public library c:
     # files and folders
-    read(file: i32, to: var Array[u8], count: Size) -> Long
-    write(file: i32, from: Array[u8], count: Size) -> Long
+    read(file: i32, to: var Array[u8], count: Csize) -> Clong
+    write(file: i32, from: Array[u8], count: Csize) -> Clong
     close(file: i32) -> i32
     fcntl(file: i32, command: i32, ..., value: i32) -> i32
     poll(files: var Array[PollFile], count: u64, milliseconds: i32) -> i32
     mkdir(name: Text, mode: u32) -> i32
     rmdir(name: Text) -> i32
-    readlink(name: Text, to: var Array[u8], room: Size) -> Long
+    readlink(name: Text, to: var Array[u8], room: Csize) -> Clong
     opendir(name: Text) -> Address
     readdir(folder: Address) -> Address
     closedir(folder: Address) -> i32
-    getcwd(to: var Array[u8], room: Size) -> Address
+    getcwd(to: var Array[u8], room: Csize) -> Address
     chdir(name: Text) -> i32
     # programs
     fork() -> i32
@@ -50,8 +50,8 @@ public library c:
     pipe(files: var Array[i32]) -> i32
     dup2(from: i32, to: i32) -> i32
     # the computer
-    sysconf(name: i32) -> Long
-    gethostname(to: var Array[u8], room: Size) -> i32
+    sysconf(name: i32) -> Clong
+    gethostname(to: var Array[u8], room: Csize) -> i32
     setenv(name: Text, value: Text, replace: i32) -> i32
     unsetenv(name: Text) -> i32
     # time

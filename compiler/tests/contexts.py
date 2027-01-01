@@ -65,7 +65,7 @@ stops("an unknown context is named", "in context nowhere7: 1\n", "don't know a c
 
 # what runs in a context must be what runs when the whole program is there
 R = random.Random(11)
-parts = ["context.name", "sizeof(context.Pointer)", "sizeof(context.Long)", "sizeof(Spot)", "0.1 + 0.2", "sin({r})", "exp({r})", "bytes(i32({n}))"]
+parts = ["context.name", "sizeof(context.Pointer)", "sizeof(context.Clong)", "sizeof(Spot)", "0.1 + 0.2", "sin({r})", "exp({r})", "bytes(i32({n}))"]
 parts += ["sum([{r}, {r}, 0.1])", "hypot({r}, {r})", '"{{{r}}}"', "{n} * 3 / 7", "Spot({n}, {r})", "sort([{n}, {n}, 3])"]
 pick = [p.replace("{n}", str(R.randint(-999, 999))).replace("{r}", str(round(R.uniform(-3, 3), 3))) for p in parts * 3]
 pick = [p.replace("{{", "{").replace("}}", "}") for p in pick]
@@ -169,7 +169,7 @@ for name, lines, said in [
     write(lines, name + ".lil")
     stops(f"a context with a mistake: {name}", f"print(in context {name}: size(reverse([1])))\n", said)
 runs("typed values count too, and so does a whole context by itself", "print(in context whole: sizeof(Int), in context whole: context.about)\n" , "4 a context\n") if write(
-    "context whole:\n    type Int = i32\n    type Real = f64\n    type Pointer = u32\n    type Long = i32\n    system: Text = \"bare\"\n    alignment: Int = 4\n    highfirst = true\n", "whole.lil") else None
+    "context whole:\n    type Int = i32\n    type Real = f64\n    type Pointer = u32\n    type Clong = i32\n    system: Text = \"bare\"\n    alignment: Int = 4\n    highfirst = true\n", "whole.lil") else None
 
 # ---- each fills in more of the one below, and nothing has to be complete before it is needed
 write("context part:\n    type Int = i32\n    type Real = f32\n", "part.lil")

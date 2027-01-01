@@ -30,14 +30,14 @@
 public type Address where bytes(pointer):
     at: u64
 # numbers whose size in C depends on the machine: long, and size_t
-public type Long where bytes(long):
+public type Clong where bytes(clong):
     value: i64
-public type Size where bytes(pointer):
+public type Csize where bytes(pointer):
     value: u64
-extend convert(as: Type[Int], x: Long) = Int(x.value)
-extend convert(as: Type[Int], x: Size) = Int(x.value)
-extend convert(as: Type[Long], x: Int) = Long(x)
-extend convert(as: Type[Size], x: Int) = Size(u64(x))
+extend convert(as: Type[Int], x: Clong) = Int(x.value)
+extend convert(as: Type[Int], x: Csize) = Int(x.value)
+extend convert(as: Type[Clong], x: Int) = Clong(x)
+extend convert(as: Type[Csize], x: Int) = Csize(u64(x))
 public nowhere = Address(0)
 public exists(a: Address) = a.at != 0
 public after(a: Address, bytes: Int) -> Address = Address(a.at + u64(bytes))

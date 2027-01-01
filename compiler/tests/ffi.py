@@ -597,12 +597,12 @@ float half(float x) { return x / 2; }
 OWN_LILY = """
 type Machine:
     at: Address
-    tall: Long
-    many: Size
+    tall: Clong
+    many: Csize
     c: i8
-machine(m: Machine, p: var Machine) -> Long = foreign("LIB")
-var m = Machine(nowhere, Long(-70000), Size(7), -3)
-say("as wide as the machine has it", machine(Machine(nowhere, Long(-70000), Size(7), -3), var m) == Long(-69999))
+machine(m: Machine, p: var Machine) -> Clong = foreign("LIB")
+var m = Machine(nowhere, Clong(-70000), Csize(7), -3)
+say("as wide as the machine has it", machine(Machine(nowhere, Clong(-70000), Csize(7), -3), var m) == Clong(-69999))
 type Person:
     name: Array[u8, 16]
     age: i32

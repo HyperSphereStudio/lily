@@ -49,7 +49,7 @@ static void computer(Buf *b) { /* this one, as its file would say it */
     const bool bare = !strcmp(sys_name(), "bare"), known_one = target_is_name(sys_name());
     buf_fmt(b, "context here on %s:\n", bare ? "computer" : known_one ? sys_name() : "system");
     if (!known_one) buf_fmt(b, "    system = \"%s\"\n", sys_name());
-    buf_fmt(b, "    about = \"this computer\"\n    extend type Pointer = u%d\n    extend type Long = i%d\n    extend alignment = %d\n    extend highfirst = %s\n",
+    buf_fmt(b, "    about = \"this computer\"\n    extend type Pointer = u%d\n    extend type Clong = i%d\n    extend alignment = %d\n    extend highfirst = %s\n",
             8 * (int)sizeof(void *), 8 * (int)sizeof(long), ALIGNED(int64_t), HIGH);
 }
 static bool has_mark(const Node *marks, const char *s) {
@@ -328,7 +328,7 @@ static const Target *read_it(const char *name, const char *file, const char *tex
         t->real = (int)said(ly, t, "Real", " f32 f64 ");
         const long long p = said(ly, t, "Pointer", " u16 u32 u64 ");
         t->pointer = p == T_U16 ? 2 : p == T_U32 ? 4 : 8;
-        t->longs = said(ly, t, "Long", " i32 i64 ") == T_I32 ? 4 : 8;
+        t->longs = said(ly, t, "Clong", " i32 i64 ") == T_I32 ? 4 : 8;
         t->align = (int)said(ly, t, "alignment", " 1 2 4 8 ");
         if (t->align < 0) t->align = 8;
         t->high_first = said(ly, t, "highfirst", NULL) == 1;

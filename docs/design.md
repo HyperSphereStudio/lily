@@ -123,7 +123,7 @@ concept Context:
     type Int                 # whole numbers, if nobody says how wide
     type Real                # numbers with a dot
     type Pointer             # a whole number that can hold any address
-    type Long                # what C calls long there
+    type Clong               # what C calls long there
     system: Text             # the operating system, or "bare"
     alignment: Int
     highfirst: Bool

@@ -86,6 +86,7 @@ bad = [
     ("a = 1; b = 2", 1, "goes on a line of its own"),
     ("x = 1\nprint(match x:\n    1: 2\n    else: 3)", 4, "with a name for its result"),
     ("xs = [1, 2]\nprint(part(xs, 0, 1))", 2, "slice"),
+    ("use foreign\nx = Long(3)\nprint(x)", 2, "Clong"),
     ("xs = [1, 2]\nprint(xs[end])", 2, "last"),
     # habits from other languages, and near misses
     ("x = 3\nif x = 3: print(x)", 2, "to compare, write '=='"),

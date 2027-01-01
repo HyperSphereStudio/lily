@@ -40,8 +40,8 @@ static int layout_number(L *l, const Node *w, int word) {
         need(l, a, "Pointer");
         return BYTES_POINTER;
     }
-    if (word == W_BYTES && is_name(a, "long")) {
-        need(l, a, "Long");
+    if (word == W_BYTES && is_name(a, "clong")) {
+        need(l, a, "Clong");
         return BYTES_LONG;
     }
     long long v = -1;

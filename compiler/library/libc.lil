@@ -7,8 +7,8 @@ public library c:
     # files
     fopen(name: Text, mode: Text) -> Address
     fclose(file: Address) -> i32
-    fread(to: var Array[u8], width: Size, count: Size, file: Address) -> Size
-    fwrite(from: Array[u8], width: Size, count: Size, file: Address) -> Size
+    fread(to: var Array[u8], width: Csize, count: Csize, file: Address) -> Csize
+    fwrite(from: Array[u8], width: Csize, count: Csize, file: Address) -> Csize
     fflush(file: Address) -> i32
     ferror(file: Address) -> i32
     remove(name: Text) -> i32
@@ -16,7 +16,7 @@ public library c:
     getchar() -> i32
     scanf(format: Text, ..., to: var Array[u8]) -> i32
     # memory and text
-    strlen(text: Address) -> Size
+    strlen(text: Address) -> Csize
     # the program itself
     getenv(name: Text) -> Text?
     exit(code: i32)

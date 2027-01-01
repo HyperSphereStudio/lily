@@ -10,4 +10,4 @@ public DIRENT_NAME = 21                         # where the name begins in a str
 public TERMIOS_SIZE = 72                        # the size of a struct termios
 
 public library c:
-    sysctlbyname(name: Text, to: var Array[u8], room: var Size, from: Address, length: Size) -> i32
+    sysctlbyname(name: Text, to: var Array[u8], room: var Csize, from: Address, length: Csize) -> i32

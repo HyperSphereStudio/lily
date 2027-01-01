@@ -97,7 +97,7 @@ plain(t: Text) = t != "" and not contains(bytes(t), u8(0))
 
 # ---- 3. Linux, macOS and their relatives
 clock(id: Int) -> Real:
-    var t = TimeSpec(Long(0), Long(0))
+    var t = TimeSpec(Clong(0), Clong(0))
     check(c.clock_gettime(i32(id), var t) == 0, "this computer has no such clock")
     Real(t.seconds.value) + Real(t.nanoseconds.value) / 1.0e9
 now(on: Posix) -> Real = clock(posix.CLOCK_REALTIME)
@@ -105,7 +105,7 @@ ticks(on: Linux) -> Real = clock(linux.CLOCK_MONOTONIC)
 ticks(on: MacOS) -> Real = clock(macos.CLOCK_MONOTONIC)
 sleep(on: Posix, seconds: Real):
     whole = Int(floor(seconds))
-    c.nanosleep([TimeSpec(Long(whole), Long(Int(floor((seconds - Real(whole)) * 1.0e9))))], nowhere)
+    c.nanosleep([TimeSpec(Clong(whole), Clong(Int(floor((seconds - Real(whole)) * 1.0e9))))], nowhere)
     pass()
 processors(on: Linux) -> Int = max(1, Int(c.sysconf(linux.SC_NPROCESSORS)))
 processors(on: MacOS) -> Int = max(1, Int(c.sysconf(macos.SC_NPROCESSORS)))
@@ -114,7 +114,7 @@ pagesize(on: MacOS) -> Int = Int(c.sysconf(macos.SC_PAGESIZE))
 memorysize(on: Linux) -> Int = Int(c.sysconf(linux.SC_PHYS_PAGES)) * pagesize(on)
 memorysize(on: MacOS) -> Int:
     var raw = filled(8, u8(0))
-    var room = Size(8)
+    var room = Csize(8)
     if c.sysctlbyname("hw.memsize", var raw, var room, nowhere, 0) != 0: return 0
     read(Int, raw) catch 0
 hostname(on: Posix) -> Text:
@@ -194,7 +194,7 @@ ticks(on: Windows) -> Real:
     Real(n / each) + Real(n % each) / Real(each)
 sleep(on: Windows, seconds: Real): kernel32.Sleep(u32(min(floor(seconds * 1000.0) + 1.0, 4.0e9)))
 systeminfo() -> SystemInfo:
-    var i = SystemInfo(0, 0, 0, nowhere, nowhere, Size(0), 0, 0, 0, 0, 0)
+    var i = SystemInfo(0, 0, 0, nowhere, nowhere, Csize(0), 0, 0, 0, 0, 0)
     kernel32.GetNativeSystemInfo(var i)
     i
 processors(on: Windows) -> Int = max(1, Int(systeminfo().processors))

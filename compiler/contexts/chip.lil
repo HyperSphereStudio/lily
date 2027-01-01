@@ -4,7 +4,7 @@ context chip:
     type Int = i32
     type Real = f32
     open type Pointer = u32
-    open type Long = i32
+    open type Clong = i32
     system = "bare"
     open alignment = 8
     open highfirst = false
