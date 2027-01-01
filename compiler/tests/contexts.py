@@ -270,5 +270,29 @@ int main(void) {
 else:
     print("skip contexts from C, because there is no gcc or no liblily.a here")
 
+# ---- how much room there is
+room = lambda text: "in context avr:\n    " + text.replace("\n", "\n    ") + "\n"
+stops("a list cannot grow where no memory is handed out", room("var xs = [1, 2]\nadd(xs, 3)\nprint(xs)"), ":3:", "cannot get longer in the context 'avr'", "growing = false")
+stops("not in the library either", room("print(filter(n => n > 1, [1, 2, 3]))"), "cannot get longer in the context 'avr'", "filter")
+stops("lists that are too long are refused before anything runs", 'print("before")\n' + room("xs = filled(600, 1)\nprint(size(xs))"), "take 2400 bytes", "has room for 2048")
+stops("also if only all calls together are too much", "deep(n: Int) -> Int = sum(filled(300, n))\nmid(n: Int) -> Int:\n    xs = filled(300, n)\n    sum(xs) + deep(n)\n" + room("print(mid(1))"), "take 2400 bytes")
+stops("what is only known later stops at its line", "n = 7 * size([1, 2, 3]) * 100\n" + room("print(1)\nxs = filled(n, 1)\nprint(size(xs))"), ":4:", "no room left", "has 2048")
+stops("texts that never change have a limit too", room('print("' + "x" * 33000 + '")'), "never change", "has room for 32768")
+runs(
+    "what fits is fine: both ways of an if, and every pass of a loop",
+    "k = 3\n" + room("""var all = 0
+for i in 0..<9:
+    xs = filled(200, i8(i))
+    all += Int(xs[0]) + size(if k > i: filled(300, 1) else: filled(301, 1))
+ys = for i in 0..<20: i * i
+var zs = filled(150, 0)
+zs[3] = ys[4]
+print(all, sum(zs))"""),
+    "2742 16\n",
+)
+write("use avr\nmemory = 8192\ngrowing = true\n", "mega.lil")
+runs("a chip of your own says what it has", "in context mega:\n    var xs = filled(1000, 1)\n    add(xs, context.memory)\n    print(size(xs), xs[last])\n", "1001 8192\n")
+runs("and a computer says nothing", "print(context.memory, context.growing, in context gpu: context.growing)\n", "0 true false\n")
+
 if __name__ == "__main__":
     finish()

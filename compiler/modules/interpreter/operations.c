@@ -26,8 +26,9 @@ static uint64_t mixed(uint64_t h) { /* every bit of the answer depends on every 
 }
 static uint64_t hash(const Type *t, const Cell *a) {
     if (is_text(t)) {
+        const unsigned char *s = (const unsigned char *)a[0].p;
         uint64_t h = 0xCBF29CE484222325u;
-        for (long long i = 0; i < a[1].i; i++) h = (h ^ a[0].p[i].u) * 0x100000001B3u;
+        for (long long i = 0; i < a[1].i; i++) h = (h ^ s[i]) * 0x100000001B3u;
         return mixed(h);
     }
     if (t->kind == T_BOOL) return mixed(a->b ? 2 : 1);
@@ -49,6 +50,12 @@ static uint64_t hash(const Type *t, const Cell *a) {
             o->f = expr_f;                                                                                             \
         }                                                                                                              \
         break;
+void run_data(Run *r, Data *d) {
+    if (d->cells) return;
+    Cell *c = arena_get(r->m->ly->arena, 2 * sizeof *c);
+    run_fixed(r->m->ly->arena, d, c);
+    d->cells = c;
+}
 void run_operation(Frame *f, const Instr *x, Cell *o) {
     const Type *t = x->type;
     Cell ta, tb;
@@ -58,22 +65,14 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     case O_COPY: memmove(o, a, (size_t)run_cells(x->out->type) * sizeof *o); return;
     case O_LATER: return;
     case O_DATA: {
-        Data *d = x->data;
-        if (!d->cells) {
-            d->cells = arena_get(f->r->m->ly->arena, 2 * sizeof *o);
-            run_fixed(f->r->m->ly->arena, d, d->cells);
-        }
-        memcpy(o, d->cells, 2 * sizeof *o);
+        run_data(f->r, x->data);
+        memcpy(o, x->data->cells, 2 * sizeof *o);
         return;
     }
     case O_AND: o->b = a->b && b->b; return;
     case O_NOT: o->b = !a->b; return;
     case O_HASH: o->u = hash(t, a); return;
-    case O_LOAD: {
-        const Cell *e = run_element(f, x, x->arg[0].type, a, &x->arg[1]);
-        memmove(o, e, (size_t)run_cells(x->out->type) * sizeof *o);
-        return;
-    }
+    case O_LOAD: run_get(x->arg[0].type->elem, run_element(f, x, x->arg[0].type, a, &x->arg[1]), o); return;
     case O_SIZE:
         if (!int_fits(a[1].i, false, t)) run_trap(f->r, f->f, x, false);
         o->i = a[1].i;
@@ -90,7 +89,7 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     case O_CLONE: {
         int n = run_cells(x->out->type);
         memmove(o, a, (size_t)n * sizeof *o);
-        Cell *to = run_take(f->r, run_lists_size(x->out->type, o), 1);
+        Cell *to = run_take(f->r, run_lists_size(x->out->type, o));
         if (!to) run_trap(f->r, f->f, x, false);
         run_lists_move(x->out->type, o, &to);
         return;
@@ -101,22 +100,20 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
             run_stop(r, "%s:%d: no text was begun here", f->f->file,
                      x->line); /* check.c has made sure; twice is better */
         size_t at = r->began[--r->gathers], n = r->words.len - at;
-        Cell *s = run_take(r, (long long)n, 1);
+        Cell *s = run_take_list(r, ly_text->elem, (long long)n);
         if (!s) run_trap(r, f->f, x, false);
-        for (size_t i = 0; i < n; i++) s[i].u = (unsigned char)r->words.data[at + i];
+        if (n) memcpy(s, r->words.data + at, n);
         r->words.len = at;
         o[0].p = s;
         o[1].i = (long long)n;
         return;
     }
     case O_WORDS: {
-        Arena *h = run_borrow(f->r);
-        const unsigned char *s = (const unsigned char *)run_letters(h, a);
+        const unsigned char *s = (const unsigned char *)a[0].p;
         long long n = run_as_text(s, a[1].i, NULL);
-        Cell *to = run_take(f->r, n, 1);
-        if (to) run_as_text(s, a[1].i, to);
-        run_give_back(f->r);
+        Cell *to = run_take_list(f->r, ly_text->elem, n);
         if (!to) run_trap(f->r, f->f, x, false);
+        run_as_text(s, a[1].i, (unsigned char *)to);
         o[0].p = to;
         o[1].i = n;
         return;
@@ -124,15 +121,16 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     case O_BYTES: {
         long long n = a[1].i;
         const Cell *from = a[0].p;
-        Cell *s = run_take(f->r, n, 1);
+        Cell *s = run_take_list(f->r, ly_text->elem, n);
         if (!s) run_trap(f->r, f->f, x, false);
-        if (n) memcpy(s, from, (size_t)n * sizeof *s);
+        if (n) memcpy(s, from, (size_t)n);
         o[0].p = s;
         o[1].i = n;
         return;
     }
     case O_TO_BYTES: c_to_bytes(f, x, a, o); return;
     case O_FROM_BYTES: c_from_bytes(f, x, a, o); return;
+    case O_EACH: run_together(f, x, o); return;
     case O_ON: run_elsewhere(f, x, o); return;
     case O_HOST: {
         Run *r = f->r;
@@ -159,9 +157,9 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
             got = r->m->host(r->m, x->slot, s, a ? (size_t)a[1].i : 0);
             arena_free(h);
         }
-        Cell *p = run_take(r, (long long)got->len, 1);
+        Cell *p = run_take_list(r, ly_text->elem, (long long)got->len);
         if (!p) run_trap(r, f->f, x, false);
-        for (size_t i = 0; i < got->len; i++) p[i].u = (unsigned char)got->data[i];
+        if (got->len) memcpy(p, got->data, got->len);
         o[0].p = p;
         o[1].i = (long long)got->len;
         return;
@@ -173,24 +171,25 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     case O_LIST:
     case O_FILL: {
         if (!in_frame(x, f->f)) {
-            int each = run_cells(t->elem);
+            const Type *w = t->elem;
+            const size_t each = (size_t)run_each(w);
             long long k = a->i;
-            Cell *s = run_take(f->r, k, each);
+            Cell *s = run_take_list(f->r, w, k);
             if (!s) run_trap(f->r, f->f, x, false);
             const Cell *v = run_value(f, &x->arg[1], &ta);
             for (long long i = 0; i < k; i++) {
                 if (!(i & 0xFFFF) && sys_stopped)
                     run_stop(f->r, "%s:%d: stopped, because you pressed Ctrl+C", f->f->file, x->line);
-                memcpy(s + i * each, v, (size_t)each * sizeof *s);
+                if (i) memcpy((char *)s + (size_t)i * each, s, each); /* like the first one */
+                else run_put(w, v, s);
             }
             o[0].p = s;
             o[1].i = k;
             return;
         }
         Cell *s = f->c + x->slot;
-        int n = run_cells(t->elem), k = x->op == O_LIST ? x->narg : (int)x->arg[0].i;
-        for (int i = 0; i < k; i++)
-            memmove(s + i * n, run_value(f, &x->arg[x->op == O_LIST ? i : 1], &ta), (size_t)n * sizeof *s);
+        int n = run_each(t->elem), k = x->op == O_LIST ? x->narg : (int)x->arg[0].i;
+        for (int i = 0; i < k; i++) run_put(t->elem, run_value(f, &x->arg[x->op == O_LIST ? i : 1], &ta), (char *)s + i * n);
         o[0].p = s;
         o[1].i = k;
         return;
@@ -220,15 +219,14 @@ void run_operation(Frame *f, const Instr *x, Cell *o) {
     default: break;
     }
     if (is_text(t) && x->op >= O_LT && x->op <= O_GE) { /* in the order of the numbers of the letters */
-        long long n = a[1].i < b[1].i ? a[1].i : b[1].i, i = 0;
-        while (i < n && a[0].p[i].u == b[0].p[i].u) i++;
-        int c = i < n ? (a[0].p[i].u < b[0].p[i].u ? -1 : 1) : a[1].i < b[1].i ? -1 : a[1].i > b[1].i;
+        long long n = a[1].i < b[1].i ? a[1].i : b[1].i;
+        int c = n ? memcmp(a[0].p, b[0].p, (size_t)n) : 0;
+        if (!c) c = a[1].i < b[1].i ? -1 : a[1].i > b[1].i;
         o->b = x->op == O_LT ? c < 0 : x->op == O_LE ? c <= 0 : x->op == O_GT ? c > 0 : c >= 0;
         return;
     }
     if (is_text(t)) {
-        bool same = a[1].i == b[1].i;
-        for (long long i = 0; same && i < a[1].i; i++) same = a[0].p[i].u == b[0].p[i].u;
+        bool same = a[1].i == b[1].i && (!a[1].i || !memcmp(a[0].p, b[0].p, (size_t)a[1].i));
         o->b = same == (x->op == O_EQ);
         return;
     }

@@ -17,6 +17,11 @@ int64_t sys_last_error(void);
 extern volatile sig_atomic_t sys_stopped;                 /* somebody pressed Ctrl+C */
 void *sys_space(size_t *bytes);                           /* sets addresses aside; sys_use makes a part of them usable */
 bool sys_use(void *, size_t bytes);
+void sys_space_gone(void *, size_t bytes);
+int sys_cores(void);                                      /* how many threads can run at the same time here */
+void *sys_thread(void (*)(void *), void *);               /* starts one; NULL if that is not possible */
+void sys_join(void *);                                    /* waits until it is done */
+int64_t sys_clock(void);                                  /* nanoseconds since some moment */
 size_t sys_memory(void);                                  /* how many bytes this computer, or the box we run in, has; 0 if nobody knows */
 const char *sys_stack_end(void);                          /* the lowest address of this thread's stack, or NULL if nobody knows */
 #endif

@@ -2,7 +2,7 @@
 #     use packed
 #     weights = quantize(i4, [0.31, -0.7, 0.02])        # real numbers as an i4 each, and one scale for all
 #     print(weights[0], dot(weights, [1.0, 2.0, 3.0]))
-# A list of i4 is quicker to work with, but each number in it takes the room of a large one.
+# A list of i4 is quicker to work with, but each number in it takes a whole byte.
 
 # ---- what can be packed. A type of yours can join in with these three
 public open bits(as)                            # how many bits one takes: 2, 4, 8 or 16

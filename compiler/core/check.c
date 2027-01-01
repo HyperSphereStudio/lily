@@ -330,6 +330,19 @@ static const Type *operation(C *c, const Instr *x) {
             break;
         return t;
     }
+    case O_EACH: {
+        const Function *g = x->callee;
+        if (c->f->proven || !g || t->kind != T_ARRAY || t->elem != g->ret || g->nparam < 1 || x->narg != g->nparam + 1) break;
+        const Type *i = g->param[0].v->type;
+        if (!is_int(i)) break;
+        expect(c, x, 0, i);
+        expect(c, x, 1, i);
+        for (int k = 0; k < g->nparam; k++) {
+            if (g->param[k].v->var) BAD(c, x, "Core error in %s: a parallel pass cannot change '%s'", c->f->name, g->param[k].v->name);
+            if (k) expect(c, x, k + 1, g->param[k].v->type);
+        }
+        return t;
+    }
     case O_ON: /* what goes over is checked by the other side, as the values of its function */
         if (c->f->proven || !x->callee || x->narg != x->callee->nparam) break;
         return t->kind == T_NOTHING ? &ly_type[T_BOOL] : t;

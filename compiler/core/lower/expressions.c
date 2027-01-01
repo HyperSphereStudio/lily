@@ -297,6 +297,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
     case N_MATCH: return choice(l, n, VALUE, want);
     case N_TRY: return attempt(l, n, VALUE, want);
     case N_ON: return on_place(l, n, VALUE);
+    case N_PARALLEL: return at_once(l, n, want);
     case N_FOR_ALL: {
         Instr *x = let(l, n, O_COPY, FLAG, FLAG, 1, truth(true));
         x->out->var = true;

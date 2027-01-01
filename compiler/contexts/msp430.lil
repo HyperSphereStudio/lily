@@ -1,4 +1,7 @@
 use chip
-about = "a 16-bit chip"
+about = "a 16-bit chip, with the memory of an MSP430FR5969"
 type Pointer = u16
 alignment = 2
+memory = 2048
+constants = 65536
+growing = false

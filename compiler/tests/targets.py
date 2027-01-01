@@ -71,9 +71,7 @@ check("every machine has a judge", sorted(names) == sorted(JUDGES), names)
 
 # ---- numbers
 source = write("""print(sizeof(Int), sizeof(Real), 0.1 + 0.2, read(Real, "0.1"), bytes(i32(258)), sum([1.5, 2.5]), sin(1.0), hypot(3.0, 4.0))
-var d = dict(["b", "a"], [2, 1])
-d["c"] = 3
-print(d, sort([3, 1, 2]))
+print(sort([3, 1, 2]))
 twice(n: Int) = n * 2
 print(twice(2000000000))
 """)
@@ -111,21 +109,38 @@ needs_system = {"menu.lil", "asking.lil"}  # they ask for the time or the keyboa
 wrong = {}
 
 
+small = ["gpu", "avr", "msp430"]  # lists cannot grow there, and two of them have little memory, so they may refuse an example for that
+large = ",".join(m for m in JUDGES if m not in small)
+REFUSALS = "cannot get longer in the context", "has room for", "only acts as if"
+
+
 def everywhere(f):
-    return f, sh(CHECKED, "check", f, f"--for={every}")
+    r = sh(CHECKED, "check", f, f"--for={large}")
+    for m in small if r.returncode == 0 else []:
+        q = sh(CHECKED, "check", f, f"--for={m}")
+        if q.returncode and not any(s in q.stderr for s in REFUSALS):
+            return f, q
+        fits[m] = fits.get(m, 0) + (q.returncode == 0)
+    return f, r
+
+
+fits = {}
 
 
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for f, r in pool.map(everywhere, sorted(glob.glob("../examples/*.lil"))):
         if r.returncode and os.path.basename(f) not in needs_system:
             wrong[os.path.basename(f)] = r.stderr[:300]
-check("the examples fit every machine", not wrong, wrong)
+check("the examples fit every machine, or are refused for its memory", not wrong and min(fits.values()) > 5, wrong or fits)
 
 ASK = "import resource, subprocess, sys; subprocess.run(sys.argv[1:], capture_output=True); print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)"
 if os.name != "nt":
-    most = lambda for_: int(sh(sys.executable, "-c", ASK, LILY, "check", "../examples/science.lil", f"--for={for_}").stdout)
-    two, ten = most("linux-x64,gpu"), most(every)
-    check("ten machines take hardly more memory than two", ten < two * 1.15, f"{two // 1024} MB and {ten // 1024} MB")
+    def most(machines):  # only where the program fits: one that is refused is given up early and says nothing
+        check(f"science.lil fits {machines}", sh(LILY, "check", "../examples/science.lil", f"--for={machines}").returncode == 0)
+        return int(sh(sys.executable, "-c", ASK, LILY, "check", "../examples/science.lil", f"--for={machines}").stdout)
+
+    two, all_ = most("linux-x64,cortex-m"), most(large)
+    check("seven machines take hardly more memory than two", all_ < two * 1.15, f"{two // 1024} MB and {all_ // 1024} MB")
 
 if __name__ == "__main__":
     finish()

@@ -27,7 +27,7 @@ void run_write(Frame *f, const Instr *x) {
         Buf w = {0};
         if (x->slot) buf_add(&w, "\"", 1);
         for (long long i = 0; i < c[1].i; i++) {
-            char q = (char)c[0].p[i].u;
+            char q = ((const char *)c[0].p)[i];
             if (x->slot && (q == '\n' || q == '\t' || strchr("\"\\{}", q))) {
                 buf_add(&w, "\\", 1);
                 q = q == '\n' ? 'n' : q == '\t' ? 't' : q;

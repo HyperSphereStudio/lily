@@ -70,8 +70,9 @@ print(greet(Cat), total, n)
 | the same for other machines | `lily check hello.lil --for=gpu,msp430` |
 | run it as if it were on one | `lily run hello.lil --for=gpu` |
 | run a part of it there | `soft = in context gpu: blur(image)` |
+| let the passes of a loop run at the same time | `ys = parallel for x in xs: work(x)` |
 | ask where this code is running | `context.name`, `context.system`, also after `where` |
-| describe a chip of your own | a module `mychip.lil` with `use chip` and what differs, then `in context mychip: ...` |
+| describe a chip of your own | a module `mychip.lil` with `use chip` and what differs, such as `memory = 8192`, then `in context mychip: ...` |
 | give a type another name | `type Meters = Real` |
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |

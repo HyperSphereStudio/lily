@@ -56,6 +56,8 @@ struct Type {
     bool stands;                                          /* a made-up type that stands for any T while a general function is checked */
     /* remembered */
     int cells;                                            /* how many cells the interpreter needs for one; 0 until somebody asks */
+    bool shared;                                          /* all of that has been asked, so several threads may look at it */
+    int each, align; bool tight;                          /* and in a list, how many bytes; tight: its numbers have their true size there */
     signed char holds;                                    /* does a value of it hold lists? 0 until somebody asks, then 1 no, 2 yes */
     bool words;                                           /* it is Text */
     Type *choices, *next_choice;                          /* every unnamed choice that starts with this type */
@@ -79,7 +81,7 @@ Context *context_enter(Context *);                        /* gives the one befor
 #define ly_real (&ly_type[ly_target->real])
 static inline bool is_text(const Type *t) { return t && t->words; }
 static inline bool is_list(const Type *t) { return t && t->kind == T_ARRAY && !t->words; }     /* a list to the people who write programs */
-const char *core_words(Arena *, const char *s, size_t n); /* text as the interpreter wants it: in front of the letters is the list */
+const char *core_words(Arena *, const char *s, size_t n); /* text as the interpreter wants it: in front of the letters is the list, two cells */
 Type *type_array(Ly *, Type *elem);
 Type *type_base(const char *name);                        /* NULL if not a built-in type */
 static inline bool can_fail(const Type *t) { return t && t->kind == T_CHOICE && !t->named; }
@@ -173,6 +175,8 @@ typedef struct Data {
     X(TO_BYTES, "tobytes")      /* a value as C has it in memory, with the layout of its type: a list of u8 */ \
     X(FROM_BYTES, "frombytes")  /* and back */ \
     /* and the rest */ \
+    X(EACH, "each")         /* callee for every whole number from arg[0] to arg[1], all at the same time; slot: arg[1] too. The other
+                               values are handed to each, and what they give is the list */ \
     X(ON, "on")             /* a function of another context: callee, which has its core */ \
     X(HOST, "host")         /* asks the program around it; only for Lily's own library */ \
     X(HASH, "hash")        /* a u64 that is the same for values that are ==; for numbers, Bool and Text */ \
@@ -259,6 +263,8 @@ struct Function {
     const char *answer; bool asking;                      /* for a finder: what it said, and whether it is at work. Kept by whatever runs it */
     bool done;                                            /* the body is complete */
     bool proven, exported;
+    bool pass;                                            /* one pass of a parallel loop */
+    int mark; long long room;                             /* for whoever goes through all functions once; see lower/room.c */
     bool shared;                                          /* public, in the program's own file */
     bool away;                                            /* it is not in the program's own file */
     bool deep;                                            /* it may call itself, perhaps through others */

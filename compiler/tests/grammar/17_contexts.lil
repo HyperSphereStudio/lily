@@ -16,3 +16,11 @@ in context linux_x86:
     print(here, in context gpu: context.lanes)
 size = if sizeof(context.Pointer) > 4: in context gpu: 1 else: 2
 xs = for i in 1..3: in context mychip: i * context.lanes
+
+# all passes at the same time
+ys = parallel for x in xs: x * n
+rows = parallel for i in 0..<4:
+    k = i + 1
+    for j in 0..<k: i * j
+parallel = 3
+total = sum(parallel for (a, b) in zip(xs, ys): a * b) + parallel + (parallel for 3 times: parallel)[0]

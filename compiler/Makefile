@@ -12,7 +12,7 @@ CC ?= cc
 CFLAGS ?= -O2 -g
 FLAGS = -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wshadow -Wno-misleading-indentation -Wno-clobbered -Wno-type-limits -Ibuild
 # where the functions of other libraries are found
-DL = $(shell [ "$$(uname)" = Linux ] && echo -ldl)
+DL = $(shell [ "$$(uname)" = Linux ] && echo -ldl -lpthread)
 
 CORE = $(wildcard core/*.c)
 RUN = $(CORE) $(wildcard modules/interpreter/*.c)

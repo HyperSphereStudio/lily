@@ -71,6 +71,18 @@ One language for people who usually need several: the beginner, the scientist, t
 
 **Cost:** some copies that a cleverer system would avoid. Data that many parts share and change, such as a graph, is written as a list and positions in it.
 
+**How things lie in a list:** every number has its true size there, and so has a struct or a choice that is made of nothing but numbers. A million `i8` are a megabyte, and a list of numbers looks exactly as C expects it. Only on its way through a function does a number take 8 bytes, because that is quicker to work with.
+
+## Parallel work without locks
+
+**Decided:** `ys = parallel for x in xs: work(x)` runs its passes at the same time. Each gives one value, and that is the only thing it can write. It reads copies of the names around it and cannot change them, print, call C or ask the computer.
+
+**Why:** two threads that change the same thing are the hardest mistakes there are, because they show up only sometimes. Here such a program cannot be written. So there are no locks to learn, and the result is the same with one processor and with sixty-four. If several passes stop with a mistake, the first one in the order of the loop is told.
+
+**Why it is the same shape as a GPU:** there, too, many passes run one function on different places. So this is the loop that a module for GPUs can take as it is.
+
+**Cost:** each pass is a call, and starting threads takes a moment. Lily does the first passes alone and starts threads only if that took longer than a fifth of a millisecond. Adding up works by giving a list first: `sum(parallel for x in xs: work(x))`.
+
 ## Counting from zero, and indentation
 
 Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets need no `+ 1`. Where you do not need positions, you do not see them: `for x in xs`, `xs[last]`, `sum(xs)`. Blocks are indented, because people read the indentation anyway. Braces are allowed for one-liners.
@@ -107,6 +119,9 @@ concept Context:
     system: Text             # the operating system, or "bare"
     alignment: Int
     highfirst: Bool
+    memory: Int = 0          # bytes for lists; 0 if that is no concern
+    constants: Int = 0       # bytes for texts and tables that never change
+    growing: Bool = true     # can a list in a var get longer?
     about: Text = "a context"
 ```
 
@@ -125,6 +140,17 @@ extend sqrt(x: Real) -> Real = ...       # its better way for a function that is
 **Going there is a block:** `soft = in context gpu: blur(image)`. Nothing else in Lily begins with `in`, and `context` is a word that no program can use as a name, so neither a reader nor the compiler can take it for something else. Values are copied there and back. A number that does not fit there stops the program at that line. What the block uses is compiled there when it is first needed.
 
 **`context` is where this code is running.** It reads like the name of a module: `context.name`, `context.system`, `sizeof(context.Pointer)`, and whatever else is public there, as in `context.lanes`. Plain values are known while compiling, so an `if` about them leaves only the branch for this context. In a `where` they decide which definitions exist: `dot(a, b) where context.name == "gpu" = ...` is there for the GPU alone, and is chosen before one that says nothing.
+
+**A context can say how much room there is.** An Arduino has 2048 bytes for everything that changes, and no way to hand out memory while a program runs. So `avr` says `memory = 2048` and `growing = false`, and Lily refuses what cannot work there, as early as possible:
+
+| What | When it is refused |
+|---|---|
+| `add(xs, 1)` where lists cannot grow | while compiling |
+| lists whose lengths are written in the program, along the worst way through all calls | while compiling |
+| texts and tables that never change, against `constants` | while compiling |
+| lists whose length is only known later | while running, at the line that wanted too much |
+
+Only lists are counted. Which numbers a chip keeps in registers and how deep its calls go is known only to a module that makes code for it, so leave some room. With `growing = false` the loop `for x in xs: ...` can still make a list, because its length is known before it starts.
 
 **What a context replaces is replaced only there,** also for library code that runs there. So no context can change what another one does. A function that is not `open` cannot be replaced at all.
 

@@ -24,7 +24,9 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 ## Known weaknesses
 
 - **Speed.** Calls take a few hundred nanoseconds. Heavy loops are many times slower than C.
-- **Small numbers take 8 bytes each** in the interpreter, so a large list of `u8` needs eight times what it should. `pack` in the module `packed` keeps lists of up to 8 bits at their true size, but reading from one is slower.
+- **A parallel loop copies what its passes give,** so a pass cannot write straight into a list that is already there.
+- **A list in a `var` inside a loop keeps its room** until the function ends, or until the next pass puts another one there.
+- **The memory of a context is counted for lists only.** Numbers on their way and the calls themselves are not, so a program that just fits into `memory = 2048` here may not fit there. Lists inside of lists are counted as large as they are on this computer.
 - **`ys = xs` is refused for a list that can change, but `first = rows[0]` copies silently.** One rule should cover both.
 - **Sizes are not part of types,** so two matrices that do not fit are found while running, not before.
 - `var` cannot be used for a value whose definition is only chosen while running.
@@ -34,14 +36,12 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 
 ## What would help most
 
-1. **Lists of numbers at their true size.** Less memory, faster, and the layout that C, GPUs and LLVM expect.
-2. **CSV, JSON and dates,** and upper and lower case. Small modules in Lily, good first contributions.
-3. **A module for machine code,** with LLVM. It reads `core/ir.h`; nothing in the core has to change. Then each context can choose how its code runs, and `in context gpu:` can use a real GPU.
-4. **Sizes in types:** `Matrix[T, rows, columns]`.
-5. **Handing Lily functions to C,** for libraries that call back.
-6. **Work in parallel,** with nothing shared that can change.
-7. **Contracts for other surroundings** beside that for operating systems: microchips, and GPUs.
-8. **Units,** such as `3 [m] / 2 [s]`. The parser reads them already.
-9. **The parser in Lily,** as the first step to a compiler without C. `tests/parity.py` can already compare it.
+1. **CSV, JSON and dates,** and upper and lower case. Small modules in Lily, good first contributions.
+2. **A module for machine code,** with LLVM. It reads `core/ir.h`; nothing in the core has to change. Then each context can choose how its code runs, and `in context gpu:` can use a real GPU.
+3. **Sizes in types:** `Matrix[T, rows, columns]`.
+4. **Handing Lily functions to C,** for libraries that call back.
+5. **Contracts for other surroundings** beside that for operating systems: microchips, and GPUs.
+6. **Units,** such as `3 [m] / 2 [s]`. The parser reads them already.
+7. **The parser in Lily,** as the first step to a compiler without C. `tests/parity.py` can already compare it.
 
 Before a first public release: an address for reporting security holes, a run of every test on real Windows and macOS machines, and a promise about what will not change any more.

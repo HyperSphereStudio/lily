@@ -9,4 +9,7 @@ concept Context:
     system: Text                # the operating system, or "bare" without one
     alignment: Int              # no number has to lie at a multiple of more bytes than this: 1, 2, 4 or 8
     highfirst: Bool             # the order of the bytes of a number in memory
+    memory: Int = 0             # how many bytes there are for lists, or 0 if that is no concern. A program that needs more is refused
+    constants: Int = 0          # the same for texts and tables that never change, which many chips keep apart
+    growing: Bool = true        # can a list in a var get longer? Not where no memory is handed out while a program runs
     about: Text = "a context"   # for people who choose one

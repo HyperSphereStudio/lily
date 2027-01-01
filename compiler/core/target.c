@@ -221,6 +221,9 @@ static const Target *read_it(const char *name, const char *file, const char *tex
         t->longs = said(ly, t, "Long", " i32 i64 ") == T_I32 ? 4 : 8;
         t->align = (int)said(ly, t, "alignment", " 1 2 4 8 ");
         t->high_first = said(ly, t, "highfirst", NULL);
+        t->memory = said(ly, t, "memory", NULL);
+        t->constants = said(ly, t, "constants", NULL);
+        t->growing = said(ly, t, "growing", NULL);
         state(t, (Fact){.name = "name", .kind = FACT_TEXT, .text = t->name});
         t->next = all;
         all = t;

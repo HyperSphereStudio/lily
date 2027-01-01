@@ -330,8 +330,45 @@ print(in context gpu: dot([1.0, 2.0], [3.0, 4.0]))
 
 Values are copied there, and the last line comes back. A number that is too long for the other place stops the program there, so nothing is lost silently. A device of your own is a module like any other: put `use chip` and what differs, such as `type Pointer = u16`, into `mychip.lil`, and `in context mychip:` is there. For now every context is run by the interpreter on your computer, so you see what a GPU would compute, but not its speed. `examples/contexts.lil` shows more, and [the design](../design.md#contexts-where-code-runs) has the reasons.
 
+A context can also say how little room there is. An Arduino has 2048 bytes, and lists cannot grow there:
+
+``` text
+var xs = [1, 2]
+in context avr:
+    var ys = [1, 2]
+    add(ys, 3)        # a list cannot get longer in the context 'avr' ...
+    zs = filled(3000, 0)    # the lists ... take 12000 bytes, and the context 'avr' has room for 2048
+```
+
+In your own context you write `memory = 8192`, `constants = 65536` and `growing = true`, or leave them out if they are no concern.
+
+## Many things at the same time
+
+Put `parallel` in front of a `for` that makes a list, and its passes run on all processors at once:
+
+```
+steps(start: Int) -> Int:
+    var n = start
+    var k = 0
+    while n != 1:
+        n = if n % 2 == 0: n / 2 else: 3 * n + 1
+        k += 1
+    k
+long = parallel for n in 1..3000: steps(n)
+print(max(long), sum(long))
+```
+
+It shows:
+
+``` text
+216 215063
+```
+
+The result is the same as without `parallel`. Each pass gives one value, and that is all it can do to the outside: changing a name from around the loop, printing or reading a file there is refused, with the reason. What the passes give is joined afterwards, as `sum` and `max` do here. It pays off when a pass has something to do; for `x + 1` the plain loop is as good.
+
 ## Memory, without surprises
 
+- In a list every number has its true size: a million `i8` are a megabyte.
 - Every value has one owner. There is no garbage collector: memory is let go when its owner is done.
 - A second name for a list that cannot change costs nothing. For one that can, you write `copy`, so copies are visible.
 - `var` at a call means that the function changes your value, in place.

@@ -562,6 +562,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
                 now->n = before;
                 if (!is_list(xs.type)) return false;
             }
+            not_in_a_pass(l, root_of(a0));
             AT(l, a0, "'%s' stays as it is, because it is not marked var", str(root_of(a0)));
         }
         Where w;
@@ -572,6 +573,10 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
             now->n = before;
             return false;
         }
+        if (!shorter && !l->g->m->context->target->growing)
+            AT(l, n, "a list cannot get longer in the context '%s', which has no memory to hand out while it runs (growing = false). Make it as long as it will "
+                     "ever be, as in var xs = filled(100, 0), and count how much of it is used",
+               l->g->m->context->target->name);
         if (!w.n && !w.v->grows)
             AT(l, a0, "'%s' has a fixed length; only a list started here with [] or 'for' can get longer", show(l, a0));
         Type *t = shorter ? INT : w.type->elem;

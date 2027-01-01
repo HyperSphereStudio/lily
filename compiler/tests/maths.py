@@ -163,15 +163,16 @@ SMALL = {
     "log": (near(0.001, 2) + near(1, 32767), math.log),
     "exp": (near(-11, 10.39), math.exp),
 }
+roomy = write("use msp430\nmemory = 0\n", "roomy.lil")  # the lists of these tests are longer than that chip has room for
 for name, (xs, true) in SMALL.items():
     raw = [round(x * 65536) for x in xs]                 # whole numbers, because a Real on the chip has fewer digits
     program = f"for x in {raw}: print({name}(Fixed(i32(x))).raw)\n"
-    said = {m: sh(LILY, "run", write(program), f"--for={m}") for m in ("here", "msp430")}
+    said = {m: sh(LILY, "run", write(program), f"--for={m}") for m in ("here", roomy)}
     got = [int(x) * STEP for x in said["here"].stdout.split()]
     far = max((abs(g - true(x)) / max(STEP, abs(true(x)) * 2e-7), x, g) for g, x in zip(got, xs)) if got else None
     good = len(got) == len(xs) and far[0] <= 2.5
     check(f"{name} with a fixed dot is right to two steps", good, said["here"].stderr[:300] or f"at most {far[0]:.2f}, at {far[1]}")
-    check(f"and {name} has the same bits on a 16-bit chip", got and said["here"].stdout == said["msp430"].stdout, said["msp430"].stderr[:300])
+    check(f"and {name} has the same bits on a 16-bit chip", got and said["here"].stdout == said[roomy].stdout, said[roomy].stderr[:300])
 
 if __name__ == "__main__":
     finish()

@@ -21,7 +21,8 @@ Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);
     X(OPERATOR, "operator") X(FOR, "for") X(FOR_ALL, "for all") X(QUANTITY, "quantity") \
     X(NUM, "num") X(TEXT, "str") X(NAME, "name") X(CONST, "const") X(ROW_FIELD, "row_field") \
     X(COMPILE_TIME, "compile_time") X(SPLICE, "splice") X(TUPLE, "tuple") X(ARRAY, "list") X(IF, "if") \
-    X(MATCH, "match") X(WITH, "with") X(TRUSTED, "trusted") X(QUOTE, "quote") X(TRY, "try") X(ON, "in_context")
+    X(MATCH, "match") X(WITH, "with") X(TRUSTED, "trusted") X(QUOTE, "quote") X(TRY, "try") X(ON, "in_context") \
+    X(PARALLEL, "parallel")
 #define X(a, b) N_##a,
 typedef enum { NODE_KINDS(X) N_COUNT } NodeKind;
 #undef X

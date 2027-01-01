@@ -12,25 +12,33 @@ const Cell *run_value(Frame *f, const Atom *a, Cell *tmp) {
     else tmp->u = (uint64_t)a->i;
     return tmp;
 }
-Cell *run_element(Frame *f, const Instr *x, const Type *t, const Cell *xs, const Atom *index) {
+char *run_element(Frame *f, const Instr *x, const Type *t, const Cell *xs, const Atom *index) {
     Cell a;
     const Cell *i = run_value(f, index, &a);
     if (i->i < 0 || i->i >= xs[1].i) run_trap(f->r, f->f, x, false);
-    return xs[0].p + i->i * run_cells(t->elem);
+    return run_nth(t->elem, xs, i->i);
 }
-Cell *run_reach(Frame *f, const Instr *x, const Value *v, const int *path, int n) { /* where a place inside a var is */
+Spot run_reach(Frame *f, const Instr *x, const Value *v, const int *path, int n) { /* where a place inside a var is */
     const Type *t = v->type;
     Cell *c = f->c + f->p->at[v->id];
     for (int i = 0; i < n; i++) {
         if (path[i] < 0) {
-            c = run_element(f, x, t, c, &x->arg[-path[i] - 1]);
+            char *at = run_element(f, x, t, c, &x->arg[-path[i] - 1]);
             t = t->elem;
+            if (run_tight(t)) { /* there is no list inside, so the rest of the way is fields */
+                for (i++; i < n; i++) {
+                    at += run_field_at(t, path[i]);
+                    t = t->ftype[path[i]];
+                }
+                return (Spot){at, true};
+            }
+            c = (Cell *)(void *)at;
         } else {
             for (int k = 0; k < path[i]; k++) c += run_cells(t->ftype[k]);
             t = t->ftype[path[i]];
         }
     }
-    return c;
+    return (Spot){c, false};
 }
 const Type *run_type_at(const Type *t, const int *path, int n) {
     for (int i = 0; i < n; i++) t = path[i] < 0 ? t->elem : t->ftype[path[i]];
@@ -43,10 +51,13 @@ void run_fixed(Arena *a, const Data *d, Cell *o) { /* a value worked out earlier
         return;
     }
     if (t->kind == T_ARRAY) {
-        int each = run_cells(t->elem);
-        o[0].p = arena_get(a, ((size_t)d->n * (size_t)each + 1) * sizeof *o);
+        o[0].p = arena_get(a, ((size_t)run_filled(t->elem, d->n) + 1) * sizeof *o);
         o[1].i = d->n;
-        for (long long i = 0; i < d->n; i++) run_fixed(a, d->kid[i], o[0].p + i * each);
+        for (long long i = 0; i < d->n; i++) {
+            Cell room[MOST_TIGHT], *one = run_tight(t->elem) ? room : (Cell *)(void *)run_nth(t->elem, o, i);
+            run_fixed(a, d->kid[i], one);
+            if (one == room) run_put(t->elem, one, run_nth(t->elem, o, i));
+        }
         return;
     }
     if (t->kind == T_CHOICE) {
@@ -69,12 +80,12 @@ void run_fixed(Arena *a, const Data *d, Cell *o) { /* a value worked out earlier
 }
 char *run_letters(Arena *a, const Cell *c) {
     char *s = arena_get(a, (size_t)c[1].i + 1);
-    for (long long i = 0; i < c[1].i; i++) s[i] = (char)c[0].p[i].u;
+    if (c[1].i) memcpy(s, c[0].p, (size_t)c[1].i);
     return s;
 }
 /* A Text is always UTF-8, wherever it comes from: each byte that is none becomes the letter U+FFFD, which looks like a question mark.
    to: where it goes, or NULL to learn how many bytes that takes. */
-long long run_as_text(const unsigned char *s, long long n, Cell *to) {
+long long run_as_text(const unsigned char *s, long long n, unsigned char *to) {
     long long k = 0;
     for (long long i = 0; i < n;) {
         uint32_t letter;
@@ -83,7 +94,7 @@ long long run_as_text(const unsigned char *s, long long n, Cell *to) {
         const unsigned char *from = length ? s + i : unknown;
         int many = length ? length : 3;
         for (int j = 0; j < many; j++, k++)
-            if (to) to[k].u = from[j];
+            if (to) to[k] = from[j];
         i += length ? length : 1;
     }
     return k;
@@ -99,11 +110,12 @@ Data *run_kept(Arena *a, Type *t, const Cell *c) { /* and back */
     }
     if (t->kind == T_ARRAY || t->kind == T_STRUCT) {
         d->n = t->kind == T_ARRAY ? c[1].i : t->nfield;
-        const Cell *p = t->kind == T_ARRAY ? c[0].p : c;
+        const Cell *p = c;
+        Cell room[MOST_TIGHT];
         d->kid = arena_get(a, ((size_t)d->n + 1) * sizeof *d->kid);
         for (long long i = 0; i < d->n; i++) {
             Type *w = t->kind == T_ARRAY ? t->elem : t->ftype[i];
-            d->kid[i] = run_kept(a, w, p);
+            d->kid[i] = run_kept(a, w, t->kind == T_ARRAY ? run_look(w, c, i, room) : p);
             p += run_cells(w);
         }
     } else if (t->kind == T_CHOICE) {

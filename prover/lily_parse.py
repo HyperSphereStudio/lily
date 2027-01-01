@@ -456,6 +456,9 @@ class Parser:
         if s.at("context") and s.peek().val == ".":
             s.i += 1
             return ("name", "context")
+        if s.soft("parallel") and s.peek().val == "for":
+            s.i += 2
+            return ("parallel", s.loop("for"))
         if s.soft("trusted") and s.peek().kind == "str":
             s.i += 1
             r = s.kind("str")
@@ -712,6 +715,8 @@ class Printer:
             return "match " + s.e(x[1], d, True) + s.lines(x[2], s.arm, d, inl)
         if k == "with":
             return "with " + ", ".join(f"{n} = {s.e(v, d, True)}" for n, v in x[1]) + s.block(x[2], d, inl)
+        if k == "parallel":
+            return "parallel " + s.e(x[1], d, inl)
         if k == "in_context":
             return "in context " + s.e(x[1], d, True) + s.block(x[2], d, inl)
         if k == "trusted":

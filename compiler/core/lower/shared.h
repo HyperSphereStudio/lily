@@ -39,6 +39,7 @@ struct Def {
     int each_at;
     bool absent; int sure; /* conditions that the context decides: one does not hold, so this is not there; or so many do */
     bool over; /* the lines after `in context gpu:` */
+    bool pass; /* or one pass of a parallel loop */
     bool replaces; /* in the file of a context: a better way for types that are not its own */
     bool signature, open_end; /* a line in a library; open_end: with ... at its end */
     Def *fuller;              /* the same with values for the ... */
@@ -121,6 +122,9 @@ typedef struct {
     bool started;
     Claim *claims, **last_claim;
     Arrow *arrows;
+    int looked; /* how many functions there were when that was done for what other contexts asked for */
+    int marks; /* see Function.mark */
+    bool passes; /* there are parallel loops that nobody has looked at yet */
     int instances; /* copies of functions made so far */
     Def *eaches;
     int retries;     /* calls that were read a second time */
@@ -256,4 +260,6 @@ static Atom made_up(L *, const Node *, Type *);
 static Atom hash_of(L *, const Node *, Atom);
 static Atom ordered(L *, const Node *, Atom, Atom, bool sorting);
 static Atom on_place(L *, const Node *, Mode);
+static void not_in_a_pass(L *, const Node *name);
+static Atom at_once(L *, const Node *, Type *want);
 static bool asked(L *, const Node *, const char *, Atom *, int, Type *, Atom *);

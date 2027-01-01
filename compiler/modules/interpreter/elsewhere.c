@@ -73,7 +73,7 @@ void run_elsewhere(Frame *f, const Instr *x, Cell *o) {
     else {
         carry(r, f, x, t->out, x->type);
         run_fixed(a, t->out, o);
-        Cell *to = run_take(r, run_lists_size(x->type, o), 1);
+        Cell *to = run_take(r, run_lists_size(x->type, o));
         if (!to) run_trap(r, f->f, x, false);
         run_lists_move(x->type, o, &to);
     }

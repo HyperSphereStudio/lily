@@ -155,6 +155,10 @@ void node_show(Buf *b, const Node *n) {
         }
         break;
     case N_EXPR: node_show(b, n->kid[0]); break;
+    case N_PARALLEL:
+        buf_fmt(b, "parallel ");
+        node_show(b, n->kid[0]);
+        break;
     case N_FOR:
     case N_FOR_ALL: {
         const Node *g = n->kid[0], *body = n->kid[1]->kid[0];

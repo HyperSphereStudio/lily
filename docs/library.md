@@ -58,7 +58,7 @@ There is one name for one idea, and the types decide what happens. `read` reads 
 - A dictionary gives the same order on every machine, so its hashes are no secret. Someone who chooses the keys on purpose can make it slow; for keys from strangers, set a limit on how many you accept.
 - `get(d, key)` gives `none` when nothing is there. If the values themselves can be `none`, the two look the same, so ask `key in d`.
 - `Grid` keeps the first dimension together in memory, as Julia, MATLAB and Fortran do. NumPy and C do the opposite. When two grids with a different number of dimensions are combined, their first dimensions are lined up.
-- A list of `i4` takes 8 bytes for each number while it is worked with; `pack` keeps it at its true size. There are no small real numbers, such as `f16` or `bf16`, yet.
+- Numbers have their true size in a list, but a list of `i4` or `i2` still takes a whole byte for each; `pack` puts two or four into one. There are no small real numbers, such as `f16` or `bf16`, yet.
 - Everything is interpreted, so heavy calculations are many times slower than C or NumPy.
 - `solve` refuses only grids that are exactly singular. Look at `condition` when the answer matters.
 - Matrices are kept in full, so the module suits hundreds of rows, not tens of thousands.

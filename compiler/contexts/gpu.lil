@@ -2,3 +2,4 @@ use chip
 about = "a graphics processor"
 type Pointer = u64
 type Long = i64
+growing = false

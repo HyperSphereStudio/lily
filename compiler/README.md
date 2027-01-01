@@ -61,6 +61,7 @@ Where a value can be one of several things, as in `Array[Shape]`, which one it i
 
 - `core/program.c`, `gather`, puts together which files one of them sees: the program's, the library's, and those of the contexts it stands on.
 - `core/lower/machine.c` answers what only the context knows, such as `context.system == "bare"`, so that the other branch and the other definitions are never compiled.
+- `core/lower/parallel.c` turns each pass of `parallel for` into a function, and refuses what a pass may not do. `modules/interpreter/parallel.c` runs them. `core/lower/room.c` adds up what fits into the memory of a context.
 - `core/lower/elsewhere.c` turns `in context gpu:` into a function in the other compiler and a call from this one. `modules/interpreter/elsewhere.c` copies the values.
 - `core/contexts.c` keeps the ones that a program opens itself with `library/contexts.lil`.
 

@@ -5,7 +5,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
-enum { MOST_BYTES = 16 << 20 };
+enum { MOST_BYTES = 16 << 20, THREAD_STACK = 16 << 20 };
 volatile sig_atomic_t
     sys_stopped; /* somebody pressed Ctrl+C. Only C can be told about that, in the middle of anything */
 const char *sys_name(void) {
@@ -63,6 +63,18 @@ bool sys_use(void *p, size_t n) {
     (void)n;
     return true;
 }
+void sys_space_gone(void *p, size_t n) {
+    (void)n;
+    free(p);
+}
+int sys_cores(void) { return 1; }
+void *sys_thread(void (*f)(void *), void *x) {
+    (void)f;
+    (void)x;
+    return NULL;
+}
+void sys_join(void *t) { (void)t; }
+int64_t sys_clock(void) { return 0; }
 int64_t sys_last_error(void) { return errno; }
 size_t sys_memory(void) { return 0; }
 #ifndef LILY_STACK_END
@@ -159,6 +171,42 @@ void *sys_space(size_t *n) {
     return NULL;
 }
 bool sys_use(void *p, size_t n) { return VirtualAlloc(p, n, MEM_COMMIT, PAGE_READWRITE) != NULL; }
+void sys_space_gone(void *p, size_t n) {
+    (void)n;
+    VirtualFree(p, 0, MEM_RELEASE);
+}
+int sys_cores(void) {
+    DWORD_PTR mine = 0, all = 0;
+    int n = 0;
+    if (GetProcessAffinityMask(GetCurrentProcess(), &mine, &all))
+        for (; mine; mine &= mine - 1) n++;
+    return n ? n : 1;
+}
+typedef struct Start { void (*f)(void *); void *x; } Start;
+static DWORD WINAPI started(LPVOID p) {
+    const Start s = *(Start *)p;
+    free(p);
+    s.f(s.x);
+    return 0;
+}
+void *sys_thread(void (*f)(void *), void *x) {
+    Start *s = malloc(sizeof *s);
+    if (!s) return NULL;
+    *s = (Start){f, x};
+    void *t = CreateThread(NULL, THREAD_STACK, started, s, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    if (!t) free(s);
+    return t;
+}
+void sys_join(void *t) {
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+}
+int64_t sys_clock(void) {
+    LARGE_INTEGER now, each;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&each);
+    return now.QuadPart / each.QuadPart * 1000000000 + now.QuadPart % each.QuadPart * 1000000000 / each.QuadPart;
+}
 int64_t sys_last_error(void) { return GetLastError(); }
 static BOOL WINAPI asked_to_stop(DWORD k) {
     if (k != CTRL_C_EVENT || sys_stopped) return FALSE;
@@ -172,6 +220,8 @@ static BOOL WINAPI asked_to_stop(DWORD k) {
 #include <unistd.h>
 #include <sys/resource.h>
 #include <pthread.h>
+#include <sched.h>
+#include <time.h>
 size_t sys_memory(void) {
     long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
     size_t most = pages > 0 && page > 0 ? (size_t)pages * (size_t)page : 0;
@@ -294,6 +344,47 @@ bool sys_use(void *p, size_t n) {
     (void)p;
     (void)n;
     return true;
+}
+void sys_space_gone(void *p, size_t n) { munmap(p, n); }
+int sys_cores(void) {
+#ifdef __linux__
+    cpu_set_t mine; /* a container or taskset may give us fewer than there are */
+    if (!sched_getaffinity(0, sizeof mine, &mine)) return CPU_COUNT(&mine);
+#endif
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return n > 0 ? (int)n : 1;
+}
+typedef struct Start { void (*f)(void *); void *x; pthread_t id; } Start;
+static void *started(void *p) {
+    const Start *s = p;
+    s->f(s->x);
+    return NULL;
+}
+void *sys_thread(void (*f)(void *), void *x) {
+    Start *s = malloc(sizeof *s);
+    pthread_attr_t a;
+    if (!s) return NULL;
+    s->f = f;
+    s->x = x;
+    bool good = !pthread_attr_init(&a);
+    if (good) {
+        pthread_attr_setstacksize(&a, THREAD_STACK);
+        good = !pthread_create(&s->id, &a, started, s);
+        pthread_attr_destroy(&a);
+    }
+    if (good) return s;
+    free(s);
+    return NULL;
+}
+void sys_join(void *t) {
+    Start *s = t;
+    pthread_join(s->id, NULL);
+    free(s);
+}
+int64_t sys_clock(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 int64_t sys_last_error(void) { return errno; }
 #endif

@@ -6,7 +6,7 @@
        lily_close(l);
 
    The module export-c writes all of this for you: a header and a C file with one ordinary C function for every public function.
-   Link with liblily (-llily -lm). Use one thread at a time. */
+   Link with liblily (-llily -lm, and -lpthread on older systems). Use one thread at a time. */
 #ifndef LILY_API
 #define LILY_API
 #include <stddef.h>

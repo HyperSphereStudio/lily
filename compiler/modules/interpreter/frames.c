@@ -1,5 +1,6 @@
 /* Where everything lives while a function runs: each value has a place in the frame, counted in cells. */
 #include "inside.h"
+#include <stdlib.h>
 enum { MOST_IN_A_FRAME = 1 << 27 };
 
 int run_cells(const Type *t) { return core_cells(t); }
@@ -14,7 +15,7 @@ static void lay_out(Arena *a, Plan *p, const Function *f, const Block *b) {
         if (x->kind == I_LET) run_place(p, x->out);
         if (x->kind == I_LET && (x->op == O_LIST || x->op == O_FILL) && in_frame(x, f)) {
             x->slot = p->size;
-            long long more = (long long)run_cells(x->type->elem) * (x->op == O_LIST ? x->narg : x->arg[0].i);
+            long long more = run_filled(x->type->elem, x->op == O_LIST ? x->narg : x->arg[0].i);
             p->size = more > MOST_IN_A_FRAME - p->size ? MOST_IN_A_FRAME + 1 : p->size + (int)more;
         }
         if (x->kind == I_LET && core_owns(x->out)) PUSH(a, p->owns, p->nowns, p->cap, x->out);
@@ -27,6 +28,31 @@ static void lay_out(Arena *a, Plan *p, const Function *f, const Block *b) {
         if (x->no) lay_out(a, p, f, x->no);
     }
 }
+/* var xs = filled(n, 0) makes a list and then copies it into the var. If nobody else looks at the first one, and it was made right before,
+   its room is free again at once: slot says to I_SET how many instructions ago that was. */
+static void count_uses(const Block *b, int *uses) {
+    for (int i = 0; b && i < b->n; i++) {
+        const Instr *x = b->at[i];
+        for (int k = 0; k < x->narg; k++)
+            if (x->arg[k].kind == A_VALUE) uses[x->arg[k].v->id]++;
+        count_uses(x->yes, uses);
+        count_uses(x->no, uses);
+        for (int k = 0; k < x->narm; k++) count_uses(x->arm[k], uses);
+    }
+}
+static void used_once(const Block *b, const int *uses) {
+    for (int i = 0; b && i < b->n; i++) {
+        Instr *x = b->at[i];
+        const int back = i > 1 && b->at[i - 1]->kind == I_LET && b->at[i - 1]->op == O_ROOM ? 2 : 1; /* the var itself may be made in between */
+        const Instr *p = i >= back ? b->at[i - back] : NULL;
+        if (x->kind == I_SET)
+            x->slot = back * (p && p->kind == I_LET && !p->out->var && core_holds(p->out->type) && x->arg[0].kind == A_VALUE && x->arg[0].v == p->out &&
+                              uses[p->out->id] == 1);
+        used_once(x->yes, uses);
+        used_once(x->no, uses);
+        for (int k = 0; k < x->narm; k++) used_once(x->arm[k], uses);
+    }
+}
 Plan *run_plan(Run *r, Function *f) {
     if (f->plan) return f->plan;
     Arena *a = r->m->ly->arena;
@@ -37,6 +63,9 @@ Plan *run_plan(Run *r, Function *f) {
         if (f->param[i].size) run_place(p, f->param[i].size);
     }
     lay_out(a, p, f, f->body);
+    int *uses = calloc((size_t)f->nvalue + 1, sizeof *uses);
+    if (uses) count_uses(f->body, uses), used_once(f->body, uses);
+    free(uses);
     if (p->size > MOST_IN_A_FRAME)
         run_stop(r, "%s:%d: '%s' has more values than fit into memory at once", f->file, f->line, f->name);
     p->lists = core_makes_lists(f->body) || core_holds(f->ret);

@@ -152,10 +152,11 @@ static Handed hand_over(const Trip *trip, Arena *a, const Crossing *k, const Cel
                         "%s:%d: this text has a zero byte in it, and C would think that it ends there", trip->f->file,
                         trip->line);
     } else if (k->as == AS_LIST) {
-        int each = k->size, cells = run_cells(k->type);
+        int each = k->size;
+        Cell few[MOST_TIGHT];
         h->at = room_for(trip, a, c[1].i, each, k->align);
         for (long long i = 0; i < c[1].i; i++)
-            c_store(trip, k->type, c[0].p + i * cells, (unsigned char *)h->at + i * each, 0);
+            c_store(trip, k->type, run_look(k->type, c, i, few), (unsigned char *)h->at + i * each, 0);
     } else {
         h->at = room_for(trip, a, 1, k->size, k->align);
         c_store(trip, k->type, c, (unsigned char *)h->at, 0);
@@ -170,8 +171,7 @@ static void bring_back(const Trip *trip, const Crossing *k, const Handed *h, Cel
         c_load(trip, k->type, at, c, 0, false);
         return;
     }
-    int each = k->size, cells = run_cells(k->type);
-    for (long long i = 0; i < c[1].i; i++) c_load(trip, k->type, at + i * each, c[0].p + i * cells, 0, false);
+    for (long long i = 0; i < c[1].i; i++) c_load_nth(trip, k->type, at + i * k->size, c, i, 0, false);
 }
 static void take_result(const Trip *trip, const Way *way, const Handed *got, Cell *result) {
     const Crossing *k = &way->gives;
@@ -188,9 +188,9 @@ static void take_result(const Trip *trip, const Way *way, const Handed *got, Cel
         }
         long long n = s ? (long long)strlen(s) : 0;
         long long many = run_as_text((const unsigned char *)s, n, NULL);
-        Cell *to = run_take(trip->r, many, 1);
+        Cell *to = run_take_list(trip->r, ly_text->elem, many);
         if (!to) run_stop(trip->r, "%s:%d: no room left for lists", trip->f->file, trip->line);
-        run_as_text((const unsigned char *)s, n, to);
+        run_as_text((const unsigned char *)s, n, (unsigned char *)to);
         n = many;
         result[0].p = to;
         result[1].i = n;
@@ -236,12 +236,18 @@ void run_foreign(Run *r, Function *g, const Instr *x, Frame *from, Cell *result)
     Trip trip = {r, g, g->line};
     Arena *a = run_borrow(r);
     Cell *at[MOST_HANDED], room;
+    Spot place[MOST_HANDED];
     Handed v[MOST_HANDED];
     for (int i = 0; i < g->nparam; i++) {
         const Atom *given = &x->arg[i];
-        at[i] = g->param[i].v->var
-                    ? run_reach(from, x, given->v, x->in ? x->in[i].path : NULL, x->in ? x->in[i].npath : 0)
-                    : (Cell *)(uintptr_t)run_value(from, given, &room);
+        place[i] = g->param[i].v->var
+                       ? run_reach(from, x, given->v, x->in ? x->in[i].path : NULL, x->in ? x->in[i].npath : 0)
+                       : (Spot){(Cell *)(uintptr_t)run_value(from, given, &room), false};
+        at[i] = place[i].at;
+        if (place[i].tight) {
+            at[i] = arena_get(a, MOST_TIGHT * sizeof room);
+            run_get(g->param[i].v->type, place[i].at, at[i]);
+        }
         if (at[i] == &room) { /* the next value would take its place */
             at[i] = arena_get(a, sizeof room);
             *at[i] = room;
@@ -257,7 +263,10 @@ void run_foreign(Run *r, Function *g, const Instr *x, Frame *from, Cell *result)
     run_last_error = sys_last_error();
     if (wrong) run_stop_in(r, g, "%s:%d: '%s' %s", g->file, g->line, g->name, wrong);
     for (int i = 0; i < g->nparam; i++)
-        if (g->param[i].v->var) bring_back(&trip, &way->takes[i], &v[i], at[i]);
+        if (g->param[i].v->var) {
+            bring_back(&trip, &way->takes[i], &v[i], at[i]);
+            if (place[i].tight) run_put(g->param[i].v->type, at[i], place[i].at);
+        }
     take_result(&trip, way, got, result);
     run_give_back(r);
 }

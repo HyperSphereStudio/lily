@@ -108,7 +108,7 @@ void core_lower(Core *m, Unit **unit, int count) {
     lower(m, unit, count, false);
 }
 static bool wants_early(const Node *n) {
-    if (n->kind == N_COMPILE_TIME || n->kind == N_ON) return true;
+    if (n->kind == N_COMPILE_TIME || n->kind == N_ON || n->kind == N_PARALLEL) return true;
     for (int i = 0; i < n->n; i++)
         if (n->kid[i] && wants_early(n->kid[i])) return true;
     return false;
@@ -340,6 +340,8 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
         write_tests(g, program);
         write_callers(g, true);
     }
+    passes_compute(g);
+    room_enough(g);
     m->lowering = m->forget ? NULL : g;
 }
 /* What other contexts asked for since the last time. false if that was nothing */
@@ -348,12 +350,21 @@ bool core_catch_up(Core *m) {
     bool any = false;
     for (int q = 0; g && q < g->nq && !any; q++) any = g->queue[q]->state == 0;
     for (const Arrow *a = g ? g->arrows : NULL; a; a = a->next) any |= a->fn && a->built != a->type->nfield;
-    if (!any) return false;
+    if (!any) {
+        if (g && g->looked != m->nfn) {
+            g->looked = m->nfn;
+            passes_compute(g);
+            room_enough(g);
+        }
+        return false;
+    }
     m->ly->arena = g->keep;
     m->ly->depth = 0;
     m->ly->making = NULL;
     for (int i = 0; i < m->nfn; i++) m->fn[i]->plan = NULL;
     write_callers(g, false);
+    passes_compute(g);
+    room_enough(g);
     g->nq = 0;
     return true;
 }
@@ -375,5 +386,7 @@ Function *core_more(Core *m, const Node *lines) {
         if (a->built != a->type->nfield) /* such a value may take more room now, so where everything lies is worked out again */
             for (int i = 0; i < m->nfn; i++) m->fn[i]->plan = NULL;
     write_callers(g, false);
+    passes_compute(g);
+    room_enough(g);
     return f;
 }

@@ -60,6 +60,12 @@ static void go_element(L *l, const Node *n, Where *w, Atom i) {
     w->path[w->n++] = -w->nstep;
     w->type = w->type->elem;
 }
+static void not_in_a_pass(L *l, const Node *name) {
+    if (l->self && l->self->pass)
+        AT(l, name, "'%s' belongs to all passes of this parallel loop, and they run at the same time, so none of them can change it. Let each pass give its "
+                    "own value, and join them afterwards, as in sum(parallel for ...)",
+           str(name));
+}
 static void find_place(L *l, const Node *n, Where *w) {
     if (n->kind == N_NAME) {
         Bind *b = find(l->env, str(n));
@@ -72,6 +78,7 @@ static void find_place(L *l, const Node *n, Where *w) {
         if (l->self && l->self->over && (!b->v || !b->v->var))
             AT(l, n, "'%s' is a copy in this context, so changing it would change nothing outside; give the new value back instead, as in %s = in context ...",
                str(n), str(n));
+        if (!b->v || !b->v->var) not_in_a_pass(l, n);
         if (!b->v || b->fixed || !b->v->var)
             AT(l, n, "'%s' stays as it is, because it is not marked var%s", str(n),
                (b->v && !b->fixed) || (!b->v && b->lit.kind == A_TEXT)
@@ -354,6 +361,8 @@ static Atom stmt(L *l, const Node *n, Mode mode, Type *want) {
         if (e->kind == N_IF || e->kind == N_MATCH) none = choice(l, e, mode, want);
         else if (e->kind == N_TRY && (e->kid[0]->kind == N_BLOCK || mode == DROP)) none = attempt(l, e, mode, want);
         else if (e->kind == N_ON && (mode == DROP || (mode == RETURN && !l->open_ret && no_result(l->fn->ret)))) on_place(l, e, DROP);
+        else if (e->kind == N_PARALLEL && (mode == DROP || (mode == RETURN && !l->open_ret && no_result(l->fn->ret))))
+            AT(l, e, "a parallel loop is there for the list that it gives, as in ys = parallel for x in xs: work(x). Its passes cannot change anything else");
         else if (e->kind == N_WITH && e->kid[0]->n == 1 && is_same(e->kid[0]->kid[0]->kid[0]->text, "exit") &&
                  e->kid[0]->kid[0]->kid[1]->kind == N_NAME) { /* a block of Core that can be left */
             Exit x = {l->exits, str(e->kid[0]->kid[0]->kid[1]), exit_block(l, e, str(e->kid[0]->kid[0]->kid[1])),

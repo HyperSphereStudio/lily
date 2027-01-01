@@ -217,7 +217,7 @@ static void body(G *g, Instance *in) {
     Space *here = enter(g, in->def->from);
     const Making *up = ly->making;
     in->making.up = up == &in->making ? NULL : (Making *)up;
-    if (in->def->nparam && in->def != g->general && in->making.line) ly->making = &in->making;
+    if (in->def->nparam && in->def != g->general && !in->def->pass && in->making.line) ly->making = &in->making;
     if (!one_body(g, in, in->def->node->kid[2]->kind == N_NONE && f->ret->kind == T_NOTHING)) {
         ly->arena = was;
         core_forget(f);

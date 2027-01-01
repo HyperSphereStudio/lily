@@ -25,6 +25,8 @@ typedef struct Target {
     int pointer, longs;                                   /* the bytes of an address, and of a long in C */
     int align;                                            /* no number has to lie at a multiple of more than this */
     bool high_first;                                      /* the order of the bytes of a number in memory */
+    long long memory, constants;                          /* how many bytes there are, for what changes and for what does not; 0: nobody says */
+    bool growing;                                         /* can a list get longer? */
     Fact *fact; int nfact, capfact;                       /* all of them, those above too */
     Unit **layer; int nlayer, caplayer;                   /* the contexts it is made of, the lowest first and itself last, as files of a program */
     const char *text; const struct Target *next;          /* where it was read from; and the one that was read before */

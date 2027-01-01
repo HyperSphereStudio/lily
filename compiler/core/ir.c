@@ -42,11 +42,10 @@ Type *type_array(Ly *ly, Type *elem) {
     return elem->array_of;
 }
 const char *core_words(Arena *a, const char *s, size_t n) {
-    uint64_t *at = arena_get(a, (n + 2) * sizeof *at + n + 1);
-    for (size_t i = 0; i < n; i++) at[i] = (unsigned char)s[i];
-    char *c = (char *)(at + n + 2);
-    memcpy(&at[n], &at, sizeof at); /* as the interpreter reads it, also where an address has 4 bytes */
-    at[n + 1] = n;
+    uint64_t *at = arena_get(a, 2 * sizeof *at + n + 1);
+    char *c = (char *)(at + 2);
+    memcpy(at, &c, sizeof c); /* as the interpreter reads it, also where an address has 4 bytes */
+    at[1] = n;
     memcpy(c, s, n);
     return c;
 }
@@ -187,6 +186,18 @@ static void operation(Buf *b, const Instr *x) {
     case O_FROM_BYTES:
         buf_fmt(b, "%s(", op_name[x->op]);
         atoms(b, x, 0);
+        buf_fmt(b, ")");
+        break;
+    case O_EACH: /* parallel for ys_place in a..<b: one_pass(ys_place, xs) */
+        buf_fmt(b, "parallel for %s_place in ", x->out->name);
+        atom(b, x->arg);
+        buf_fmt(b, x->slot ? ".." : "..<");
+        atom(b, &x->arg[1]);
+        buf_fmt(b, ": %s(%s_place", x->callee->name, x->out->name);
+        for (int i = 2; i < x->narg; i++) {
+            buf_fmt(b, ", ");
+            atom(b, &x->arg[i]);
+        }
         buf_fmt(b, ")");
         break;
     case O_ON:
@@ -413,7 +424,7 @@ bool core_makes_lists(const Block *b) {
         if (x->kind == I_LET && core_holds(x->out->type) &&
             (x->op == O_CLONE || (x->op >= O_WRITTEN && x->op <= O_HOST) ||
              (x->op == O_FILL && !(x->arg[0].kind == A_INT && x->arg[0].i >= 1 && x->arg[0].i <= 64)) ||
-             x->op == O_CALL))
+             x->op == O_CALL || x->op == O_EACH))
             return true;
         if (x->kind == I_CALL && core_holds(x->callee->ret)) return true;
         if ((x->yes && core_makes_lists(x->yes)) || (x->no && core_makes_lists(x->no))) return true;
@@ -432,6 +443,7 @@ void core_trap(Buf *b, const char *file, const Instr *x, bool zero) {
     buf_fmt(b, "%s:%d: ", file, x->line);
     if (x->kind == I_CHECK) buf_fmt(b, "%s", x->text);
     else if (x->op == O_FILL && x->kind == I_LET) buf_fmt(b, "'%s' cannot make a list of that length", x->text);
+    else if (x->op == O_EACH) buf_fmt(b, "no room left for what '%s' gives", x->text);
     else if (x->op == O_CLONE || (x->op >= O_WRITTEN && x->op <= O_HOST)) buf_fmt(b, "no room left for lists");
     else if (x->op == O_SHL || x->op == O_SHR) buf_fmt(b, "'%s' moves the bits too far", x->text);
     else if (x->op == O_FROM && is_float(x->arg->type))

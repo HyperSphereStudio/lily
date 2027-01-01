@@ -57,15 +57,15 @@ static void come_in(Arena *a, const Type *t, LilyValue *v, Cell *c) {
         const unsigned char *s = v->list.at;
         long long n = !s ? 0 : v->list.n < 0 ? (long long)strlen((const char *)s) : v->list.n;
         c[1].i = run_as_text(s, n, NULL);
-        c[0].p = arena_get(a, ((size_t)c[1].i + 1) * sizeof *c);
-        run_as_text(s, n, c[0].p);
+        c[0].p = arena_get(a, (size_t)c[1].i + 1);
+        run_as_text(s, n, (unsigned char *)c[0].p);
         return;
     }
     if (t->kind == T_ARRAY) {
-        int k = type_bits(t->elem) / 8;
-        c[0].p = arena_get(a, ((size_t)v->list.n + 1) * sizeof *c);
+        const size_t n = (size_t)v->list.n * (size_t)run_each(t->elem); /* numbers lie in a list of Lily as they do in C */
+        c[0].p = arena_get(a, n + 1);
         c[1].i = v->list.n;
-        for (long long i = 0; i < v->list.n; i++) c_load_number(t->elem, (char *)v->list.at + i * k, c[0].p + i);
+        if (n) memcpy(c[0].p, v->list.at, n);
         return;
     }
     if (t->kind == T_STRUCT) {
@@ -90,13 +90,13 @@ static void go_out(Arena *a, const Type *t, const Cell *c, LilyValue *v,
         return;
     }
     if (t->kind == T_ARRAY) {
-        int k = type_bits(t->elem) / 8;
+        const size_t k = (size_t)run_each(t->elem);
         if (!back) {
-            v->list.at = arena_get(a, (size_t)c[1].i * (size_t)k + 8);
+            v->list.at = arena_get(a, (size_t)c[1].i * k + 8);
             v->list.n = c[1].i;
         }
-        for (long long i = 0; i < c[1].i && i < v->list.n; i++)
-            c_store_number(t->elem, c[0].p + i, (char *)v->list.at + i * k);
+        const long long n = c[1].i < v->list.n ? c[1].i : v->list.n;
+        if (n > 0) memcpy(v->list.at, c[0].p, (size_t)n * k);
         return;
     }
     if (t->kind == T_STRUCT) {

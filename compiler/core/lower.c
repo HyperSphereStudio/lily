@@ -29,6 +29,8 @@
 #include "lower/statements.c"     /* One case for each kind of statement. */
 #include "lower/functions.c"      /* One copy of a function for each set of types, and what it gives back. */
 #include "lower/elsewhere.c"      /* in context gpu: ... becomes a function of another context. */
+#include "lower/parallel.c"       /* parallel for: every pass becomes a function that only computes. */
+#include "lower/room.c"           /* Does it fit into the memory of the context? */
 #include "lower/outside.c"        /* Functions of other libraries: m.cos(x), where m = library("m"). */
 #include "lower/concepts.c"       /* What a type can do and the laws it keeps. */
 #include "lower/interfaces.c"     /* A concept as an interface: f(s: Shape), Array[Shape], and calls that go to the definition for what is really there. */

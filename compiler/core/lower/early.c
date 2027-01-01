@@ -289,7 +289,7 @@ static void complete(G *g, Function *f, Seen *seen);
 static void complete_in(G *g, const Block *b, Seen *seen) {
     for (int i = 0; b && i < b->n; i++) {
         const Instr *x = b->at[i];
-        if ((x->kind == I_LET || x->kind == I_CALL) && x->op == O_CALL) complete(g, x->callee, seen);
+        if ((x->kind == I_LET || x->kind == I_CALL) && (x->op == O_CALL || x->op == O_EACH)) complete(g, x->callee, seen);
         complete_in(g, x->yes, seen);
         complete_in(g, x->no, seen);
         for (int k = 0; k < x->narm; k++) complete_in(g, x->arm[k], seen);

@@ -9,11 +9,13 @@ It goes through Core one instruction at a time. What it does is, by definition, 
 | `inside.h` | what the files below share: cells, frames, and a running program |
 | `frames.c` | where each value of a function lives |
 | `lists.c` | the memory of lists |
+| `elements.c` | how one thing lies in a list: numbers have their true size there |
 | `values.c` | reading a value, or a place in a var |
 | `operations.c` | one case for each operation |
 | `maths.h`, `maths.c`, `maths.inc` | `sin`, `exp` and the others, with the same digits on every machine; `tools/maths.py` makes their tables |
 | `run.c` | one case for each instruction; calls; starting and stopping |
 | `elsewhere.c` | `in context gpu:`, where values go to another context and back |
+| `parallel.c` | `parallel for`, on several threads |
 | `output.c`, `digits.inc` | printing, and writing numbers |
 | `to_c.c` | **Lily calls C**, step by step. Start here |
 | `c_memory.c` | how a value looks in C's memory |

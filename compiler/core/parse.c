@@ -503,6 +503,10 @@ static Node *primary(P *p) {
                     "something in another one, write: in context gpu: ...");
         return N1(N_NAME, STR("context"));
     }
+    if (soft(p, "parallel") && is(ahead(p, 1), "for")) { /* two words that cannot follow each other anywhere else */
+        p->i += 2;
+        return N1(N_PARALLEL, loop(p, t, N_FOR));
+    }
     if (soft(p, "trusted") && ahead(p, 1)->kind == K_STR) {
         p->i++;
         Tok *r = cur(p);

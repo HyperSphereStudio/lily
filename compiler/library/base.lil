@@ -225,7 +225,8 @@ extend read(as: Type[Real], t: Text) -> Real?:
     body = if minus: t[1..] else: t
     if body == "inf": return if minus: -1.0 / 0.0 else: 1.0 / 0.0
     if t == "nan": return 0.0 / 0.0
-    var digits: Array[Int] = []
+    var digits = filled(min(size(raw), 800), 0)      # long enough from the start, so this also works where lists cannot grow
+    var many = 0                              # how many of them there are
     var point = 0                             # the value is 0.digits * 10^point
     var seen = 0                              # digits before and after the dot
     var dot = false
@@ -234,8 +235,10 @@ extend read(as: Type[Real], t: Text) -> Real?:
         b = raw[i]
         if b == 46 and not dot and seen > 0: dot = true
         else if b >= 48 and b <= 57:
-            if b != 48 or size(digits) > 0:
-                if size(digits) < 800: add(digits, Int(b) - 48)
+            if b != 48 or many > 0:
+                if many < 800:
+                    digits[many] = Int(b) - 48
+                    many += 1
                 if not dot: point += 1
             else if dot: point -= 1
             seen += 1
@@ -247,7 +250,7 @@ extend read(as: Type[Real], t: Text) -> Real?:
         power = read(Int, cut(raw, i + sign, size(raw))) catch return none
         if sign == 2 and raw[i + 2] == 45: return none
         point += min(max(power, -100000), 100000)
-    x = closest(digits, point)
+    x = closest(digits[0..<many], point)
     Real(if minus: -x else: x)
 # 0.digits * 10^point as a real number, rounded once. In 64 bits, also where Real and Int have fewer
 closest(digits: Array[Int], point: Int) -> f64:
@@ -305,7 +308,7 @@ halve(d: var Digits):
         x = 10 * left + d.list[i]
         d.list[i] = x / 2
         left = x % 2
-    if left > 0: add(d.list, 5)
+    if left > 0: d.list = join(d.list, [5])
     if size(d.list) > 0 and d.list[0] == 0:
         d.list = d.list[1..]
         d.point -= 1
