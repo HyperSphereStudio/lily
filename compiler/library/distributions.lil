@@ -133,15 +133,15 @@ public type Test:
     pvalue: Real
 twosided(t: Real, freedom: Real) = Test(t, freedom, 2.0 * below(StudentT(freedom), -abs(t)))
 # is the mean different from `expected`?
-public ttest(xs: Array[Real], expected: Real) = twosided((mean(xs) - expected) / standarderror(xs), Real(size(xs) - 1))
+public ttest(xs: Array[Real], expected: Real) = twosided((mean(xs) - expected) / standarderror(xs), Real(length(xs) - 1))
 # do two groups have different means? Their spreads may differ (Welch)
 public ttest(xs: Array[Real], ys: Array[Real]) -> Test:
-    a = variance(xs) / Real(size(xs))
-    b = variance(ys) / Real(size(ys))
-    twosided((mean(xs) - mean(ys)) / sqrt(a + b), (a + b)^2 / (a^2 / Real(size(xs) - 1) + b^2 / Real(size(ys) - 1)))
+    a = variance(xs) / Real(length(xs))
+    b = variance(ys) / Real(length(ys))
+    twosided((mean(xs) - mean(ys)) / sqrt(a + b), (a + b)^2 / (a^2 / Real(length(xs) - 1) + b^2 / Real(length(ys) - 1)))
 public pairedtest(xs: Array[Real], ys: Array[Real]) = ttest(xs - ys, 0.0)
 # do these counts fit the expected ones?
 public chisquaretest(counts: Array[Real], expected: Array[Real]) -> Test:
     x = sum(for (o, e) in zip(counts, expected): (o - e)^2 / e)
-    n = Real(size(counts) - 1)
+    n = Real(length(counts) - 1)
     Test(x, n, gammaupper(0.5 * n, 0.5 * x))

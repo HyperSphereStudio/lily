@@ -1,7 +1,7 @@
 # Count primes with a sieve, then check a few with a law over a range.
 countprimes(limit: Int) -> Int:
-    var composite = filled(1000000, false)
-    check(limit <= size(composite), "the limit is too large")
+    var composite = fill(false, 1000000)
+    check(limit <= length(composite), "the limit is too large")
     var count = 0
     for i in 2..<limit:
         if composite[i]: continue

@@ -11,9 +11,9 @@ SAY = r"""name = "Zoë"
 greet(who: Text) = "hello, {who}"
 var t = greet(name) + "!"
 t += " again"
-print(t, size(name), letters(name), slice(name, 1, 3))
-print(split("a,b,,c", ","), size(split("a,b,,c", ",")), lines("x\ny\n"), trim("  hi \n"), replace("aXbX", "X", "--"))
-print(find("héllo", "l"), find("abc", "z"), contains("abc", "bc"), startswith("abc", "ab"), endswith("abc", "abc"), repeated("ab", 3))
+print(t, length(name), letters(name), slice(name, 1, 3))
+print(split("a,b,,c", ","), length(split("a,b,,c", ",")), lines("x\ny\n"), trim("  hi \n"), replace("aXbX", "X", "--"))
+print(find("héllo", "l"), find("abc", "z"), contains("abc", "bc"), startswith("abc", "ab"), endswith("abc", "abc"), repeat("ab", 3))
 type P:
     name: Text
     n: Int
@@ -25,7 +25,7 @@ pad(x: Int) -> Text = if x < 10: " {x}" else: "{x}"
 print(for i in 9..10: [pad(i), "{[i, i]}"])
 table = for i in 0..<3: "row {i}"
 f(i: Int) = table[i]
-print(f(2), "a" == "b", size(""), bytes("é"), "list: {join(["a", "b"], ", ")}.")
+print(f(2), "a" == "b", length(""), bytes("é"), "list: {join(["a", "b"], ", ")}.")
 k = x => "{x}{name}"
 said = match "b{1}":
     "b1": "yes"
@@ -64,7 +64,7 @@ for what, typed, want in [
     ),
     (
         "text, types and lists are kept",
-        'type P:\n    a: Text\nvar ps = [P("é\\n")]\nadd(var ps, P("b"))\nsize(ps[0].a)\nps[1]\n',
+        'type P:\n    a: Text\nvar ps = [P("é\\n")]\nadd(var ps, P("b"))\nlength(ps[0].a)\nps[1]\n',
         "2\nP(a: b)\n",
     ),
 ]:
@@ -91,7 +91,7 @@ out = chat(
     "1 / 0 * x\n",
     "[x][7]\n",
     "use linear\n",
-    "m = [[2.0, 1.0], [1.0, 3.0]]\n",
+    "m = [2.0 1.0; 1.0 3.0]\n",
     "solve(m, [3.0, 5.0])\n",
     "z = find(k => k == 9, [1])\n",
     "z\n",

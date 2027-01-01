@@ -69,12 +69,12 @@ pieces(text: Text) -> Array[Text]:
         plain = bare(line)
         word = firstword(plain)
         goeson = deep > 0 or trim(plain) == "" or indented(plain) or word == "else" or word == "catch" or word == "finally" or startswith(plain, ")") or startswith(plain, "]") or startswith(plain, "\}")
-        if not goeson and size(now) > 0:
+        if not goeson and length(now) > 0:
             add(found, join(now, "\n"))
             now = []
-        if size(now) > 0 or trim(plain) != "": add(now, line)
+        if length(now) > 0 or trim(plain) != "": add(now, line)
         deep += openbrackets(plain)
-    if size(now) > 0: add(found, join(now, "\n"))
+    if length(now) > 0: add(found, join(now, "\n"))
     found
 
 # the part before the first = or : that is not in brackets. f(x: Int) = 2 * x gives f(x: Int)
@@ -83,15 +83,15 @@ head(piece: Text) -> Text:
     line = bytes(bare(lines(piece)[0]))
     var deep = 0
     var passed = -1                # the second mark of a ==
-    for i in 0..<size(line):
+    for i in 0..<length(line):
         b = line[i]
         if i == passed: continue
-        if b == 61 and i + 1 < size(line) and line[i + 1] == 61:
+        if b == 61 and i + 1 < length(line) and line[i + 1] == 61:
             passed = i + 1
             continue
         if b == 40 or b == 91 or b == 123: deep += 1
         if b == 41 or b == 93 or b == 125: deep -= 1
-        if deep == 0 and (b == 58 or b == 61 or (b == 45 and i + 1 < size(line) and line[i + 1] == 62)):
+        if deep == 0 and (b == 58 or b == 61 or (b == 45 and i + 1 < length(line) and line[i + 1] == 62)):
             return trim(Text.words(slice(line, 0, i)))
     trim(Text.words(line))
 
@@ -102,38 +102,38 @@ defines(piece: Text) -> Bool:
     if contains(wordsbefore, word): return true
     if contains(wordsafter, word) or (word == "" and not startswith(piece, "(")): return false
     h = head(piece)
-    h != trim(bare(lines(piece)[0])) and h != "" and endswith(split(h, " where ")[0], ")") and size(givennames(piece)) == 0
+    h != trim(bare(lines(piece)[0])) and h != "" and endswith(split(h, " where ")[0], ")") and length(givennames(piece)) == 0
 
 # x = 5, var x = 5 and x: Int = 5 all give a name its value
 givenname(piece: Text) -> Text:
     h = head(piece)
     if h == "" or h == trim(bare(lines(piece)[0])): return ""
-    name = if startswith(h, "var "): trim(slice(h, 4, size(h))) else: h
+    name = if startswith(h, "var "): trim(slice(h, 4, length(h))) else: h
     if firstword(name) == name and not contains(wordsafter, name): name else: ""
 
 # and (a, b) = f(x) gives two of them one
 givennames(piece: Text) -> Array[Text]:
     h = head(piece)
     if not startswith(h, "(") or not endswith(h, ")") or h == trim(bare(lines(piece)[0])): return []
-    names = map(t => trim(t), split(slice(h, 1, size(h) - 1), ","))
+    names = map(t => trim(t), split(slice(h, 1, length(h) - 1), ","))
     if every(t => t != "" and firstword(t) == t, names): names else: []
 
 # ---- working it out
 
 type Answer = Fine(names: Array[Value]) or Refused(why: Text) or Stopped(why: Text)
-rest(xs: Array[Text]) -> Array[Text] = slice(xs, 1, size(xs))
+rest(xs: Array[Text]) -> Array[Text] = slice(xs, 1, length(xs))
 readnames(got: Text) -> Array[Value]:        # the answer has one line for name. A ? says that it holds a function
     for line in rest(lines(got)):
-        if startswith(line, "?"): Value(slice(line, 1, size(line)), "")
+        if startswith(line, "?"): Value(slice(line, 1, length(line)), "")
         else:
             start = if startswith(line, "var "): 4 else: 0
             at = find(line, ":") catch start
             Value(slice(line, start, at), line)
 changeable(v: Value) = startswith(v.source, "var ")
 placeless(text: Text) -> Text:             # the line number is ours, not theirs
-    t = slice(text, 1, size(text))
+    t = slice(text, 1, length(text))
     if not startswith(t, "what you typed:"): return t
-    if try find(t, ": ", var i): slice(t, i + 2, size(t)) else: t
+    if try find(t, ": ", var i): slice(t, i + 2, length(t)) else: t
 ask(s: Session, values: Array[Value], piece: Text) -> Answer:
     sources = for v in values: v.source
     program = join(join(join(s.definitions, sources), join(s.kept, [if piece == "": "pass()" else: piece, ""])), "\n")
@@ -147,7 +147,7 @@ keep(s: var Session, names: Array[Value], piece: Text):
     var values = filter(v => v.source != "", names)
     var again = name != "" and some(v => v.source == "" and v.name == name, names)
     # what was kept is read back. What cannot be read back, such as a type that a package keeps to itself, is worked out again from what was typed
-    if name != "" and not again and some(v => v.name == name and contains(slice(v.source, 0, min(size(v.source), 300)), "("), values):
+    if name != "" and not again and some(v => v.name == name and contains(slice(v.source, 0, min(length(v.source), 300)), "("), values):
         match ask(s, values, ""):
             Refused(why): again = true
             else: pass()
@@ -239,15 +239,15 @@ listen(s: var Session) -> Text:                # the next thing to work out, whi
                 return heard
             Dropped: heard = ""
             Typed(line):
-                if trim(line) != "" and (size(s.history) == 0 or s.history[last] != line) and not contains(line, "\n"): add(s.history, line)
+                if trim(line) != "" and (length(s.history) == 0 or s.history[last] != line) and not contains(line, "\n"): add(s.history, line)
                 if heard != "" or trim(line) != "":
                     heard = heard + line + "\n"
                     if not typedwithin(0.02) and not unfinished(heard): return heard
 
 shownames(s: Session):
-    if size(s.definitions) + size(s.values) + size(s.kept) == 0: print("Nothing yet.")
+    if length(s.definitions) + length(s.values) + length(s.kept) == 0: print("Nothing yet.")
     for d in s.definitions: print(head(d))
-    for v in s.values: print(if contains(v.source, " = @long("): "{split(v.source, " = ")[0]} = (a long value)" else if size(v.source) > 100: slice(v.source, 0, 97) + "..." else: v.source)
+    for v in s.values: print(if contains(v.source, " = @long("): "{split(v.source, " = ")[0]} = (a long value)" else if length(v.source) > 100: slice(v.source, 0, 97) + "..." else: v.source)
     for k in s.kept: print(lines(k)[0])
 
 var s = Session([], [], [], [], false)
@@ -267,6 +267,6 @@ while not s.over:
     else:
         everypiece = pieces(heard)
         new = filter(p => defines(p), everypiece)
-        if size(new) == 0 or learn(var s, new):
+        if length(new) == 0 or learn(var s, new):
             for p in filter(q => not defines(q), everypiece):
                 if not workout(var s, p): break

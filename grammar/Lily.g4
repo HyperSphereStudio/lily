@@ -5,11 +5,12 @@
    compiler/tests/parity.py compares the two on thousands of programs. So what is written here is what Lily really is.
 
    Two things are decided before the grammar sees them, in layout.py: indentation becomes NL, INDENT and DEDENT, and inside
-   ( ) and [ ] the end of a line means nothing.
+   ( ) and [ ] the end of a line means nothing. Only where a matrix is written, as in [1 2; 3 4], a space between two values
+   becomes GAP and a new line becomes ROW.
 
    After a change:  make grammar  in compiler/ */
 grammar Lily;
-tokens { NL, INDENT, DEDENT }
+tokens { NL, INDENT, DEDENT, GAP, ROW }
 
 program : (statement NL)* EOF ;
 
@@ -26,7 +27,7 @@ statement
     | 'continue'                                                                          # continue
     | mark* changes='var'? name ':' expression where* value?                                      # typedName      // x: Int = 3
     | mark* head ('->' expression)? where* (value | block)?                               # meaning        // f(x) = ..., x = ..., f(x)
-    | head change=('+=' | '-=' | '*=' | '/=') (expression | NL INDENT expression NL DEDENT)  # change
+    | head change=('+=' | '-=' | '*=' | '/=' | '.=' | '.+=' | '.-=' | '.*=' | './=') (expression | NL INDENT expression NL DEDENT)  # change
     ;
 mark  : 'public' | 'open' | 'extend' | 'proven' ;
 where : 'where' condition (',' condition)* ;
@@ -54,7 +55,7 @@ compare    : '==' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | '.==' | '.!=' | '.<'
 range      : sum (('..' | '..<') sum step?)? ;
 step       : 'by' sum ;
 sum        : product (('+' | '-' | '.+' | '.-') product)* ;
-product    : unary (('*' | '/' | '%' | '.*' | './' | '.%') unary)* ;
+product    : unary (('*' | '/' | '%' | '\\' | '.*' | './' | '.%') unary)* ;    // a \ b is the x with a * x == b
 unary      : ('-' | 'try' | 'var') unary | power | 'any' unary ;      // any Shape; but any(xs) is a call
 power      : (quantity | postfix) (('^' | '.^') unary)? ;             // -x^2 is -(x^2), and x^-2 works
 quantity   : NUMBER (NAME | '[' expression ']') ;                     // 3 m, 3[m / s]
@@ -67,6 +68,7 @@ suffix
     | '.' word                                                        # field
     | '.' '$' name                                                    # splicedField
     | '?'                                                             # maybe
+    | '\''                                                            # adjoint        // a'
     ;
 arguments : (argument (',' argument)* ','?)? ;
 argument  : name ':' expression | operator | expression ;
@@ -85,6 +87,7 @@ primary
     | name                                                            # variable
     | '(' arguments ')'                                               # parentheses    // (a), (a, b)
     | '[' arguments ']'                                               # list
+    | '[' rows (FURTHER rows)* FURTHER? ']'                                 # matrix         // [1 2; 3 4], and ;;; for a third dimension
     | 'if' expression block (NL? 'else' 'if' expression block)* (NL? 'else' block)?       # if
     | 'match' expression ':' (arm | NL INDENT (arm NL)+ DEDENT)       # match
     | 'parallel'? 'for' groups where* block                           # for
@@ -100,6 +103,8 @@ primary
     | '.' word                                                        # rowField
     | '...'                                                           # later
     ;
+rows   : row ((';' | ROW) row)* ';'? ;
+row    : expression (GAP expression)* ;
 arm    : ('else' | expression where*) block ;
 groups : group (',' group)* ;
 // What follows `for all` is true or false, and no statement: for all i in 0..<n: xs[i] > 0
@@ -120,6 +125,7 @@ STRING  : '"' (ESCAPE | HOLE | ~["\\\n\r{])* '"'                      // "{x}" p
         | '"' (ESCAPE | ~["\\\n\r])* '"' ;
 NAME    : [\p{L}\p{Nl}_] [\p{L}\p{N}\p{M}\p{Pc}]* ;
 SPACE   : [ \t\r\n]+ -> skip ;
+FURTHER : ';;' ';'* ;
 COMMENT : '#' ~[\n]* -> skip ;
 fragment DIGITS : [0-9] [0-9_]* ;
 fragment ESCAPE : '\\' ~[\n\r] ;

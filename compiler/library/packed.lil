@@ -40,30 +40,30 @@ public open decoded(as: Type[Fixed8], n: Int) = Fixed8(decoded(i8, n))
 public type Packed[T]:
     words: Array[u64]                           # the first number is in the lowest bits
     count: Int
-ones(wide: Int) -> u64 = shiftleft(u64(1), u64(wide)) - 1
+allones(wide: Int) -> u64 = shiftleft(u64(1), u64(wide)) - 1
 public pack(xs: Array[T]) -> Packed[T]:
     wide = bits(T)
     each = 64 / wide
-    words = for from in 0..<(size(xs) + each - 1) / each:
+    words = for from in 0..<(length(xs) + each - 1) / each:
         var word: u64 = 0
-        for k in 0..<min(each, size(xs) - from * each):
-            word = bitor(word, shiftleft(bitand(pattern(coded(xs[from * each + k])), ones(wide)), u64(k * wide)))
+        for k in 0..<min(each, length(xs) - from * each):
+            word = bitor(word, shiftleft(bitand(pattern(coded(xs[from * each + k])), allones(wide)), u64(k * wide)))
         word
-    Packed(words, size(xs))
-pattern(n: Int) -> u64 = if n < 0: bitxor(u64(-(n + 1)), ones(63) * 2 + 1) else: u64(n)      # the same bits without a sign
-extend size(x: Packed[T]) = x.count
+    Packed(words, length(xs))
+pattern(n: Int) -> u64 = if n < 0: bitxor(u64(-(n + 1)), allones(63) * 2 + 1) else: u64(n)      # the same bits without a sign
+extend length(x: Packed[T]) = x.count
 extend at(x: Packed[T], i: Int) -> T:
     check(0 <= i and i < x.count, "this place lies outside the packed list")
     wide = bits(T)
     each = 64 / wide
-    decoded(T, Int(bitand(shiftright(x.words[i / each], u64(i % each * wide)), ones(wide))))
+    decoded(T, Int(bitand(shiftright(x.words[i / each], u64(i % each * wide)), allones(wide))))
 extend put(x: var Packed[T], i: Int, value: T):
     check(0 <= i and i < x.count, "this place lies outside the packed list")
     wide = bits(T)
     each = 64 / wide
     by = u64(i % each * wide)
-    old = bitand(x.words[i / each], shiftleft(ones(wide), by))
-    x.words[i / each] = bitor(bitxor(x.words[i / each], old), shiftleft(bitand(pattern(coded(value)), ones(wide)), by))
+    old = bitand(x.words[i / each], shiftleft(allones(wide), by))
+    x.words[i / each] = bitor(bitxor(x.words[i / each], old), shiftleft(bitand(pattern(coded(value)), allones(wide)), by))
 extend items(x: Packed[T]) -> Array[T] = for i in 0..<x.count: x[i]
 extend show(x: Packed[T]) = write(items(x))
 
@@ -80,18 +80,18 @@ public quantize(as: Type[T], xs: Array[Real]) -> Quantized[T]:
     scale = if largest == 0.0: 1.0 else: largest / top
     check(scale > 0.0, "these numbers are too small to be quantized")
     Quantized(pack(for x in xs: nearest(T, x / scale)), scale)
-extend size(x: Quantized[T]) = x.values.count
+extend length(x: Quantized[T]) = x.values.count
 extend at(x: Quantized[T], i: Int) -> Real = Real(coded(x.values[i])) * x.scale
-extend items(x: Quantized[T]) -> Array[Real] = for i in 0..<size(x): x[i]
+extend items(x: Quantized[T]) -> Array[Real] = for i in 0..<length(x): x[i]
 extend show(x: Quantized[T]) = write(items(x))
 # adds up whole numbers, and multiplies by the scales once at the end, as a chip for it does
 public dot(a: Quantized[A], b: Quantized[B]) -> Real:
-    check(size(a) == size(b), "dot needs lists of the same length")
+    check(length(a) == length(b), "dot needs lists of the same length")
     var total: i64 = 0
-    for i in 0..<size(a): total += i64(coded(a.values[i]) * coded(b.values[i]))
+    for i in 0..<length(a): total += i64(coded(a.values[i]) * coded(b.values[i]))
     Real(total) * a.scale * b.scale
 public dot(a: Quantized[T], b: Array[Real]) -> Real:
-    check(size(a) == size(b), "dot needs lists of the same length")
+    check(length(a) == length(b), "dot needs lists of the same length")
     var total = 0.0
-    for i in 0..<size(a): total += Real(coded(a.values[i])) * b[i]
+    for i in 0..<length(a): total += Real(coded(a.values[i])) * b[i]
     total * a.scale

@@ -20,7 +20,7 @@ def program(r):
             return v, v
         if k < 0.85 and names["l"]:
             v = r.choice(names["l"])
-            return f"size({v})", f"len({v})"
+            return f"length({v})", f"len({v})"
         if names["l"] and k < 0.93:
             v = r.choice(names["l"])
             return f"sum({v})", f"sum({v})"
@@ -47,7 +47,7 @@ def program(r):
             return f"filter(x => x % 2 == 0, {v})", f"[x for x in {v} if x % 2 == 0]"
         if k < 0.8:
             a, b = short(), num(names)
-            return f"filled({a[0]}, {b[0]})", f"[{b[1]}] * {a[1]}"
+            return f"fill({b[0]}, {a[0]})", f"[{b[1]}] * {a[1]}"
         xs = [num(names, 1) for _ in range(r.randint(1, 4))]
         return "[" + ", ".join(x[0] for x in xs) + "]", "[" + ", ".join(x[1] for x in xs) + "]"
 
@@ -82,7 +82,7 @@ def program(r):
                     lily.append(f"{t}{w}.xs = {a[0]}")
                     py.append(f"{t}{w}.xs = {a[1]}")
                 else:
-                    lily.append(f"{t}if size({w}.xs) > 0: {w}.xs[({b[0]}) % size({w}.xs)] = ({b[0]}) % 1000")
+                    lily.append(f"{t}if length({w}.xs) > 0: {w}.xs[({b[0]}) % length({w}.xs)] = ({b[0]}) % 1000")
                     py.append(f"{t}if len({w}.xs) > 0: {w}.xs[({b[1]}) % len({w}.xs)] = ({b[1]}) % 1000")
             elif k < 0.46 and names["l"]:
                 a = lst(names)

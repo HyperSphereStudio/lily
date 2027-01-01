@@ -45,9 +45,9 @@ LILY = [
     (1, "use foreign\ntype B where bytes(6):\n    a: i64\nb = try read(B, [1, 2, 3, 4, 5, 6])", "1, 2, 4 or 8 bytes"),
     (1, "type B:\n    a: Array[u8, 999999999]\nprint(sizeof(B))", "too large"),
     (1, "type B:\n    a: u8\n    b: u8 where at(2147483647)\nprint(sizeof(B))", "at needs the number"),
-    (1, "print(size(filled(4611686018427387904, (1, 2))))", "list of that length"),
-    (1, "print(size(filled(-1, 3)))", "shorter than 0"),
-    (2, "type Un\ng(n: Int) -> Array[Un] = [Un, Un]\nprint(size(g(1)), size(filled(5000, Un)))", None),
+    (1, "print(length(fill((1, 2), 4611686018427387904)))", "list of that length"),
+    (1, "print(length(fill(3, -1)))", "shorter than 0"),
+    (2, "type Un\ng(n: Int) -> Array[Un] = [Un, Un]\nprint(length(g(1)), length(fill(Un, 5000)))", None),
     (2, deep_types(20) + "f(x: A20) = x\n", "too many for a single value"),
     (3, deep_ifs, ("nested deeper", "calls itself")),
     (3, "f(n: Int) -> Int = 1 + f(n + 1)\nprint(f(0))", ("calls itself too many times", "nested deeper")),
@@ -56,8 +56,8 @@ LILY = [
         "type T = L or N(a: T)\nvar t: T = L\nfor i in 0..<3000: t = N(t)\nprint(t == t)",
         ("calls itself", "nested deeper", "true"),
     ),
-    (3, "print(size(filled(8000000000, 1)))", "no"),
-    (4, "print(size(Text.written()))", "no text was begun"),
+    (3, "print(length(fill(1, 8000000000)))", "no"),
+    (4, "print(length(Text.written()))", "no text was begun"),
     (4, "f(n: Int):\n    gather()\n    if n == 0: return\nf(0)\nprint(1)", "does not finish it"),
     (
         7,
@@ -71,12 +71,12 @@ LILY = [
     ),
     (
         7,
-        "type M7:\n    value: Int where 0 <= value < 7\nm = try read(M7, filled(8, u8(255)))\nprint(m)",
+        "type M7:\n    value: Int where 0 <= value < 7\nm = try read(M7, fill(u8(255), 8))\nprint(m)",
         "break a condition",
     ),
     (
         7,
-        "type M7:\n    value: Int where 0 <= value < 7\nms = try read(Array[M7], filled(16, u8(1)))\nprint(ms)",
+        "type M7:\n    value: Int where 0 <= value < 7\nms = try read(Array[M7], fill(u8(1), 16))\nprint(ms)",
         "break a condition",
     ),
     (
@@ -127,7 +127,7 @@ LILY += [
 CHECKED_ONLY = [
     (
         9,
-        "\n".join(f"x{i} = @filled(8000000, {i})" for i in range(30)),
+        "\n".join(f"x{i} = @fill({i}, 8000000)" for i in range(30)),
         ("more memory than I may use", "cannot make a list"),
     ),
     (9, deep_types(30), "too many for a single value"),
@@ -141,9 +141,9 @@ HOST = r"""#include "lily.h"
 static Lily *l; static int deep;
 static void back(LilyValue *v, LilyValue *out) { (void)out; int64_t *p = v[0].list.at; if (!deep++) { LilyValue a[1] = {{.i = 777}}, r; lily_call(l, "tick", a, 1, &r); printf("inner %lld\n", (long long)r.i); } *p += 1; }
 static const char source[] = "type Fig = A(r: Int) or B(w: Int, h: Int) or C\ntype M7:\n    value: Int where 0 <= value < 7\ntype P:\n    x: Int\ntype In:\n    xs: Array[Int]\ntype Out:\n    k: Int\n    i: In\n"
-    "public fig(f: Fig) -> Int = 1\npublic texts(xs: Array[Text]) -> Int = size(bytes(xs[0]))\npublic rows(xs: Array[Array[Int]]) -> Int = xs[0][0]\npublic m7(m: M7) -> Int = m.value\n"
+    "public fig(f: Fig) -> Int = 1\npublic texts(xs: Array[Text]) -> Int = length(bytes(xs[0]))\npublic rows(xs: Array[Array[Int]]) -> Int = xs[0][0]\npublic m7(m: M7) -> Int = m.value\n"
     "public copied(xs: Array[Int]) -> Array[Int]:\n    var a = copy(xs)\n    add(a, 1)\n    a\npublic u(x: u8) -> Int = Int(x)\npublic giveout(k: Int) -> Out = Out(k, In([k, k]))\npublic maybe(x: Int?) -> Int = 1\n"
-    "public len(t: Text) -> Int = size(bytes(t))\npublic deepest(n: Int) -> Int = 1 + deepest(n + 1)\npublic eat(n: Int) -> Int = size(filled(n, 1))\n"
+    "public len(t: Text) -> Int = length(bytes(t))\npublic deepest(n: Int) -> Int = 1 + deepest(n + 1)\npublic eat(n: Int) -> Int = length(fill(1, n))\n"
     "back(p: var P) -> nothing = foreign(\"host\", \"back\")\npublic tick(n: Int) -> Int:\n    var p = P(n)\n    back(var p)\n    p.x\n";
 static void try(const char *what, const char *f, LilyValue a, int n) { LilyValue r = {0}; int code = lily_call(l, f, &a, n, &r); printf("%s: %d %s\n", what, code, code && lily_error(l) ? lily_error(l) : ""); }
 static void *small(void *x) { LilyValue a = {.i = 0}; try("a thread with a small stack", "deepest", a, 1); return x; }
@@ -346,7 +346,7 @@ def tests(check, lily=f"{HERE}/lily-checked"):
         lambda c, o, e: "through disk: it can read, write and delete your files" in o
         and "can never: read or write" not in o,
     )
-    evil = {P("evil"): 'use files\nprint("RAN", size(contents(Folder(".")) catch []))\ntestx() = check(true)'}
+    evil = {P("evil"): 'use files\nprint("RAN", length(contents(Folder(".")) catch []))\ntestx() = check(true)'}
     for how in ("run", "test"):
         project(
             5,

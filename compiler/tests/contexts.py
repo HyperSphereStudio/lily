@@ -135,7 +135,7 @@ runs(
     """f() -> Int where context.name == "mychip" = context.wide(2) + context.lanes + context.spare
 f() -> Int = 0
 g() -> Int = if context.name == "mychip": context.lanes else: 1
-row(xs: context.Row) where context.name == "mychip" = size(xs)
+row(xs: context.Row) where context.name == "mychip" = length(xs)
 print(in context mychip: f(), f(), in context mychip: g(), g(), in context mychip: row([1.0, 2.0]))
 """,
     "27 0 8 1 2\n",
@@ -167,7 +167,7 @@ for name, lines, said in [
 ]:
     write("context loop2 on loop1\n", "loop2.lil")
     write(lines, name + ".lil")
-    stops(f"a context with a mistake: {name}", f"print(in context {name}: size(reverse([1])))\n", said)
+    stops(f"a context with a mistake: {name}", f"print(in context {name}: length(reverse([1])))\n", said)
 runs("typed values count too, and so does a whole context by itself", "print(in context whole: sizeof(Int), in context whole: context.about)\n" , "4 a context\n") if write(
     "context whole:\n    type Int = i32\n    type Real = f64\n    type Pointer = u32\n    type Clong = i32\n    system: Text = \"bare\"\n    alignment: Int = 4\n    highfirst = true\n", "whole.lil") else None
 
@@ -313,24 +313,24 @@ else:
 room = lambda text: "in context avr:\n    " + text.replace("\n", "\n    ") + "\n"
 stops("a list cannot grow where no memory is handed out", room("var xs = [1, 2]\nadd(xs, 3)\nprint(xs)"), ":3:", "cannot get longer in the context 'avr'", "growing = false")
 stops("not in the library either", room("print(filter(n => n > 1, [1, 2, 3]))"), "cannot get longer in the context 'avr'", "filter")
-stops("lists that are too long are refused before anything runs", 'print("before")\n' + room("xs = filled(600, 1)\nprint(size(xs))"), "take 2400 bytes", "has room for 2048")
-stops("also if only all calls together are too much", "deep(n: Int) -> Int = sum(filled(300, n))\nmid(n: Int) -> Int:\n    xs = filled(300, n)\n    sum(xs) + deep(n)\n" + room("print(mid(1))"), "take 2400 bytes")
-stops("what is only known later stops at its line", "n = 7 * size([1, 2, 3]) * 100\n" + room("print(1)\nxs = filled(n, 1)\nprint(size(xs))"), ":4:", "no room left", "has 2048")
+stops("lists that are too long are refused before anything runs", 'print("before")\n' + room("xs = fill(1, 600)\nprint(length(xs))"), "take 2400 bytes", "has room for 2048")
+stops("also if only all calls together are too much", "deep(n: Int) -> Int = sum(fill(n, 300))\nmid(n: Int) -> Int:\n    xs = fill(n, 300)\n    sum(xs) + deep(n)\n" + room("print(mid(1))"), "take 2400 bytes")
+stops("what is only known later stops at its line", "n = 7 * length([1, 2, 3]) * 100\n" + room("print(1)\nxs = fill(1, n)\nprint(length(xs))"), ":4:", "no room left", "has 2048")
 stops("texts that never change have a limit too", room('print("' + "x" * 33000 + '")'), "never change", "has room for 32768")
 runs(
     "what fits is fine: both ways of an if, and every pass of a loop",
     "k = 3\n" + room("""var all = 0
 for i in 0..<9:
-    xs = filled(200, i8(i))
-    all += Int(xs[0]) + size(if k > i: filled(300, 1) else: filled(301, 1))
+    xs = fill(i8(i), 200)
+    all += Int(xs[0]) + length(if k > i: fill(1, 300) else: fill(1, 301))
 ys = for i in 0..<20: i * i
-var zs = filled(150, 0)
+var zs = fill(0, 150)
 zs[3] = ys[4]
 print(all, sum(zs))"""),
     "2742 16\n",
 )
 write("context mega on avr:\n    extend memory = 8192\n    extend growing = true\n", "mega.lil")
-runs("a chip of your own says what it has", "in context mega:\n    var xs = filled(1000, 1)\n    add(xs, context.memory)\n    print(size(xs), xs[last])\n", "1001 8192\n")
+runs("a chip of your own says what it has", "in context mega:\n    var xs = fill(1, 1000)\n    add(xs, context.memory)\n    print(length(xs), xs[last])\n", "1001 8192\n")
 runs("and a computer says nothing", "print(context.memory, context.growing, in context gpu: context.growing)\n", "0 true false\n")
 
 if __name__ == "__main__":

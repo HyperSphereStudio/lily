@@ -3,19 +3,19 @@ use complex
 # X[k] = sum of x[j] exp(-2 pi i j k / n), as in Julia, MATLAB and NumPy
 public fft(xs: Array[Complex[Real]]) -> Array[Complex[Real]] = transformed(xs, -1.0)
 public fft(xs: Array[Real]) -> Array[Complex[Real]] = transformed(map(x => complex(x), xs), -1.0)
-public inversefft(xs: Array[Complex[Real]]) -> Array[Complex[Real]] = for z in transformed(xs, 1.0): z / Real(size(xs))
+public inversefft(xs: Array[Complex[Real]]) -> Array[Complex[Real]] = for z in transformed(xs, 1.0): z / Real(length(xs))
 # over all dimensions
 public fft(g: Grid[T]) -> Grid[Complex[Real]]:
     var out = map(x => complex(x), g)
-    for d in 0..<size(g.shape): out = eachline(xs => fft(xs), out, d)
+    for d in 0..<length(g.shape): out = mapslices(xs => fft(xs), out, d)
     out
 public inversefft(g: Grid[Complex[Real]]) -> Grid[Complex[Real]]:
     var out = g
-    for d in 0..<size(g.shape): out = eachline(xs => inversefft(xs), out, d)
+    for d in 0..<length(g.shape): out = mapslices(xs => inversefft(xs), out, d)
     out
-public fft(g: Grid[Complex[Real]], along: Int) = eachline(xs => fft(xs), g, along)
+public fft(g: Grid[Complex[Real]], dims: Int) = mapslices(xs => fft(xs), g, dims)
 transformed(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
-    n = size(xs)
+    n = length(xs)
     if n <= 1: return xs
     if nextpower(n) == n: byhalves(xs, way) else: bychirp(xs, way)
 nextpower(n: Int) -> Int:                  # the first that is at least n
@@ -23,7 +23,7 @@ nextpower(n: Int) -> Int:                  # the first that is at least n
     while m < n: m *= 2
     m
 byhalves(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
-    n = size(xs)
+    n = length(xs)
     var out = copy(xs)
     var j = 0
     for i in 1..<n:                           # put them in the order that halving again and again gives
@@ -53,7 +53,7 @@ byhalves(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
     out
 # any other length, as a convolution (Bluestein)
 bychirp(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
-    n = size(xs)
+    n = length(xs)
     m = nextpower(2 * n - 1)
     chirp = for k in 0..<n: polar(1.0, way * pi * Real(k * k % (2 * n)) / Real(n))
     empty = Complex(0.0, 0.0)
@@ -65,28 +65,28 @@ bychirp(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
 public frequencies(n: Int, rate: Real) -> Array[Real] = for k in 0..<n: Real(if k < (n + 1) / 2: k else: k - n) * rate / Real(n)
 # every value of one times every value of the other, added up by the sum of their places
 public convolve(xs: Array[Real], ys: Array[Real]) -> Array[Real]:
-    n = size(xs) + size(ys) - 1
-    if min(size(xs), size(ys)) <= 32:
-        var out = filled(n, 0.0)
-        for i in indices(xs):
-            for j in indices(ys): out[i + j] += xs[i] * ys[j]
+    n = length(xs) + length(ys) - 1
+    if min(length(xs), length(ys)) <= 32:
+        var out = fill(0.0, n)
+        for i in eachindex(xs):
+            for j in eachindex(ys): out[i + j] += xs[i] * ys[j]
         return out
     m = nextpower(n)
-    a = fft(for k in 0..<m: if k < size(xs): xs[k] else: 0.0)
-    b = fft(for k in 0..<m: if k < size(ys): ys[k] else: 0.0)
+    a = fft(for k in 0..<m: if k < length(xs): xs[k] else: 0.0)
+    b = fft(for k in 0..<m: if k < length(ys): ys[k] else: 0.0)
     c = inversefft(for k in 0..<m: a[k] * b[k])
     for k in 0..<n: c[k].re
 public convolve(a: Grid[Real], b: Grid[Real]) -> Grid[Real]:
-    check(size(a.shape) == size(b.shape), "these grids have different numbers of dimensions")
-    shape = for d in indices(a.shape): a.shape[d] + b.shape[d] - 1
+    check(length(a.shape) == length(b.shape), "these grids have different numbers of dimensions")
+    shape = for d in eachindex(a.shape): a.shape[d] + b.shape[d] - 1
     big = map(n => nextpower(n), shape)
     c = inversefft(map((x, y) => x * y, fft(widened(a, big)), fft(widened(b, big))))
-    slice(map(z => z.re, c), for n in shape: 0, shape)
-widened(g: Grid[Real], shape: Array[Int]) -> Grid[Real] = build(shape, at => if inside(at, g.shape): g[at] else: 0.0)
+    build(shape, at => c[at].re)
+widened(g: Grid[Real], shape: Array[Int]) -> Grid[Real] = build(shape, at => if inside(at.data, g.shape): g[at] else: 0.0)
 inside(at: Array[Int], shape: Array[Int]) -> Bool:
-    for d in indices(at):
+    for d in eachindex(at):
         if at[d] >= shape[d]: return false
     true
 # fades both ends out, so that a cut-off signal does not smear its spectrum
 public hann(n: Int) -> Array[Real] = for k in 0..<n: 0.5 - 0.5 * cos(2.0 * pi * Real(k) / Real(max(n - 1, 1)))
-public powerspectrum(xs: Array[Real]) -> Array[Real] = for z in slice(fft(xs), 0, size(xs) / 2 + 1): (z.re * z.re + z.im * z.im) / Real(size(xs))
+public powerspectrum(xs: Array[Real]) -> Array[Real] = for z in slice(fft(xs), 0, length(xs) / 2 + 1): (z.re * z.re + z.im * z.im) / Real(length(xs))

@@ -36,7 +36,9 @@ var xs = [3, 1, 2]
 add(xs, 9)
 ys = copy(xs)                          # a list that changes has one owner, so a second name needs its own
 xs[0] = 7
-print(xs[0], xs[last], xs[last - 1], xs[1..], xs[last..0 by -1], size(xs), sum(xs), sort(xs), filter(n => n > 2, xs))
+print(xs[0], xs[last], xs[last - 1], xs[1..], xs[last..0 by -1], length(xs), sum(xs), sort(xs), filter(n => n > 2, xs))
+g = [1 2; 3 4]                         # a grid: a space for the next column, ; for the next row
+print(g[0, 1], g[0, ..], g[.., 1], size(g), g * g, g .* g, g', [g; 5 6], sum(g, dims: 0))
 ages = dict([("ann", 31), ("bob", 25)])
 print(ages["ann"], "bob" in ages, 3 in set([1, 3]))
 

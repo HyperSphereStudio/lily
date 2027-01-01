@@ -4,8 +4,9 @@
 #include "base.h"
 
 /* ---- tokens */
-typedef enum { K_NAME, K_WORD, K_NUM, K_STR, K_OP, K_NL, K_INDENT, K_DEDENT, K_EOF } TokKind;
+typedef enum { K_NAME, K_WORD, K_NUM, K_STR, K_OP, K_NL, K_INDENT, K_DEDENT, K_GAP, K_ROW, K_EOF } TokKind;
 typedef struct { TokKind kind; const char *text; int line, col; int n; char level; } Tok;      /* n: how long the text is */
+/* K_GAP and K_ROW: in [1 2; 3 4] a space or a new line between two values says where the next one goes */
 const char *ly_value_end(const char *s, const char *end, int deep);       /* s is at a { in a text: just after its }, or NULL */
 void ly_know_words(Ly *);                                /* before anything else, while ly->arena is the one that lasts longest */
 Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);
@@ -20,7 +21,7 @@ Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);
     X(CALL, "call") X(EACH, "each") X(INDEX, "index") X(FIELD, "field") X(SPLICE_FIELD, "splice_field") X(MAYBE, "maybe") \
     X(OPERATOR, "operator") X(FOR, "for") X(FOR_ALL, "for all") X(QUANTITY, "quantity") \
     X(NUM, "num") X(TEXT, "str") X(NAME, "name") X(CONST, "const") X(ROW_FIELD, "row_field") \
-    X(COMPILE_TIME, "compile_time") X(SPLICE, "splice") X(TUPLE, "tuple") X(ARRAY, "list") X(IF, "if") \
+    X(COMPILE_TIME, "compile_time") X(SPLICE, "splice") X(TUPLE, "tuple") X(ARRAY, "list") X(GRID, "grid") X(IF, "if") \
     X(MATCH, "match") X(WITH, "with") X(TRUSTED, "trusted") X(QUOTE, "quote") X(TRY, "try") X(ON, "in_context") \
     X(PARALLEL, "parallel")
 #define X(a, b) N_##a,

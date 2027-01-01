@@ -84,9 +84,9 @@ function(library: Text, said: Text, line: Int) -> Function or NoDefinition:
     var takes: Array[Slot] = []
     var fixed = -1
     for p in split(before(behind(said, "("), ")"), ", "):
-        if trim(p) == "...": fixed = size(takes)
+        if trim(p) == "...": fixed = length(takes)
         else if p != "": add(takes, Slot(before(p, ":"), try kind(behind(p, ":"), line)))
-    Function(library, before(said, "("), takes, if fixed < 0: size(takes) else: fixed, gives)
+    Function(library, before(said, "("), takes, if fixed < 0: length(takes) else: fixed, gives)
 
 # ---- writing. What a language has to answer. Everything else is the same for all
 concept Language:
@@ -98,9 +98,9 @@ concept Language:
     ending(to: Language) -> Text                                  # of the name of the file, such as .py
 public translate(d: Definitions, to: Language) -> Text:
     parts = [for c in d.constants: constant(to, c), for s in d.structures: structure(to, s), for f in d.functions: function(to, f)]
-    opening(to, d) + join(for p in parts: join(p, "") + (if size(p) > 0: "\n" else: ""), "") + closing(to, d)
+    opening(to, d) + join(for p in parts: join(p, "") + (if length(p) > 0: "\n" else: ""), "") + closing(to, d)
 made(d: Definitions, mark: Text) = "{mark} {d.name}: made by Lily from {d.name}.lil. Change that file, and not this one.\n"
-large(c: Constant) = size(bytes(c.value)) == 18 and startswith(c.value, "0xF")        # more than a whole number with a sign can hold
+large(c: Constant) = length(bytes(c.value)) == 18 and startswith(c.value, "0xF")        # more than a whole number with a sign can hold
 inrow(f: Function, one, between: Text) -> Text = join(for s in f.takes: one(s), between)
 named(table: Dict[Text, Text], t: Text) -> Text = get(table, t) catch t
 
@@ -122,8 +122,8 @@ constant(to: C, c: Constant) = "#ifndef {c.name}\n#define {c.name} {if startswit
 structure(to: C, s: Structure) = "typedef struct {s.name} \{\n{join(for f in s.fields: "    {incname(f.name, f.kind)};\n", "")}\} {s.name};\n"
 function(to: C, f: Function) -> Text:
     var takes = for s in f.takes[0..<f.fixed]: incname(s.name, s.kind)
-    if f.fixed < size(f.takes): add(takes, "...")
-    "{incname(f.name, f.gives)}({if size(takes) == 0: "void" else: join(takes, ", ")});\n"
+    if f.fixed < length(f.takes): add(takes, "...")
+    "{incname(f.name, f.gives)}({if length(takes) == 0: "void" else: join(takes, ", ")});\n"
 closing(to: C, d: Definitions) = ""
 
 public type Python
@@ -224,7 +224,7 @@ constant(to: Rust, c: Constant) = "pub const {c.name}: {if large(c): "u64" else:
 structure(to: Rust, s: Structure) = "#[repr(C)]\n#[derive(Clone, Copy)]\npub struct {s.name} \{\n{join(for f in s.fields: "    pub {rsname(f.name)}: {inrust(f.kind)},\n", "")}\}\n"
 function(to: Rust, f: Function) -> Text:
     takes = join(for s in f.takes[0..<f.fixed]: "{rsname(s.name)}: {inrust(s.kind)}", ", ")
-    "#[link(name = \"{f.library}\")]\nunsafe extern \"C\" \{\n    pub fn {f.name}({takes}{if f.fixed < size(f.takes): ", ..." else: ""}){if f.gives == Nothing: "" else: " -> {inrust(f.gives)}"};\n\}\n"
+    "#[link(name = \"{f.library}\")]\nunsafe extern \"C\" \{\n    pub fn {f.name}({takes}{if f.fixed < length(f.takes): ", ..." else: ""}){if f.gives == Nothing: "" else: " -> {inrust(f.gives)}"};\n\}\n"
 closing(to: Rust, d: Definitions) = ""
 
 public type Translation:

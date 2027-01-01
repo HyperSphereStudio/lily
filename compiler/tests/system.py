@@ -33,8 +33,8 @@ tell(run(["printenv", "LILY_TEST"]))
 tell(run(["no_such_program"]))
 tell(run([]))
 tell(run(["echo", "a\\x00b"]))
-print(size(try run(["head", "-c", "3000000", "/dev/zero"])))
-size(f: Finished) = size(bytes(f.output))
+print(length(try run(["head", "-c", "3000000", "/dev/zero"])))
+length(f: Finished) = length(bytes(f.output))
 for _ in 1..50: run(["true"]) catch NoProgram(_, _): print("?")
 print("done")
 """))
@@ -50,7 +50,7 @@ check("a list of your own comes before a public one", r.stdout == "true 0\n", r.
 r = sh(
     CHECKED,
     "run",
-    write("use posix\ntype Csize:\n    n: Int\nvar raw = filled(9, u8(0))\nprint(c.read(99, var raw, size(raw)))"),
+    write("use posix\ntype Csize:\n    n: Int\nvar raw = fill(u8(0), 9)\nprint(c.read(99, var raw, length(raw)))"),
 )
 check("the types in a list mean what they mean in its own file", r.stdout == "Clong(value: -1)\n", r.stderr)
 r = sh(CHECKED, "run", write("use files\nprint(c.getpid())"))

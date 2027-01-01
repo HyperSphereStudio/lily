@@ -74,17 +74,17 @@ public uniform(dice: var Array[u64, 4], shape: Array[Int]) -> Grid[Real] = grid(
 public normal(dice: var Array[u64, 4], shape: Array[Int]) -> Grid[Real] = grid(for i in 0..<product(for n in shape: n): normal(var dice), shape)
 public shuffle(dice: var Array[u64, 4], xs: Array[T]) -> Array[T]:
     var out = copy(xs)
-    for k in 1..<size(xs):
-        i = size(xs) - k
+    for k in 1..<length(xs):
+        i = length(xs) - k
         j = whole(var dice, 0, i)
         x = out[i]
         out[i] = out[j]
         out[j] = x
     out
-public choose(dice: var Array[u64, 4], xs: Array[T]) -> T = xs[whole(var dice, 0, size(xs) - 1)]
+public choose(dice: var Array[u64, 4], xs: Array[T]) -> T = xs[whole(var dice, 0, length(xs) - 1)]
 # k different places from the list
 public sample(dice: var Array[u64, 4], xs: Array[T], k: Int) -> Array[T]:
-    check(k >= 0 and k <= size(xs), "there are not that many values")
+    check(k >= 0 and k <= length(xs), "there are not that many values")
     slice(shuffle(var dice, xs), 0, k)
 # n values, where the same one may come back
 public resample(dice: var Array[u64, 4], xs: Array[T], n: Int) -> Array[T] = for i in 0..<n: choose(var dice, xs)

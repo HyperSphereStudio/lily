@@ -32,9 +32,9 @@ extend read(as: Type[Array[u8]], from: File) -> Array[u8] or NoFile:
     var raw: Array[u8] = []
     var room = 4096
     while true:
-        var piece = filled(room, u8(0))
+        var piece = fill(u8(0), room)
         n = Int(c.fread(var piece, 1, room, f))
-        if n > 0: raw = if size(raw) == 0: piece[0..<n] else: join(raw, piece[0..<n])
+        if n > 0: raw = if length(raw) == 0: piece[0..<n] else: join(raw, piece[0..<n])
         if n < room: break
         room = 4 * room
     bad = c.ferror(f) != 0
@@ -52,10 +52,10 @@ extend read(as: Type[T], from: File) -> T or NoFile or BadBytes:
 # ---- write("hello", File("notes.txt")) puts it in place of what was there; add(File("notes.txt"), "more") puts it at the end
 putin(f: File, mode: Text, raw: Array[u8]) -> nothing or NoFile:
     there = try opened(f.name, mode)
-    n = if size(raw) == 0: 0 else: Int(c.fwrite(raw, 1, size(raw), there))
+    n = if length(raw) == 0: 0 else: Int(c.fwrite(raw, 1, length(raw), there))
     why = whynot()
     closed = c.fclose(there) == 0
-    if n < size(raw): return NoFile(f.name, why)
+    if n < length(raw): return NoFile(f.name, why)
     try done(closed, f.name)
 extend write(x: Text, to: File) -> nothing or NoFile = putin(to, "wb", bytes(x))
 extend write(x: Array[u8], to: File) -> nothing or NoFile = putin(to, "wb", x)
@@ -75,7 +75,7 @@ public islink(f: File) -> Bool:
     if iswindows():
         a = kernel32.GetFileAttributesW(wide(f.name))
         return a != windows.INVALID_FILE_ATTRIBUTES and bitand(Int(a), windows.FILE_ATTRIBUTE_REPARSE_POINT) != 0
-    var target = filled(1, u8(0))
+    var target = fill(u8(0), 1)
     Int(c.readlink(f.name, var target, 1)) >= 0
 # all of it or nothing: it is written beside the old one and then takes its place. A link that was there is replaced, and not followed
 public replace(f: File, by: Text) -> nothing or NoFile:
@@ -122,15 +122,15 @@ public contents(f: Folder) -> Array[Text] or NoFile:
             add(found, nameat(after(entry, start)))
         c.closedir(d)
     sort(filter(n => n != "." and n != "..", found))
-emptyfind() = FindData(0, FileTime(0, 0), FileTime(0, 0), FileTime(0, 0), 0, 0, filled(2, u32(0)), filled(260, u16(0)), filled(14, u16(0)))
+emptyfind() = FindData(0, FileTime(0, 0), FileTime(0, 0), FileTime(0, 0), 0, 0, fill(u32(0), 2), fill(u16(0), 260), fill(u16(0), 14))
 nameat(a: Address) -> Text = Text.words(read(Array[u8], a, Int(c.strlen(a))) catch [])
 
 # to the place for messages, which is not the place for results: lily run me.lil > results.txt
 public warn(t: Text):
     raw = bytes(t + "\n")
     var at = 0
-    while at < size(raw):
-        rest = slice(raw, at, size(raw))
-        n = if iswindows(): Int(c._write(2, rest, u32(size(rest)))) else: Int(c.write(posix.STDERR, rest, size(rest)))
+    while at < length(raw):
+        rest = slice(raw, at, length(raw))
+        n = if iswindows(): Int(c._write(2, rest, u32(length(rest)))) else: Int(c.write(posix.STDERR, rest, length(rest)))
         if n < 1: break
         at += n

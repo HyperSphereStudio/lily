@@ -93,7 +93,7 @@ Lily has a small set of functions that everything else is built on. Define the o
 
 | Define | And this works |
 |---|---|
-| `extend items(x: Mine) = ...`, which gives a list | `for v in x`, `sum(x)`, `max(x)`, `map`, `filter`, `sort`, `size(x)`, `contains`, and any function that takes a list |
+| `extend items(x: Mine) = ...`, which gives a list | `for v in x`, `sum(x)`, `max(x)`, `map`, `filter`, `sort`, `length(x)`, `contains`, and any function that takes a list |
 | `extend at(x: Mine, i: Int) = ...` | `x[i]`, `x[last]`. With more places, `x[i, j]` |
 | `extend put(x: var Mine, i: Int, v: T)` | `x[i] = v` |
 | `extend show(x: Mine) = write("...")` | `print(x)` and `"{x}"` |
@@ -110,8 +110,8 @@ Lily has a small set of functions that everything else is built on. Define the o
 type Ring:
     values: Array[Int]
 extend items(r: Ring) = r.values
-extend at(r: Ring, i: Int) = r.values[i % size(r.values)]
-extend put(r: var Ring, i: Int, v: Int): r.values[i % size(r.values)] = v
+extend at(r: Ring, i: Int) = r.values[i % length(r.values)]
+extend put(r: var Ring, i: Int, v: Int): r.values[i % length(r.values)] = v
 
 var r = Ring([10, 20, 30])
 r[4] = 99
@@ -166,25 +166,46 @@ A claim can be about many types at once: `claim Monoid[Set[T], +]: unit = Set()`
 ## Arrays with any number of dimensions
 
 ```
-g = [[1.0, 2.0], [3.0, 4.0]]                # 2 rows, 2 columns
-print(g[1, 0], g.shape, g * g)
-c = build([2, 3, 4], at => at[0] + at[1] * at[2])
-print(sum(c, along: 1), permute(c, [2, 0, 1]).shape)
-print(map((x, y) => x * y, g, [[1.0], [10.0]]))
+g = [1 2 3; 4 5 6]                          # a space goes to the next column, a ; or a new line to the next row
+print(g, size(g), size(g, 1), length(g))
+print(g[1, 2], g[0, ..], g[.., 1..2], g[.., [2, 0]], g[g .> 3])
+var z = zeros(2, 3)
+z[0, ..] = [1.0, 2.0, 3.0]                  # as many new values as there are places
+z[.., 1] .= 7                               # with a dot: one value for all of them
+print(z)
+print([g; 7 8 9], [g [0, 0]], g * g', sum(g, dims: 0))
 ```
 
 It shows:
 
 ``` text
-3.0 [2, 2] [[7.0, 10.0],
- [15.0, 22.0]]
-[[0, 3, 6, 9],
- [3, 6, 9, 12]] [4, 2, 3]
-[[1.0, 2.0],
- [30.0, 40.0]]
+[1 2 3
+ 4 5 6] [2, 3] 3 6
+6 [1, 2, 3] [2 3
+ 5 6] [3 1
+ 6 4] [4, 5, 6]
+[1.0 7.0 3.0
+ 0.0 7.0 0.0]
+[1 2 3
+ 4 5 6
+ 7 8 9] [1 2 3 0
+ 4 5 6 0] [14 32
+ 32 77] [5 7 9]
 ```
 
-`*` between two grids is the matrix product, and `a .* b` goes value by value. With a dot, a length of 1 is stretched, and a list is a column: `g .- [[10, 20]]` takes 10 from the first column and 20 from the second, `g .- [10, 20]` the same from the rows. The first dimension lies together in memory, as in Julia and MATLAB, so put the first index in the innermost loop. `use linear` adds `solve`, `inverse`, `eigen`, `svd` and more, for every kind of number that can do what they need: reals, complex numbers, exact fractions, or a type of yours.
+If you know Julia, you know this already: the way to write them, the names and nearly all rules are Julia's. Two things differ. Places and dimensions count from 0, and a range is `0..2`, or `..` for everything.
+
+**Writing them down.** `[1, 2, 3]` with commas is a list, and `[[1, 2], [3]]` is a list of lists. Spaces and `;` make a grid. Between the brackets there can also be lists and grids, which are put together: `[a b; c d]`, `[xs ys]`. `;;;` starts the next page of a third dimension. A column is `[1; 2;;]`, because `[1; 2]` is a list. Mind the minus: `[1 -2]` has two values, and `[1 - 2]` has one.
+
+**Taking parts.** Each dimension takes a place, a range, a list of places, or a `true` or `false` for every place. A dimension with one place goes away, so `g[0, ..]` is a list. `g[4]` counts through all values, column after column. `findall(g .> 3)` says where, and `g[p]` takes such a place.
+
+**Size.** `size(g)` is `[2, 3]`, `size(g, 1)` is 3, `length(g)` counts all values. `(m, n) = size(g)` gives both a name.
+
+**Along one dimension.** `sum`, `max`, `min`, `product`, `cumsum`, `sort` and `reverse` take `dims`. `sum(g, dims: 0)` adds up each column and keeps the dimension with length 1, so that `g ./ sum(g, dims: 0)` works. `mapslices(f, g, dims: 1)` does it with any function.
+
+`*` between two grids is the matrix product, and `a .* b` goes value by value. With a dot, a length of 1 is stretched, and a list is a column: `g .- [10 20 30]` takes 10 from the first column, `g .- [10, 20]` takes 10 from the first row. `g'` turns rows into columns. The first dimension lies together in memory, as in Julia and MATLAB, so put the first index in the innermost loop.
+
+`build([2, 3, 4], at => at[0] + at[1] * at[2])` makes a grid of any number of dimensions from a function. `use linear` adds `a \ b`, `inv`, `det`, `eigen`, `svd` and more, for every kind of number that can do what they need: reals, complex numbers, exact fractions, or a type of yours. [The library](../library.md#grids) has the whole list.
 
 ## Exact derivatives
 
@@ -363,7 +384,7 @@ var xs = [1, 2]
 in context avr:
     var ys = [1, 2]
     add(ys, 3)        # a list cannot get longer in the context 'avr' ...
-    zs = filled(3000, 0)    # the lists ... take 12000 bytes, and the context 'avr' has room for 2048
+    zs = fill(0, 3000)    # the lists ... take 12000 bytes, and the context 'avr' has room for 2048
 ```
 
 In your own context you write `memory = 8192`, `constants = 65536` and `growing = false`, or leave them out if they are no concern.

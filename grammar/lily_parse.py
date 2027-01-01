@@ -204,6 +204,8 @@ class Tree(LilyVisitor):
                 e = ("field", e, s.visit(x.word()))
             elif k == "SplicedField":
                 e = ("splice_field", e, s.visit(x.name()))
+            elif k == "Adjoint":
+                e = ("call", ("name", "adjoint"), [e])
             else:
                 e = ("maybe", e)
         return e
@@ -220,11 +222,8 @@ class Tree(LilyVisitor):
     def visitPlace(s, n):
         if n.argument():
             return s.visit(n.argument())
-        xs = s.all(n.sum_())
-        if n.start is n.open_:
-            xs = [("num", "0")] + (xs or [("name", "last")])
-        elif len(xs) == 1:
-            xs.append(("name", "last"))
+        one, last = s.maybe(n.sum_()), ("name", "last")
+        xs = [("num", "0"), one or last] if n.start is n.open_ else [one, last]
         return s.stepped(("binary", n.open_.text, *xs), n)
 
     def visitNumber(s, n):
@@ -243,6 +242,28 @@ class Tree(LilyVisitor):
 
     def visitList(s, n):
         return ("list", s.visit(n.arguments()))
+
+    # What a space joins lies side by side, in dimension 1, and what ';' or a new line joins lies below, in dimension 0
+    def visitRow(s, n):
+        xs = s.all(n.expression())
+        return ("grid", "1", xs) if len(xs) > 1 else xs[0]
+
+    def visitRows(s, n):
+        xs = s.all(n.row())
+        return ("grid", "0", xs) if n.getChildCount() > 1 else xs[0]
+
+    def visitMatrix(s, n):
+        return s.joined(s.all(n.rows()), [len(m.getText()) for m in n.FURTHER()])
+
+    def joined(s, xs, by):  # the more ';' there are, the later they join: ';;' is dimension 1 again, and ';;;' is dimension 2
+        if not by:
+            return xs[0]
+        most, out, start = max(by), [], 0
+        for i in [i for i, b in enumerate(by) if b == most] + [len(xs)]:
+            if start < len(xs):
+                out.append(s.joined(xs[start : i + 1], by[start:i]))
+            start = i + 1
+        return ("grid", str(most - 1), out)
 
     def visitIf(s, n):
         blocks = s.all(n.block())
@@ -324,7 +345,7 @@ class Tree(LilyVisitor):
 def parse(src):
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
     lexer = strict(LilyLexer(InputStream(src)))
-    words = layout(lexer, (LilyParser.NL, LilyParser.INDENT, LilyParser.DEDENT), src)
+    words = layout(lexer, LilyParser, src)
     return Tree().visit(strict(LilyParser(CommonTokenStream(words))).program())
 
 
@@ -406,6 +427,7 @@ class Printer:
                 "field",
                 "row_field",
                 "list",
+                "grid",
                 "tuple",
                 "splice",
                 "quantity",
@@ -433,6 +455,8 @@ class Printer:
             return f"({s.args(x[1], d)}" + (",)" if len(x[1]) == 1 and x[1][0][0] != "operator" else ")")
         if k == "list":
             return f"[{s.args(x[1], d)}]"
+        if k == "grid":
+            return "[" + s.w(x[2][0], d) + ";" * (int(x[1]) + 1) + "]" if len(x[2]) == 1 else "[" + (";" * (int(x[1]) + 1) + " ").join(s.w(y, d) for y in x[2]) + "]"
         if k == "call":
             return f"{s.w(x[1], d)}({s.args(x[2], d)})"
         if k == "each":

@@ -99,7 +99,7 @@ The `value` of a `Runner` runs a finished function and gives its result as `Data
 
 ## The base library
 
-`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `grid` for nested lists, `show` for printing, `Pair` and `Triple` for `(a, b)`, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `place` in the file of a type makes `x[i, j]` work, and `put` lets `x[i] = v` add something new. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
+`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `Grid`, `catall`, `part` and others for `[1 2; 3 4]` and `g[0, ..]` (see `core/lower/grids.c`), `show` for printing, `Pair` and `Triple` for `(a, b)`, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `place` in the file of a type makes `x[i, j]` work, and `put` lets `x[i] = v` add something new. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
 
 ## Packages and laws
 

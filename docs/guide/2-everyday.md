@@ -9,7 +9,7 @@ This guide is for you if you know what a loop and a function are, from [Guide 1]
 | `f"{a} and {b}"` | `"{a} and {b}"` |
 | `[x * 2 for x in xs]` | `for x in xs: x * 2` |
 | `xs[1:3]` | `xs[1..<3]` |
-| `len(xs)`, `xs.append(5)` | `size(xs)`, `add(xs, 5)` |
+| `len(xs)`, `xs.append(5)` | `length(xs)`, `add(xs, 5)` |
 | `class` with methods | `type` with functions beside it |
 | `raise`, `except` | a failure is given back; ask with `if try`, or deal with it with `catch` |
 | `int("42")` | `read(Int, "42")` |
@@ -78,6 +78,7 @@ It shows:
 - A `for` that is used as a value makes a list. It is the only kind of loop there is.
 - `1..3` includes the 3, and `1..<3` does not. In brackets, a range takes a part of a list or a text, as a copy.
 - `0..10 by 2` takes bigger steps, and `10..0 by -1` counts down. `5..1` alone would be empty, so Lily tells you. Real numbers need a step: `0.0..1.0 by 0.1`. If you know how many values you want instead, write `spaced(0.0, 1.0, 11)`.
+- Several places at once: `xs[[3, 0]]` takes those two, and `xs[xs .> 9]` what is above 9. In a list marked `var` they can get new values: `xs[1..2] = [5, 6]`, or `xs[1..2] .= 0` for one value everywhere.
 - `first(xs)` and `last(xs)` also work for what has no positions, such as a set.
 - Inside of `[...]`, `first` and `last` are the first and the last place: `xs[last - 1]`, `xs[0..last by 2]`, `xs[last..0 by -1]`, and `g[last, 0]` in a grid.
 - A range can have a name: `r = 0..20 by 5`. It never becomes a list, however long it is, but goes wherever a list does: `sum(r)`, `r[2]`, `10 in r`, `xs[r]`, `map(f, r)`. `items(r)` makes the list.
@@ -111,7 +112,7 @@ add(scores, 9)
 scores[0] = 100
 
 raiseall(xs: var Array[Int], by: Int):
-    for i in indices(xs): xs[i] += by
+    for i in eachindex(xs): xs[i] += by
 raiseall(var other, 10)
 print(scores, other)
 ```
@@ -263,7 +264,7 @@ A plain mistake in the program is something else. Asking for place 10 of a list 
 ```
 line = "  Ada Lovelace, 1815 "
 parts = split(trim(line), ", ")
-print(parts, size(parts[0]), parts[0][0..<3])
+print(parts, length(parts[0]), parts[0][0..<3])
 print(replace("2-3-5", "-", "+"), join(["a", "b"], " and "), contains("lily", "il"))
 print(round(3.14159, digits: 2), "{1.0 / 3.0}")
 ```
@@ -316,7 +317,7 @@ type BadLine:
     line: Text
 extend read(as: Type[Player], from: Text) -> Player or BadLine:
     parts = split(from, ";")
-    if size(parts) != 2: return BadLine(from)
+    if length(parts) != 2: return BadLine(from)
     points = read(Int, parts[1]) catch return BadLine(from)
     Player(parts[0], points)
 

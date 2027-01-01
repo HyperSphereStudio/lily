@@ -23,7 +23,7 @@ print(kind("7"), kind("7.5"), kind("seven"))
 
 # as long as there is another one
 next(at: var Int, xs: Array[Text]) -> Text?:
-    if at == size(xs): return none
+    if at == length(xs): return none
     at += 1
     xs[at - 1]
 var at = 0

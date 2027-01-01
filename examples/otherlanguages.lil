@@ -12,21 +12,21 @@ type CompressError:
 
 # C promises nothing, so wrap it once in a function that does, and use only that
 compress(input: Array[u8]) -> Array[u8] or CompressError:
-    n = u64(size(input))
+    n = u64(length(input))
     var written = z.compressBound(n)
-    var out = filled(Int(written), u8(0))
+    var out = fill(u8(0), Int(written))
     code = z.compress(var out, var written, input, n)
     if code != 0: return CompressError(code)
     slice(out, 0, Int(written))
 
 expand(input: Array[u8], length: Int) -> Array[u8] or CompressError:
-    var out = filled(length, u8(0))
+    var out = fill(u8(0), length)
     var written = u64(length)
-    code = z.uncompress(var out, var written, input, u64(size(input)))
+    code = z.uncompress(var out, var written, input, u64(length(input)))
     if code != 0: return CompressError(code)
     slice(out, 0, Int(written))
 
-text = repeated("Lily says it twice. ", 20)
+text = repeat("Lily says it twice. ", 20)
 small = try compress(bytes(text))
-print("{size(bytes(text))} bytes became {size(small)}")
+print("{length(bytes(text))} bytes became {length(small)}")
 print("and came back whole: {Text.words(try expand(small, 1000)) == text}")

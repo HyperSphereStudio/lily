@@ -8,7 +8,13 @@ R = random.Random(5)
 
 
 def text(v):
-    return "[" + ", ".join(map(text, v)) + "]" if isinstance(v, list) else str(v)
+    """As it is written in Lily: [1, 2] is a list, [1 2; 3 4] a grid, and ;;; is between the pages of three dimensions."""
+    s = shape_of(v)
+    if len(s) < 2:
+        return "[" + ", ".join(map(str, v)) + "]" if s else str(v)
+    pages = [[[x if len(s) == 2 else x[k] for x in row] for row in v] for k in range(s[2] if len(s) > 2 else 1)]
+    end = ";;;" if s[2:] == [1] else ";;" if s[1:] == [1] else ""
+    return "[" + ";;; ".join("; ".join(" ".join(map(str, row)) for row in p) for p in pages) + end + "]"
 
 
 def made(shape):
@@ -87,10 +93,10 @@ def stops(name, source, *said):
 runs("operators and functions on lists", "xs = [1.0, 4.0]\nprint(xs .+ 1, sqrt.(xs .* 4 .+ 0), 2 .^ [1, 2, 3], [7, 8] .% 4, [1.0] ./ 2, 0 .<= [1, -1] .< 1, [1, 2] .!= 1)\n", "[2.0, 5.0] [2.0, 4.0] [2, 4, 8] [3, 0] [0.5] [false, false] [false, true]\n")
 runs("ranges, functions written in place, named values, types", "print((1..3) .* 2, (x => x * x).([1, 2]), round.([1.26, 2.345], digits: 1), Real.([1, 2]), 1 .+ 2, (+).([1], [2]))\n", "[2, 4, 6] [1, 4] [1.3, 2.3] [1.0, 2.0] 3 [3]\n")
 runs("texts are single values, and a type of your own works", 'type P:\n    x: Int\n(a: P) + (b: P) = P(a.x + b.x)\nprint("a" .+ ["b", "c"], [P(1), P(2)] .+ P(3))\n', "[ab, ac] [P(x: 4), P(x: 5)]\n")
-runs("what has no dot is worked out once", "f(c: var Int) -> Int:\n    c += 1\n    c\nvar n = 0\nys = [1, 2, 3] .* f(var n)\nprint(ys, n, filled(0, 1) .+ 1)\n", "[1, 2, 3] 1 []\n")
+runs("what has no dot is worked out once", "f(c: var Int) -> Int:\n    c += 1\n    c\nvar n = 0\nys = [1, 2, 3] .* f(var n)\nprint(ys, n, fill(1, 0) .+ 1)\n", "[1, 2, 3] 1 []\n")
 runs("inside of functions, loops and contexts", "g(xs: Array[T], y: T) = xs .* y .+ y\nvar xs = [1, 2]\nfor i in 1..2: xs = xs .+ i\nprint(g([1, 2], 3), g([0.5], 2.0), xs, parallel for i in 1..2: sum([i, 2] .* 2), in context gpu: sqrt.([4.0] .+ 5), for _at in 1..2: [_at] .+ _at)\n", "[6, 9] [3.0] [4, 5] [6, 8] [3.0] [[2], [4]]\n")
 stops("lists have to be equally long", "print([1, 2] .+ [1])\n", "different lengths: 2 and 1")
-stops("grids that do not fit", "print([[1, 2], [3, 4]] .+ [[1, 2, 3]])\n", "different shapes")
+stops("grids that do not fit", "print([1 2; 3 4] .+ [1 2 3])\n", "different shapes")
 stops("dots for all comparisons or for none", "print([1] .< 2 < 3)\n", "write all of them with one")
 stops("nothing is changed in place", "var xs = [1]\nadd.(var xs, 2)\n", "a for loop can")
 stops("print gives nothing", "xs = [1]\nprint.(xs)\n", "for x in xs: print(x)")

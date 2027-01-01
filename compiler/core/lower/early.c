@@ -241,20 +241,6 @@ static Atom call_value(L *l, const Node *n, Atom f, const Node *args, Type *want
     return call(l, n, t->calls, v, NULL, k + args->n, want, true);
 }
 
-static void laid_out(L *l, const Node *n, const long long *len, int dims, Node *all) {
-    if (!dims) {
-        if (n->kind == N_ARRAY) AT(l, n, "this is nested deeper than what comes before it");
-        node_add(l->ly, all, (Node *)n);
-        return;
-    }
-    if (n->kind != N_ARRAY || n->kid[0]->n != len[0])
-        AT(l, n,
-           n->kind == N_ARRAY ? "this row has %d values, and the first one has %lld; for rows of different lengths, "
-                                "write Array[Array[...]] as the type"
-                              : "a row goes here, but I found something else",
-           n->kind == N_ARRAY ? n->kid[0]->n : 0, len[0]);
-    for (int i = 0; i < n->kid[0]->n; i++) laid_out(l, n->kid[0]->kid[i], len + 1, dims - 1, all);
-}
 /* m[i, j] on a type of someone's own: the function place(m, i, j) of the file that made the type says where in m.data it is. */
 static Atom placed(L *l, const Node *n, Atom m, const Node *args) {
     int d = field_of(m.type, "data");

@@ -105,6 +105,12 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         }
         if (is_range(n, NULL)) return range_value(l, n, want);
         if (strlen(o) != 1) AT(l, n, "I can't do '%s' here yet", o);
+        if (*o == '\\') { /* a \ b: the x with a * x == b */
+            bool there = false;
+            for (const Def *d = defs_of(l->g, "solve"); d && !there; d = d->next) there = d->home == l->g->now || (d->shared && sees(l->g->now, d->home));
+            if (!there) AT(l, n, "'%s' solves equations; to do that, write 'use linear' at the top", show(l, n));
+            return expr(l, node_new(l->ly, N_CALL, n->line, n->col, 2, word_node(l, n, "solve"), node_new(l->ly, N_LIST, n->line, n->col, 2, n->kid[1], n->kid[2])), want);
+        }
         bool num = want && is_num(want);
         Atom a = expr(l, n->kid[1], num ? want : NULL), b = expr(l, n->kid[2], num && *o != '^' ? want : NULL);
         if (a.type == NOTHING || b.type == NOTHING) AT(l, n, "'%s' uses something that gives no value", show(l, n));
@@ -123,6 +129,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         }
         Atom xs = expr(l, n->kid[0], NULL);
         sure(l, n->kid[0], xs);
+        if (in_base(l, xs.type, "Grid") && !l->fn->proven) return grid_index(l, n, xs, want);
         if (n->kid[1]->n == 1 && is_range(n->kid[1]->kid[0], NULL)) return part_of(l, n, xs, want);
         Atom got;
         if (xs.type && (xs.type->kind == T_STRUCT || can_be_several(xs.type)) && at_place(l, n, xs, want, &got))
@@ -138,7 +145,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         if (!is_list(xs.type)) AT(l, n, "'%s' is not a list, and only a list works here", show(l, n->kid[0]));
         if (n->kid[1]->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
         Atom i = index_atom(l, n->kid[1]->kid[0], xs);
-        if (in_base(l, i.type, "Range")) { /* xs[r], where r = 0..<3 */
+        if (i.type != INT && i.type->kind != T_I32) { /* xs[r], where r = 0..<3, and xs[[2, 0]] */
             Atom v[2] = {xs, i};
             l->via = l->g->base;
             return call(l, n, "slice", v, NULL, 2, want, true);
@@ -166,8 +173,8 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         const char *s = n->kid[1]->text;
         int i = field_of(a.type, s);
         if (i >= 0) return get(l, n, a, i);
-        bool function = defined(l->g, s) || is_same(s, "size") || is_same(s, "first") || is_same(s, "last") ||
-                        is_same(s, "indices");
+        bool function = defined(l->g, s) || is_same(s, "length") || is_same(s, "first") || is_same(s, "last") ||
+                        is_same(s, "eachindex");
         if (!function) AT(l, n, "%s has no field named '%s'%s", type_text(l, natural(a)), s, field_hint(l, a.type, s));
         AT(l, n, "%s has no field named '%s'; if you meant the function, write %s(%s)", type_text(l, natural(a)), s, s,
            show(l, n->kid[0]));
@@ -186,69 +193,21 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
                 AT(l, n, "I can't tell what will go into this empty list; say so, as in var found: Array[Int] = []");
             return of(new_list(l, n, want)->out);
         }
-        if (xs->kid[0]->kind == N_ARRAY &&
-            !(is_list(want) &&
-              is_list(want->elem))) { /* [[1, 2], [3, 4]]: numbers laid out in rows, columns and so on */
-            if (l->fn->proven) AT(l, n, "proven code can't use grids yet");
-            Node *all = node_new(l->ly, N_LIST, n->line, n->col, 0),
-                 *shape = node_new(l->ly, N_LIST, n->line, n->col, 0);
-            int dims = 0;
-            long long len[32];
-            for (const Node *r = n; r->kind == N_ARRAY && dims < 32; r = r->kid[0]->kid[0]) {
-                len[dims++] = r->kid[0]->n;
-                if (!r->kid[0]->n) AT(l, r, "a grid needs at least one value in every row");
-            }
-            for (int i = 0; i < dims; i++)
-                node_add(l->ly, shape,
-                         node_new(l->ly, N_NUM, n->line, n->col, 1,
-                                  node_str(l->ly, arena_fmt(l->ly->arena, "%lld", len[i]), n->line, n->col)));
-            laid_out(l, n, len, dims, all);
-            {
-                Node *right = node_new(l->ly, N_LIST, n->line, n->col, 0);
-                long long at[32] = {0};
-                for (int i = 0; i < all->n; i++) {
-                    long long p = 0;
-                    for (int d = 0; d < dims; d++) p = p * len[d] + at[d];
-                    node_add(l->ly, right, all->kid[p]);
-                    for (int d = 0; d < dims && ++at[d] == len[d]; d++) at[d] = 0;
-                }
-                all = right;
-            } /* written row by row, kept with the first dimension together */
-            Type *w = want && want->kind == T_STRUCT && field_of(want, "data") == 0 ? want->ftype[0] : NULL;
-            Atom v[2] = {expr(l, node_new(l->ly, N_ARRAY, n->line, n->col, 1, all), w),
-                         expr(l, node_new(l->ly, N_ARRAY, n->line, n->col, 1, shape), NULL)};
-            l->via = l->g->base;
-            return call(l, n, "grid", v, NULL, 2, want, true);
-        }
         if (xs->n == 1 && xs->kid[0]->kind == N_FOR)
             AT(l, n, "'for' already makes a list, so you can drop the brackets");
         Atom *v = arena_get(l->ly->arena, (size_t)xs->n * sizeof *v);
         Type *t = is_list(want) ? want->elem : NULL;
         Type *like = t; /* without a type, the later ones are read as the first was: [("a", [1]), ("b", [])] */
-        bool real = false;
         for (int i = 0; i < xs->n; i++) {
             v[i] = expr(l, xs->kid[i], like);
             if (!like && v[i].type && (is_list(v[i].type) || v[i].type->kind == T_STRUCT) && !v[i].type->calls)
                 like = v[i].type;
-            real |= v[i].kind == A_FLOAT;
         }
-        for (int i = 0; i < xs->n && !t; i++) t = v[i].type;
-        if (!t) t = real ? REAL : INT;
-        for (int i = 0; i < xs->n && !is_list(want); i++) {
-            Type *more = v[i].type ? both_are(l, t, v[i].type, n) : t;
-            if (more) t = more;
-        }
-        if (t->kind == T_NOTHING) AT(l, n, "'%s' gives no value to put in a list", show(l, xs->kid[0]));
-        for (int i = 0; i < xs->n; i++) v[i] = apart(l, xs->kid[i], coerce(l, xs->kid[i], v[i], t));
-        Arena *was = l->ly->arena;
-        l->ly->arena = l->g->keep;
-        Type *a = type_array(l->ly, t);
-        l->ly->arena = was;
-        Instr *x = let(l, n, O_LIST, a, a, 0);
-        x->arg = v;
-        x->narg = xs->n;
-        return of(x->out);
+        if (want && in_base(l, want, "Grid"))
+            AT(l, n, "a grid goes here, and this is a list; the rows of a grid are written like this: [1 2; 3 4]");
+        return gather(l, n, (const Node *const *)xs->kid, v, xs->n, t);
     }
+    case N_GRID: return grid_value(l, n, want);
     case N_COMPILE_TIME:
         if (n->kid[0]->kind == N_ARRAY && want) return as_core(l, n, work_out(l, n, n->kid[0], l->types, want));
         return early(l, n, want);

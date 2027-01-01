@@ -43,6 +43,8 @@ make
 
 It builds on Linux and is written for macOS and Windows too. `make lily.exe` makes the Windows program with mingw.
 
+Much of Lily was drawn from other languages, above all from [Julia](https://julialang.org): how definitions are chosen, working value by value, and matrices. [The design](docs/design.md#where-the-ideas-come-from) says what came from where.
+
 ## Where to go from here
 
 | You want to | Read |

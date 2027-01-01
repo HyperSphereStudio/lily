@@ -6,17 +6,17 @@ Write `use statistics` at the top of your program, and `mean(xs)` is yours. What
 use statistics, linear
 heights = [1.62, 1.75, 1.80, 1.68]
 print(mean(heights), std(heights))
-print(solve([[2.0, 1.0], [1.0, 3.0]], [3.0, 5.0]))      # 2x + y = 3 and x + 3y = 5
+print([2.0 1.0; 1.0 3.0] \ [3.0, 5.0])      # 2x + y = 3 and x + 3y = 5
 ```
 
 All of it is written in Lily, in `compiler/library`, so you can read how anything works, and copy it if you like. It is built into the compiler, and was checked against NumPy and SciPy on 234 cases of random data.
 
 | Module | What is in it |
 |---|---|
-| base (no `use`) | `copy` for a value of its own; lists, sorting and searching; `Grid[T]` with any number of dimensions: `build`, `permute`, `slice`, `selectdim`, `join`, `tile`, `roll`, `reshape`, `collapse`, `eachline`, `contract`, `outer`, stretching `map`; `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
+| base (no `use`) | `copy` for a value of its own; lists, sorting and searching; grids, see [below](#grids); `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
 | base, for keys and sets | `Dict`, `dict`, `get`, `remove`, `keys`, `values`, `merge`, `mapvalues`, `counts`, `groupby`; `Set`, `set`, `add`, `union`, `common`, `without`, `issubset`; `map` and `filter` on both; `numbered`, `pairs`, `sortby`, `takelast`, `insert`, `removeat` |
 | `collections` | `Queue` and `Heap`: `queue`, `heap`, `add`, `next`, `take` |
-| base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeated`, `bytes`; `\x1b` for the character with that number; `round(x, digits: 2)` for the closest number with two digits after the dot |
+| base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeat`, `bytes`; `\x1b` for the character with that number; `round(x, digits: 2)` for the closest number with two digits after the dot |
 | base, for reading | `read(Int, "42")`, `read(Real, "2.5")`, `read(Header, bytes)`, `Stream` and `rest` for bytes that are read one thing after another |
 | base, for whole numbers | `bitand`, `bitor`, `bitxor`, `shiftleft`, `shiftright`, `wrapadd`, `wrapmul` |
 | base, for a fixed dot | `Fixed`: real numbers for chips that have only whole ones, with 16 bits after the dot, and `sin`, `exp`, `sqrt` and others made by shifting and adding. `Fixed8`, `Fixed4`, `Fixed2`: from -1 to just below 1 in 8, 4 or 2 bits, for machine learning. `fixed(x)`, `fixed8(x)`, `fixed4(x)`, `fixed2(x)` make them; `nearest(Fixed4, x)` never stops, but takes the closest there is |
@@ -27,7 +27,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `files` | `read(Text, File(name))`, `write(x, File(name))`, `add(File(name), text)`, `exists`, `islink`, `remove`, `rename`, `replace` (writes beside it first, so a file is never half there), `make(Folder(name))`, `contents(Folder(name))`, `warn` |
 | `contexts` | compiles and runs text in contexts that your program opens: `source`, `newcontext(code, "gpu")`, `add`, `run`, `ask`, `close` |
 | `foreign` | for calling C: `Address`, `memory`, `free`, `read(T, address)`, `write(x, address)`, `withzero`, `untilzero`, `wide`, `lasterror`, `whynot` |
-| `linear` | `solve`, `inverse`, `determinant`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigensymmetric`, `schur`, `svd`, `rank`, `condition`, `pseudoinverse`, `exponential`, `norm`, `kronecker` |
+| `linear` | `solve` or `a \ b`, `inv`, `det`, `tr`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigvals`, `eigensymmetric`, `schur`, `svd`, `svdvals`, `rank`, `cond`, `pinv`, `expm`, `norm`, `kron`, `cross`, `identity`, `diag`, `diagm`, `triu`, `tril`, `issymmetric` |
 | `complex`, `fractions` | complex numbers over any real type; exact fractions |
 | `packed` | many small numbers in little room: `pack` for a list of `i2`, `i4`, `i8`, `Fixed4` and so on; `quantize(i4, xs)` for real numbers as small whole ones with a scale, and `dot` on them |
 | `integers` | `gcd`, `isprime`, `primes`, `factor`, `divisors`, `powermod`, and `Mod` for numbers modulo m |
@@ -41,14 +41,31 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `signal` | `fft` of any length in any number of dimensions, `convolve`, `powerspectrum` |
 | `polynomials`, `fitting` | arithmetic, division and `roots`; splines, interpolation, `fit(Polynomial[Real], x, y, degree)` |
 
+## Grids
+
+A `Grid[T]` has any number of dimensions, and all of this is in base. [Guide 3](guide/3-going-deep.md#arrays-with-any-number-of-dimensions) shows how it is written. Names and rules are Julia's.
+
+| For | There is |
+|---|---|
+| making one | `[1 2; 3 4]`, `zeros(2, 3)`, `ones(Int, 2, 3)`, `fill(7, 2, 3)`, `build(2, 3, (i, j) => ...)`, `reshape(xs, 2, 3)`, `grid(xs, shape)` |
+| its size | `size`, `length`, `ndims`, `axes`, `eachindex`, `cartesianindices` |
+| parts | `g[a, b]`, `slice(g, a, b)`, `selectdim`, `eachrow`, `eachcol`, `eachslice`, `vec`, `dropdims` |
+| putting together | `[a b; c d]`, `cat(a, b, dims: 1)`, `vcat`, `hcat`, `stack`, `repeat` |
+| another order | `g'`, `transpose`, `permutedims`, `reverse`, `circshift`, `rotl90`, `rotr90`, `rot180` |
+| along a dimension | `sum`, `product`, `min`, `max`, `cumsum`, `cumprod`, `diff`, `sort`, `mapslices`, all with `dims` |
+| searching | `findall`, `argmax`, `argmin`, `count`, `some`, `every`, `x in g` |
+| products | `a * b`, `outer`, `contract` for any number of dimensions |
+
+What is not as in Julia: counting starts at 0. `size` gives a list. A list is a plain column, so `v' * v` is a list of one value; `dot(v, v)` is the number. Whole numbers and reals are not mixed silently. A part is a copy, never a view.
+
 ## How it fits together
 
 There is one name for one idea, and the types decide what happens. `read` reads a number from text, a struct from bytes and a text from a file. `remove` removes a key from a dictionary and a file from the disk. So there are no names like `read_int_from_file`, and your own types can join in with `extend`. [Guide 3](guide/3-going-deep.md) has the list of functions to extend, so that a type of yours behaves like a built-in one.
 
 ## How general it is
 - Dictionaries, sets, queues, heaps, pairs and everything about lists work for every type, yours included, and for lists, grids and dictionaries inside each other.
-- `solve`, `inverse`, `determinant`, `lu`, products and `contract` work for every number type that can be added, multiplied and divided.
-- `qr`, `leastsquares`, `cholesky`, `eigen` and `exponential` work for reals and complex numbers. `svd` and `eigensymmetric` are for reals only.
+- `solve`, `inv`, `det`, `lu`, products and `contract` work for every number type that can be added, multiplied and divided.
+- `qr`, `leastsquares`, `cholesky`, `eigen` and `expm` work for reals and complex numbers. `svd` and `eigensymmetric` are for reals only.
 - The number of dimensions is checked while running, not while compiling: sizes are not part of types yet.
 - Statistics, distributions, optimisation and curves are for `Real` only.
 
@@ -60,5 +77,5 @@ There is one name for one idea, and the types decide what happens. `read` reads 
 - `Grid` keeps the first dimension together in memory, as Julia, MATLAB and Fortran do. NumPy and C do the opposite. When two grids with a different number of dimensions are combined, their first dimensions are lined up.
 - Numbers have their true size in a list, but a list of `i4` or `i2` still takes a whole byte for each; `pack` puts two or four into one. There are no small real numbers, such as `f16` or `bf16`, yet.
 - Everything is interpreted, so heavy calculations are many times slower than C or NumPy.
-- `solve` refuses only grids that are exactly singular. Look at `condition` when the answer matters.
+- `solve` refuses only grids that are exactly singular. Look at `cond` when the answer matters.
 - Matrices are kept in full, so the module suits hundreds of rows, not tens of thousands.

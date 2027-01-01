@@ -6,7 +6,7 @@ type LoadError = Unreadable(path: Path) or Empty(path: Path) or TooLarge(size: I
 public load_config(path: Path) -> Config or LoadError or json.Error where files: Files:
     text = read(files, path) catch: return Unreadable(path)
     if empty(text): return Empty(path)
-    if size(text) > 10 MB: return TooLarge(size(text))
+    if length(text) > 10 MB: return TooLarge(length(text))
     try json.parse(text)
 
 width = load_config("a.json").width catch 80

@@ -93,7 +93,7 @@ public type Lowest:
     value: Real
 # a lowest point of f near `start`. f gets a list and must be smooth (BFGS)
 public minimize(f, start: Array[Real]) -> Lowest:
-    n = size(start)
+    n = length(start)
     var x = copy(start)
     var y = f(copy(x))
     var g = gradient(f, copy(x))
@@ -152,7 +152,7 @@ public minimize(f, a: Real, b: Real) -> Real:
     0.5 * (low + high)
 # without slopes, for functions that are not smooth or full of noise (Nelder and Mead)
 public minimizerough(f, start: Array[Real]) -> Lowest:
-    n = size(start)
+    n = length(start)
     var points = for i in 0..n, j in 0..<n: if i == j + 1: (if start[j] == 0.0: 0.00025 else: 1.05 * start[j]) else: start[j]
     var values = for i in 0..n: f(for j in 0..<n: points[i * n + j])
     for step in 1..400 * n:
@@ -187,11 +187,11 @@ public minimizerough(f, start: Array[Real]) -> Lowest:
         values[n] = fnew
     best = argmin(values)
     Lowest(slice(points, best * n, best * n + n), values[best])
-spread(points: Array[Real], n: Int) = max(for i in 0..<size(points): abs(points[i] - points[i % n]))
+spread(points: Array[Real], n: Int) = max(for i in 0..<length(points): abs(points[i] - points[i % n]))
 # the numbers p that bring model(p, x) closest to every y (Levenberg and Marquardt)
 public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
-    check(size(xs) == size(ys), "there must be one y for every x")
-    n = size(start)
+    check(length(xs) == length(ys), "there must be one y for every x")
+    n = length(start)
     var p = copy(start)
     var now = misses(model, xs, ys, copy(p))
     var cost = dot(now, now)
@@ -204,7 +204,7 @@ public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
         var stopped = true
         for _ in 1..30:
             damped = build(n, n, (i, k) => if i == k: a[i, k] * (1.0 + damping) + 1e-300 else: a[i, k])
-            step = solve(damped, -g) catch filled(n, 0.0)
+            step = solve(damped, -g) catch fill(0.0, n)
             q = p + step
             next = misses(model, xs, ys, q)
             c = dot(next, next)
@@ -218,4 +218,4 @@ public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
             damping *= 10.0
         if stopped: break
     Lowest(copy(p), cost)
-misses(model, xs: Array[X], ys: Array[Real], p: Array[T]) -> Array[T] = for i in indices(xs): model(p, xs[i]) - ys[i]
+misses(model, xs: Array[X], ys: Array[Real], p: Array[T]) -> Array[T] = for i in eachindex(xs): model(p, xs[i]) - ys[i]

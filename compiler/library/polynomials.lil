@@ -2,23 +2,23 @@
 use complex, linear
 public type Polynomial[T]:
     terms: Array[T]
-term(p: Polynomial[T], k: Int) -> T = if k < size(p.terms): p.terms[k] else: zero(p.terms[0])
+term(p: Polynomial[T], k: Int) -> T = if k < length(p.terms): p.terms[k] else: zero(p.terms[0])
 public degree(p: Polynomial[T]) -> Int:
-    var d = size(p.terms) - 1
+    var d = length(p.terms) - 1
     while d > 0 and p.terms[d] == zero(p.terms[d]): d -= 1
     d
-(a: Polynomial[T]) + (b: Polynomial[T]) = Polynomial(for k in 0..<max(size(a.terms), size(b.terms)): term(a, k) + term(b, k))
-(a: Polynomial[T]) - (b: Polynomial[T]) = Polynomial(for k in 0..<max(size(a.terms), size(b.terms)): term(a, k) - term(b, k))
+(a: Polynomial[T]) + (b: Polynomial[T]) = Polynomial(for k in 0..<max(length(a.terms), length(b.terms)): term(a, k) + term(b, k))
+(a: Polynomial[T]) - (b: Polynomial[T]) = Polynomial(for k in 0..<max(length(a.terms), length(b.terms)): term(a, k) - term(b, k))
 -(a: Polynomial[T]) = Polynomial(-a.terms)
 (a: Polynomial[T]) * (b: Polynomial[T]) -> Polynomial[T]:
-    var out = filled(size(a.terms) + size(b.terms) - 1, zero(a.terms[0]))
-    for i in indices(a.terms):
-        for j in indices(b.terms): out[i + j] = out[i + j] + a.terms[i] * b.terms[j]
+    var out = fill(zero(a.terms[0]), length(a.terms) + length(b.terms) - 1)
+    for i in eachindex(a.terms):
+        for j in eachindex(b.terms): out[i + j] = out[i + j] + a.terms[i] * b.terms[j]
     Polynomial(out)
 (s: T) * (p: Polynomial[T]) = Polynomial(s * p.terms)
 # the value at x, which may be another kind of number, such as a grid's or a complex one
 public open evaluate(p: Polynomial[T], x):
-    n = size(p.terms)
+    n = length(p.terms)
     var y = p.terms[n - 1] * one(x)
     for k in 1..<n: y = y * x + p.terms[n - 1 - k]
     y
@@ -31,7 +31,7 @@ public divide(a: Polynomial[T], b: Polynomial[T]) -> Division[T]:
     var rest = copy(a.terms)
     n = degree(a) - d
     if n < 0: return Division(Polynomial([zero(a.terms[0])]), a)
-    var quotient = filled(n + 1, zero(a.terms[0]))
+    var quotient = fill(zero(a.terms[0]), n + 1)
     for back in 0..n:
         k = n - back
         q = rest[k + d] / b.terms[d]
@@ -42,10 +42,10 @@ times(x: T, n: Int) -> T:                     # works for numbers that cannot be
     var out = zero(x)
     for _ in 1..n: out = out + x
     out
-public slope(p: Polynomial[T]) = Polynomial(if size(p.terms) < 2: [zero(p.terms[0])] else: for k in 1..<size(p.terms): times(p.terms[k], k))
+public slope(p: Polynomial[T]) = Polynomial(if length(p.terms) < 2: [zero(p.terms[0])] else: for k in 1..<length(p.terms): times(p.terms[k], k))
 # the polynomial with these zeros
 public fromroots(roots: Array[T]) -> Polynomial[T]:
-    check(size(roots) > 0, "give at least one zero")
+    check(length(roots) > 0, "give at least one zero")
     var p = Polynomial([one(roots[0])])
     for r in roots: p = p * Polynomial([-r, one(r)])
     p
@@ -57,7 +57,7 @@ public roots(p: Polynomial[T]) -> Array[Complex[Real]]:
     companion = build(n, n, (i, j) => if j == n - 1: -(complex(p.terms[i]) / lead) else if i == j + 1: Complex(1.0, 0.0) else: Complex(0.0, 0.0))
     q = Polynomial(for t in p.terms: complex(t))
     dq = slope(q)
-    for z in eigenvalues(companion): polished(q, dq, z)
+    for z in eigvals(companion): polished(q, dq, z)
 polished(q: Polynomial[Complex[Real]], dq: Polynomial[Complex[Real]], z: Complex[Real]) -> Complex[Real]:
     var x = z
     for _ in 1..2:
@@ -68,7 +68,7 @@ polished(q: Polynomial[Complex[Real]], dq: Polynomial[Complex[Real]], z: Complex
         x = better
     x
 extend show(p: Polynomial[T]):
-    for k in indices(p.terms):
+    for k in eachindex(p.terms):
         if k > 0: write(" + ")
         write(p.terms[k])
         if k == 1: write(" x")

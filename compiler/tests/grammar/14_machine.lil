@@ -3,10 +3,10 @@ dot(a: Vector[R], b: Vector[R]) -> R where Ring[R] = sum(for i: a[i] * b[i])
 
 dot(a: Span[f32], b: Span[f32]) -> f32 where cpu.avx512, rounding.allowed:
     var acc = f32x16(0)
-    for i in blocks(indices(a), of: 16):
+    for i in blocks(eachindex(a), of: 16):
         acc = fma(load(a, i), load(b, i), acc)
     var total = sum(acc)
-    for i in after_blocks(indices(a), of: 16): total += a[i] * b[i]
+    for i in after_blocks(eachindex(a), of: 16): total += a[i] * b[i]
     total
 
 type Status where size == 4 B, align == 4 B:

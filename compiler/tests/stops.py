@@ -86,7 +86,7 @@ check("proven code must state its result", r.returncode == 1 and "needs a name a
 MONOID = "concept Monoid[T, *]:\n    (a: T) * (b: T) -> T\n    unit: T\n"
 r, why = outcome(
     write(
-        "print(filter(x => x > 5, [3, 9, 7]), filter(x => x.a, for i in 0..3: P(i > 1, i)), size(filter(x => x > 9, [1])))\ntype P:\n    a: Bool\n    n: Int"
+        "print(filter(x => x > 5, [3, 9, 7]), filter(x => x.a, for i in 0..3: P(i > 1, i)), length(filter(x => x > 9, [1])))\ntype P:\n    a: Bool\n    n: Int"
     )
 )
 check(
@@ -139,14 +139,14 @@ for kind, want in (("Int", "more steps than it was given"), ("Text", "more steps
         (r.returncode, r.stdout, r.stderr, q.returncode) == (0, "ran\n", "", 0) and want in q.stderr,
         r.stdout + r.stderr[:300] + q.stderr[:300],
     )
-GRID = "g = [[1, 2], [3, 4]]\n"
+GRID = "g = [1 2; 3 4]\n"
 for src, line, want in [
-    ("g = [[1, 2], [3]]", 1, "this row has 1 values, and the first one has 2"),
+    ("g = [1 2; 3]", 1, "this row has 1 value, and the first one has 2"),
     (GRID + "g[0, 0] = 5", 2, "not marked var"),
     ("xs = [1]\nprint(xs[0, 1])", 2, "a list has one dimension; a Grid can have more"),
     ("type P:\n    a: Int\nprint(P(1)[0])", 3, "P cannot be indexed"),
     ("var a = [1]\nb = a", 2, "write copy(a)"),
-    ("use linear, complex\nprint(sovle([[1.0]], [1.0]))", 2, "Did you mean 'solve'"),
+    ("use linear, complex\nprint(sovle([1.0;;], [1.0]))", 2, "Did you mean 'solve'"),
 ]:
     r = sh(CHECKED, "check", write(src))
     check(
@@ -156,8 +156,8 @@ for src, line, want in [
     )
 for src, want in [
     (GRID + "print(g[2, 0])", "outside the grid"),
-    (GRID + "print(g + [[1, 2]])", "different shapes"),
-    (GRID + "print(g * [[1, 2]])", "as many columns as"),
+    (GRID + "print(g + [1 2])", "different shapes"),
+    (GRID + "print(g * [1 2])", "as many columns as"),
     ("use statistics\nx: Array[Real] = []\nprint(mean(x))", "the mean of no values"),
 ]:
     r, why = outcome(write(src))
@@ -199,7 +199,7 @@ for src, line, want in [
     ("x = 3\nprint(x(1))", 2, "x"),
     ("print(7 / 0)", 1, "always divides by zero"),
     ("a = 1\nb = 2.5\nprint(a + b)", 3, "write Real(a)"),
-    ("f(n) -> Array[Int, n] = filled(n, 0)\nprint(f(2))", 1, "cannot be promised yet"),
+    ("f(n) -> Array[Int, n] = fill(0, n)\nprint(f(2))", 1, "cannot be promised yet"),
 ]:
     r = sh(CHECKED, "check", write(src))
     check(
@@ -224,7 +224,7 @@ check(
 for v in ["256.0", "-1.0", "1.0 / 0.0", "sqrt(-1.0)"]:
     r, why = outcome(write(f"x = {v}\nprint(u8(x))"))
     check(f"and only if it fits: u8({v})", r and r[2] == 1 and "that fits in u8" in r[1], why or r)
-r, why = outcome(write("n = size([1]) - 3\nprint(filled(n, 1))"))
+r, why = outcome(write("n = length([1]) - 3\nprint(fill(1, n))"))
 check(
     "a list cannot have fewer than no values", r and r[2] == 1 and "cannot make a list of that length" in r[1], why or r
 )
@@ -242,7 +242,7 @@ check(
     r.stdout[:300] + r.stderr[:200],
 )
 
-r, why = outcome(write('print("a\\x41\\x7e", size("\\x1b\\x00"))'))
+r, why = outcome(write('print("a\\x41\\x7e", length("\\x1b\\x00"))'))
 check("a character can be written as its number", r and r[0] == "aA~ 2\n", why or r)
 
 r = sh(CHECKED, "run", write("""type A

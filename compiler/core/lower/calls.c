@@ -37,7 +37,7 @@ static Atom index_atom(L *l, const Node *n, Atom xs) {
     say_last(l, n, xs, 0, 1);
     Atom i = settle(l, n, expr(l, n, l->fn->proven ? &ly_type[T_I32] : INT), l->fn->proven ? &ly_type[T_I32] : INT);
     l->env = env;
-    if (in_base(l, i.type, "Range")) return i;
+    if (in_base(l, i.type, "Range") || (!l->fn->proven && is_list(i.type) && (i.type->elem == INT || i.type->elem == FLAG))) return i;
     if (i.type->kind != T_I32 && i.type->kind != T_I64)
         AT(l, n, "an index is a whole number of type i32 or Int, not %s", type_text(l, i.type));
     return i;
@@ -511,7 +511,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
                    t, t, coerce(l, a0, a, t), coerce(l, args->kid[1], b, t));
         return true;
     }
-    if (is_same(s, "size") && k == 1) {
+    if (is_same(s, "length") && k == 1) {
         Atom xs = array(l, a0);
         Type *t = want && want->kind == T_I32 ? want : l->fn->proven ? &ly_type[T_I32] : INT;
         *out = op1(l, n, O_SIZE, t, t, xs);
@@ -574,7 +574,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         }
         if (!shorter && !l->g->m->context->target->growing)
             AT(l, n, "a list cannot get longer in the context '%s', which has no memory to hand out while it runs (growing = false). Make it as long as it will "
-                     "ever be, as in var xs = filled(100, 0), and count how much of it is used",
+                     "ever be, as in var xs = fill(0, 100), and count how much of it is used",
                l->g->m->context->target->name);
         if (!w.n && !w.v->grows)
             AT(l, a0, "'%s' has a fixed length; only a list started here with [] or 'for' can get longer", show(l, a0));
@@ -586,21 +586,28 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         x->npath = w.n;
         return true;
     }
-    if (is_same(s, "filled") && k == 2) {
-        Atom c = expr(l, a0, INT);
+    if (is_same(s, "fill") && k == 2) { /* fill(0, 100) is a list, and fill(0, [3, 4]) a grid */
+        const Node *many = args->kid[1];
+        Type *wanted = is_list(want) ? want->elem : want && in_base(l, want, "Grid") ? want->ftype[0]->elem : NULL;
+        Atom v = expr(l, a0, wanted);
+        v = wanted && !v.type ? coerce(l, a0, v, wanted) : settle(l, a0, v, NULL);
+        Atom c = expr(l, many, NULL);
+        if (is_list(c.type)) {
+            Atom both[2] = {v, c};
+            l->via = l->g->base;
+            *out = call(l, n, "filledgrid", both, NULL, 2, want, true);
+            return true;
+        }
         if (c.kind == A_INT ? c.i < 0 || (l->fn->proven && (c.i < 1 || c.i > 1 << 20)) : l->fn->proven)
-            AT(l, a0,
+            AT(l, many,
                l->fn->proven ? "in proven code the length must be a plain number from 1 to 1048576"
                              : "a list cannot be shorter than 0");
-        Type *wanted = is_list(want) ? want->elem : NULL;
-        Atom v = expr(l, args->kid[1], wanted);
-        v = wanted && !v.type ? coerce(l, args->kid[1], v, wanted) : settle(l, args->kid[1], v, NULL);
         v = apart(l, n, v);
         Arena *was = l->ly->arena;
         l->ly->arena = l->g->keep;
         Type *t = type_array(l->ly, v.type);
         l->ly->arena = was;
-        *out = op2(l, n, O_FILL, t, t, coerce(l, a0, c, INT), v);
+        *out = op2(l, n, O_FILL, t, t, coerce(l, many, c, INT), v);
         return true;
     }
     return false;
@@ -698,7 +705,7 @@ static bool promises_name(L *l, const char *s) {
 /* A built-in function such as sqrt knows numbers. For anything else it is an open function of the base library, so that
    a file can say `extend sqrt(z: Complex[T]) = ...`. The first value is worked out once and then goes by the way it was written. */
 static bool yields(const char *s) {
-    static const char *const f[] = {"sum", "product", "size", "first", "last", "indices"};
+    static const char *const f[] = {"sum", "product", "length", "first", "last", "eachindex"};
     for (int i = 0; i < 6; i++)
         if (is_same(f[i], s)) return true;
     return built_in(s);
@@ -734,8 +741,8 @@ static bool known_or_open(L *l, const Node *n, const char *s, const Node *args, 
     bool list = is_list(t), best = is_same(s, "sum") || is_same(s, "product") || is_same(s, "min") || is_same(s, "max");
     if (t && !can_fail(t) &&
         (t->kind == T_STRUCT || is_text(t) || t->kind == T_CHOICE || (list && best && !is_num(t->elem)) ||
-         (list && !best && !is_same(s, "size") && !is_same(s, "first") && !is_same(s, "last") &&
-          !is_same(s, "indices")))) {
+         (list && !best && !is_same(s, "length") && !is_same(s, "first") && !is_same(s, "last") &&
+          !is_same(s, "eachindex")))) {
         const Space *home = meant(l, n, s);
         if (!home) return false;
         Atom *v = arena_get(l->ly->arena, ((size_t)args->n + 1) * sizeof *v);
@@ -1173,8 +1180,8 @@ static void from_given(L *l, const Node *at, const Def *d, const Atom *v, const 
 }
 /* How well do these values fit one of the compiler's own functions? 0: not at all, or else as in fits: 1 takes anything, 2 a list of anything, 3 an exact type */
 static int compiler_fits(const char *s, const Atom *v, int n) {
-    static const char *const list[] = {"sum", "product", "size", "first", "last", "indices", "add"},
-                             *const whole[] = {"abs", "min", "max", "pow", "filled"}, *const real[] = {"sqrt", "sin",
+    static const char *const list[] = {"sum", "product", "length", "first", "last", "eachindex", "add"},
+                             *const whole[] = {"abs", "min", "max", "pow", "fill"}, *const real[] = {"sqrt", "sin",
                                                                                                        "cos",  "exp",
                                                                                                        "log",  "floor",
                                                                                                        "round"};

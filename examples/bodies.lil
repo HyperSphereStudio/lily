@@ -31,5 +31,5 @@ for d in 2..5: print(d, move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0
 testmomentum():
     for d in 2..5:
         b = move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0.001, 100)
-        check(size(b.x) == 3 * d, "the shape stays")
-        expectclose(sum(map((v, m) => v * m, b.v, [[1.0], [2.0], [3.0]]), 0).data, filled(d, 0.0), 1e-12)
+        check(length(b.x) == 3 * d, "the shape stays")
+        expectclose(sum(map((v, m) => v * m, b.v, [1.0; 2.0; 3.0;;]), dims: 0).data, fill(0.0, d), 1e-12)

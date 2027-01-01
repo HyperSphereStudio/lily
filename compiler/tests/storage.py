@@ -80,7 +80,7 @@ for turn in range(6):
                 a, b = t.make()
                 body.append(f"{path} = {a}")
                 where[j] = b
-        body.append(f"print(size(xs{n}))\nfor x in xs{n}: print(x)")
+        body.append(f"print(length(xs{n}))\nfor x in xs{n}: print(x)")
         want += [str(len(have))] + [shown(k, v) for v in have]
     path = write("\n".join(lines + body) + "\n")
     r = sh(CHECKED, "run", path)
@@ -112,7 +112,7 @@ def most(source):  # the memory of the whole program, in MB
 empty = most("print(1)\n")
 for t, bytes_each in ("i8", 1), ("Bool", 1), ("f32", 4), ("i64", 8):
     v = "true" if t == "Bool" else f"{t}(1)"
-    took = most(f"xs = filled(40000000, {v})\nprint(size(xs))\n") - empty
+    took = most(f"xs = fill({v}, 40000000)\nprint(length(xs))\n") - empty
     check(f"40 million {t} take {40 * bytes_each} MB and hardly more", took < 40 * bytes_each * 1.1 + 12, f"{took} MB")
 
 if __name__ == "__main__":

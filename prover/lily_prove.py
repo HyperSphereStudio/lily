@@ -180,7 +180,7 @@ class Prover:
             return z3.And(*[f[o](a, b) for o, a, b in zip(e[1], vs, vs[1:])])
         if k == "index" and len(e[2]) == 1 and e[1][0] == "name" and e[1][1] in env:
             return env[e[1][1]].z[s.math(e[2][0], env)]
-        if k == "field" and e[2] == "size" and e[1][0] == "name" and e[1][1] in env:
+        if k == "field" and e[2] == "length" and e[1][0] == "name" and e[1][1] in env:
             return env[e[1][1]].size
         if k == "for all":
             sub, ks, rng = dict(env), [], []
@@ -304,7 +304,7 @@ class Prover:
         elif f == ("name", "load") and len(args) == 2:
             a, i = s.place(args, st)
             result, z, say = a.ty[1], a.z[i.z], f"{s.say(args[0])}[{s.say(args[1])}]"
-        elif f == ("name", "size") and len(args) == 1 and isinstance(s.atom(args[0], None, st).ty, tuple):
+        elif f == ("name", "length") and len(args) == 1 and isinstance(s.atom(args[0], None, st).ty, tuple):
             result, z, say = "i32", s.atom(args[0], None, st).size, f"{s.say(args[0])}.size"
         elif f[0] == "name" and f[1] in s.fns:
             result, z = s.call(s.fns[f[1]], args, e, st)

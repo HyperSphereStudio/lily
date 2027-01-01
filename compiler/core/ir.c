@@ -177,9 +177,15 @@ static void operation(Buf *b, const Instr *x) {
         atom(b, x->arg);
         path(b, x, x->arg->type);
         break;
+    case O_FILL: /* written the way the function is called, with the value first */
+        buf_fmt(b, "%s(", op_name[x->op]);
+        atom(b, &x->arg[1]);
+        buf_fmt(b, ", ");
+        atom(b, x->arg);
+        buf_fmt(b, ")");
+        break;
     case O_LOAD:
     case O_SIZE:
-    case O_FILL:
     case O_ROOM:
     case O_CLONE:
     case O_TO_BYTES:

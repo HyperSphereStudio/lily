@@ -124,7 +124,7 @@ static void find_place(L *l, const Node *n, Where *w) {
            show(l, n->kid[0]));
     if (args->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
     Atom i = index_atom(l, args->kid[0], says_last(args->kid[0]) ? value_at(l, n, w) : of(w->v));
-    if (in_base(l, i.type, "Range")) AT(l, args->kid[0], "one place gets a new value at a time; for several, write for i in %s: ...", show(l, args->kid[0]));
+    if (i.type != INT && i.type->kind != T_I32) AT(l, args->kid[0], "one place gets a new value at a time; for several, write for i in %s: ...", show(l, args->kid[0]));
     go_element(l, n, w, i);
 }
 /* The instruction gets the way to the place, and the indexes on it after its own `have` values. */
@@ -228,6 +228,12 @@ static void assign(L *l, const Node *n) {
         Atom v = expr(l, e, NULL);
         if (!l->dead) take_apart(l, t, t->kid[0], v, false);
         return;
+    }
+    if (put_several(l, n, t, o, e)) return;
+    if (*o == '.') { /* x .= 1 for a single value is x = 1 */
+        if (o[1] != '=')
+            e = node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, arena_text(l->ly->arena, o, 2), n->line, n->col), (Node *)t, (Node *)e);
+        o = "=";
     }
     if (*o == '=' && t->kind == N_INDEX && put_in(l, n, t, e)) return;
     Where w;

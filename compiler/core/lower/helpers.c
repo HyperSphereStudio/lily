@@ -132,21 +132,22 @@ static void guess(Guess *g, const char *s) {
 static const char *known(const char *s) { /* the same thing under its name elsewhere */
     static const char *const same[][2] = {
         {"null", "none"},       {"nil", "none"},     {"None", "none"},    {"NULL", "none"},
-        {"True", "true"},       {"False", "false"},  {"len", "size"},     {"length", "size"},
+        {"True", "true"},       {"False", "false"},  {"len", "length"},  {"indices", "eachindex"}, {"filled", "fill(value, n)"},
         {"println", "print"},   {"printf", "print"}, {"puts", "print"},   {"echo", "print"},
         {"int", "Int"},         {"integer", "Int"},  {"float", "Real"},   {"double", "Real"},
         {"number", "Real"},     {"bool", "Bool"},    {"boolean", "Bool"}, {"string", "Text"},
         {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"begin", "first"}, {"part", "slice"}, {"Long", "Clong"}, {"Size", "Csize"}, {"size_t", "Csize"}, {"substring", "slice"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
-        {"toString", "\"{x}\""}};
+        {"toString", "\"{x}\""},
+        {"dimensions", "ndims"}, {"flatten", "vec"}, {"permute", "permutedims"}, {"tile", "repeat"}, {"roll", "circshift"}, {"row", "g[i, ..]"}, {"column", "g[.., j]"}, {"collapse", "mapslices"}, {"eachline", "mapslices"}, {"runningsum", "cumsum"}, {"runningproduct", "cumprod"}, {"difference", "diff"}, {"repeated", "repeat"}, {"determinant", "det"}, {"trace", "tr"}, {"diagonal", "diag"}, {"kronecker", "kron"}, {"pseudoinverse", "pinv"}, {"condition", "cond"}, {"eigenvalues", "eigvals"}, {"singularvalues", "svdvals"}, {"exponential", "expm"}, {"upper", "triu"}, {"lower", "tril"}, {"shape", "size"}, {"concatenate", "[a; b]"}, {"vstack", "vcat"}, {"hstack", "hcat"}, {"dstack", "cat"}, {"argwhere", "findall"}, {"eye", "identity"}};
     for (size_t i = 0; i < sizeof same / sizeof *same; i++)
         if (is_same(same[i][0], s)) return same[i][1];
     return NULL;
 }
 static const char *mean(L *l, const char *s, bool values, bool functions, bool types) {
     Guess g = {s, known(s), 9};
-    static const char *const ours[] = {"print", "sum",   "product", "size",   "first", "last", "indices", "zip",
+    static const char *const ours[] = {"print", "sum",   "product", "length", "first", "last", "eachindex", "zip",
                                        "min",   "max",   "abs",     "pow",    "sqrt",  "sin",  "cos",     "exp",
-                                       "log",   "floor", "round",   "filled", "add",   "copy"};
+                                       "log",   "floor", "round",   "fill", "add",   "copy"};
     if (!g.best) {
         if (values) {
             for (Bind *b = l->env; b; b = b->next) guess(&g, b->name);

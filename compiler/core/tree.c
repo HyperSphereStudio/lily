@@ -1,4 +1,5 @@
 #include "syntax.h"
+#include <stdlib.h>
 #include <string.h>
 #define X(a, b) b,
 const char *const node_name[N_COUNT] = {NODE_KINDS(X)};
@@ -73,6 +74,7 @@ static void wrap(Buf *b, const Node *n) {
     case N_INDEX:
     case N_FIELD:
     case N_ARRAY:
+    case N_GRID:
     case N_TUPLE:
     case N_QUANTITY:
     case N_ROW_FIELD: node_show(b, n); return;
@@ -80,6 +82,21 @@ static void wrap(Buf *b, const Node *n) {
         buf_fmt(b, "(");
         node_show(b, n);
         buf_fmt(b, ")");
+    }
+}
+static void rows(Buf *b, const Node *n, int inside) { /* [1 2; 3 4], without the brackets. inside: how many ';' join what this is a part of */
+    const int d = atoi(n->kid[0]->text);
+    const Node *xs = n->kid[1];
+    bool deep = d != 1 || xs->n < 2 || inside == 2; /* side by side, where a part is made of rows: ';;' */
+    for (int i = 0; i < xs->n && d == 1; i++) deep |= xs->kid[i]->kind == N_GRID && atoi(xs->kid[i]->kid[0]->text) == 0;
+    const int many = deep ? d + 1 : 0;
+    for (int i = 0; i < xs->n; i++) {
+        const Node *k = xs->kid[i];
+        if (k->kind == N_GRID && (d != 1 || deep) && atoi(k->kid[0]->text) < (d ? d + (d == 1) : 2) && !(d == 0 && k->kid[1]->n < 2)) rows(b, k, many);
+        else wrap(b, k);
+        if (!many && i + 1 < xs->n) buf_fmt(b, " ");
+        for (int s = 0; s < many && (i + 1 < xs->n || xs->n == 1); s++) buf_fmt(b, ";");
+        if (many && i + 1 < xs->n) buf_fmt(b, " ");
     }
 }
 void node_show(Buf *b, const Node *n) {
@@ -108,6 +125,11 @@ void node_show(Buf *b, const Node *n) {
     case N_ARRAY:
         buf_fmt(b, "[");
         list(b, n->kid[0]);
+        buf_fmt(b, "]");
+        break;
+    case N_GRID:
+        buf_fmt(b, "[");
+        rows(b, n, 0);
         buf_fmt(b, "]");
         break;
     case N_CALL:

@@ -31,7 +31,7 @@ public parts(c: Code) -> Array[Code]:
         If(test, yes, no): [test, yes, no]
         Function(names, body): [body]
         else: []
-public withparts(c: Code, new: Array[Code]) -> Code where size(new) == size(parts(c)):
+public withparts(c: Code, new: Array[Code]) -> Code where length(new) == length(parts(c)):
     match c:
         Call(name, args, from): Call(name, new, from)
         Part(of, name): Part(new[0], name)
@@ -87,7 +87,7 @@ inside(c: Code, least: Int):
     show(c)
     if around(c) < least: write(")")
 listed(items: Array[Code]):
-    for i in 0..<size(items):
+    for i in 0..<length(items):
         if i > 0: write(", ")
         show(items[i])
 extend show(c: Code) -> nothing:
@@ -113,11 +113,11 @@ extend show(c: Code) -> nothing:
             write(" else: ")
             show(no)
         Function(names, body):
-            if size(names) != 1: write("(")
-            for i in 0..<size(names):
+            if length(names) != 1: write("(")
+            for i in 0..<length(names):
                 if i > 0: write(", ")
                 write(names[i])
-            if size(names) != 1: write(")")
+            if length(names) != 1: write(")")
             write(" => ")
             show(body)
         Call(name, args, _):
@@ -125,7 +125,7 @@ extend show(c: Code) -> nothing:
             if name == "negative" or name == "not":
                 if name == "not": write("not ") else: write("-")
                 inside(args[0], 7)
-            else if s > 0 and size(args) == 2:
+            else if s > 0 and length(args) == 2:
                 inside(args[0], if name == "^" or s == 3: s + 1 else: s)
                 write(" ")
                 write(name)
@@ -134,7 +134,7 @@ extend show(c: Code) -> nothing:
             else if name == "[]":
                 inside(args[0], 9)
                 write("[")
-                for i in 1..<size(args):
+                for i in 1..<length(args):
                     if i > 1: write(", ")
                     show(args[i])
                 write("]")

@@ -6,11 +6,11 @@ choose(title: Text, options: Array[Text]) -> Int?:
     hidecursor()
     print(bold(title))
     while true:
-        for i in indices(options):
+        for i in eachindex(options):
             clearline()
             print(if i == at: cyan("> {options[i]}") else: "  {options[i]}")
         key = read(Key, Keyboard)
-        moveup(size(options))
+        moveup(length(options))
         match key:
             Up: if at > 0: at -= 1
             Down: if at < indicesof(options)[last]: at += 1
@@ -22,10 +22,10 @@ choose(title: Text, options: Array[Text]) -> Int?:
                 at = -1
                 break
             else: pass()
-    movedown(size(options))
+    movedown(length(options))
     showcursor()
     if at < 0: none else: at
-indicesof(xs: Array[Text]) -> Array[Int] = for i in indices(xs): i
+indicesof(xs: Array[Text]) -> Array[Int] = for i in eachindex(xs): i
 
 flowers = ["lily", "rose", "tulip"]
 match choose("Which flower?", flowers):

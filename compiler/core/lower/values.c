@@ -101,7 +101,7 @@ static const Node *bare(const Node *);
 static bool yields(const char *s);
 static bool built_in(const char *s) {
     static const char *const f[] = {"sqrt",  "sin", "cos", "exp", "log", "floor",
-                                    "round", "abs", "min", "max", "pow", "size"};
+                                    "round", "abs", "min", "max", "pow", "length"};
     for (int i = 0; i < 12; i++)
         if (is_same(f[i], s)) return true;
     return false;

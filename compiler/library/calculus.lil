@@ -53,8 +53,8 @@ adapted(f, a: Real, b: Real, tolerance: Real) -> Integral:
     Integral(sum(values), sum(errors))
 # over a box in any number of dimensions; f gets a list. (Genz and Malik, splitting the worst box)
 public integrate(f, from: Array[Real], to: Array[Real], tolerance: Real) -> Integral:
-    n = size(from)
-    check(n == size(to) and n >= 1, "give a start and an end for every dimension")
+    n = length(from)
+    check(n == length(to) and n >= 1, "give a start and an end for every dimension")
     if n == 1: return integrate(x => f([x]), from[0], to[0], tolerance)
     var centers = for i in 0..<n: 0.5 * (from[i] + to[i])
     var halves = for i in 0..<n: 0.5 * (to[i] - from[i])
@@ -91,7 +91,7 @@ type Box:
     error: Real
     way: Int                                  # the dimension in which f bends most
 onebox(f, c: Array[Real], h: Array[Real]) -> Box:
-    n = size(c)
+    n = length(c)
     m = Real(n)
     near = 0.35856858280031809199
     far = 0.94868329805051379960
@@ -122,13 +122,13 @@ onebox(f, c: Array[Real], h: Array[Real]) -> Box:
     seven = volume * ((12824.0 - 9120.0 * m + 400.0 * m * m) / 19683.0 * middle + 980.0 / 6561.0 * s2 + (1820.0 - 400.0 * m) / 19683.0 * s3 + 200.0 / 19683.0 * s4 + 6859.0 / 19683.0 / Real(corners) * s5)
     five = volume * ((729.0 - 950.0 * m + 50.0 * m * m) / 729.0 * middle + 245.0 / 486.0 * s2 + (265.0 - 100.0 * m) / 1458.0 * s3 + 25.0 / 729.0 * s4)
     Box(seven, abs(seven - five), way)
-moved(c: Array[Real], h: Array[Real], d: Int, by: Real) -> Array[Real] = for i in indices(c): if i == d: c[i] + by * h[i] else: c[i]
+moved(c: Array[Real], h: Array[Real], d: Int, by: Real) -> Array[Real] = for i in eachindex(c): if i == d: c[i] + by * h[i] else: c[i]
 side(k: Int, i: Int) -> Bool:
     var x = k
     for _ in 1..i: x /= 2
     x % 2 == 1
 # from values that were measured
-public trapezoid(xs: Array[Real], ys: Array[Real]) = sum(for i in 1..<size(xs): 0.5 * (xs[i] - xs[i - 1]) * (ys[i] + ys[i - 1]))
+public trapezoid(xs: Array[Real], ys: Array[Real]) = sum(for i in 1..<length(xs): 0.5 * (xs[i] - xs[i - 1]) * (ys[i] + ys[i - 1]))
 
 # ---- y' = f(t, y), where y is a list of any kind of number
 public type Path[T]:
@@ -139,14 +139,14 @@ public type StepTooSmall:
 public solveode(f, start: Array[T], from: Real, to: Real) = solveode(f, start, from, to, 1e-8)
 # Dormand and Prince, which chooses its own steps so that each one is right to about `tolerance`
 public solveode(f, start: Array[T], from: Real, to: Real, tolerance: Real) -> Path[T] or StepTooSmall:
-    n = size(start)
+    n = length(start)
     ahead = if to >= from: 1.0 else: -1.0
     var t = from
     var y = copy(start)
     var times: Array[Real] = [from]
     var values = copy(start)
     var k1 = f(t, start)
-    check(size(k1) == n, "f must give as many values as it gets")
+    check(length(k1) == n, "f must give as many values as it gets")
     var h = firststep(start, k1, abs(to - from), tolerance)
     while (to - t) * ahead > 0.0:
         h = min(h, abs(to - t))
@@ -169,10 +169,10 @@ public solveode(f, start: Array[T], from: Real, to: Real, tolerance: Real) -> Pa
             add(times, t)
             for x in z: add(values, x)
         h *= if e == 0.0: 5.0 else: clamp(0.9 * pow(e, -0.2), 0.2, 5.0)
-    Path(copy(times), transpose(grid(copy(values), [n, size(times)])))
+    Path(copy(times), transpose(grid(copy(values), [n, length(times)])))
 stepped(k: Array[T], h: Real) -> Array[T] = for x in k: scaled(x, h)
 firststep(y: Array[T], k: Array[T], span: Real, tolerance: Real) -> Real:
     speed = max(for x in k: weight(x)) + 1e-10
     min(span, 0.1 * pow(tolerance, 0.2) * (1.0 + max(for x in y: weight(x))) / speed)
 # y at the end
-public final(p: Path[T]) -> Array[T] = row(p.values, size(p.times) - 1)
+public final(p: Path[T]) -> Array[T] = p.values[last, ..]

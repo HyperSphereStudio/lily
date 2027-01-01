@@ -52,7 +52,7 @@ def dictionary(r):
             d[k] += v
             src.append(f"d[{lit(k)}] += {v}")
         elif what == 8:
-            src.append("print(size(d), keys(d), values(d))")
+            src.append("print(length(d), keys(d), values(d))")
             out.append(f"{len(d)} {text(list(d))} {text(list(d.values()))}")
         else:
             src.append("for (k, v) in d: print(k, v)")
@@ -79,7 +79,7 @@ def sets(r):
         [
             f"a = set({a})",
             f"b = set({b})",
-            "print(sort(items(a + b)), sort(items(a * b)), sort(items(a - b)), issubset(a * b, a), issubset(a, b), a == b, size(a))",
+            "print(sort(items(a + b)), sort(items(a * b)), sort(items(a - b)), issubset(a * b, a), issubset(a, b), a == b, length(a))",
             "print(items(a))",
         ],
         [
@@ -136,10 +136,10 @@ def counting(r):
         [
             f"w = {W}",
             "print(counts(w))",
-            "print(groupby(size, w))",
-            "print(sortby(size, w), max(w), min(w))",
+            "print(groupby(length, w))",
+            "print(sortby(length, w), max(w), min(w))",
             "print(sort(w))",
-            'print(sort(pairs(w, for x in w: size(x))), "b" < "c")',
+            'print(sort(pairs(w, for x in w: length(x))), "b" < "c")',
         ],
         [
             show(n),

@@ -103,12 +103,12 @@ for name, (low, high) in {**WHOLE, "i8": (-128, 127), "u8": (0, 255)}.items():
         xs, ys = ([R.randint(low, high) for _ in range(n)] for _ in range(2))
         words = [sum((x & (1 << width) - 1) << k * width for k, x in enumerate(xs[i : i + each])) for i in range(0, n, each)]
         source = f"use packed\nxs: Array[{name}] = {xs}\nys: Array[{name}] = {ys}\nvar p = pack(xs)\nprint(p.words)\nprint(p)\n"
-        source += "for i in indices(ys): p[i] = ys[i]\nprint(p, size(p))"
+        source += "for i in eachindex(ys): p[i] = ys[i]\nprint(p, length(p))"
         got, said = run(source, R.choice(["--for=here", "--for=gpu"]))
         if got != [str(words), str(xs), f"{ys} {n}"]:
             good, why = False, (n, got, said)
     check(f"{name}: {each} in every 8 bytes, and all come back", good, why)
-got, why = run("use packed\np = pack([fixed2(0.5), fixed2(-1.0)])\nprint(p, size(p.words))\nprint(p[2])")
+got, why = run("use packed\np = pack([fixed2(0.5), fixed2(-1.0)])\nprint(p, length(p.words))\nprint(p[2])")
 check("a place outside stops, and the free bits are never read", got == ["[0.5, -1.0] 1"] and "outside the packed list" in why, got, why)
 
 for name, top in (("i2", 1), ("i4", 7), ("i8", 127)):
@@ -149,7 +149,7 @@ if shutil.which("gcc"):
         r"""#include "lily.h"
 #include <stdio.h>
 int main(void) {
-    Lily *l = lily_open("public one(x: i4) -> Int = Int(x)\npublic many(xs: Array[u2]) -> Int = size(xs)\npublic give() -> i2 = 1\npublic fine(x: i8) -> Int = Int(x)", "x");
+    Lily *l = lily_open("public one(x: i4) -> Int = Int(x)\npublic many(xs: Array[u2]) -> Int = length(xs)\npublic give() -> i2 = 1\npublic fine(x: i8) -> Int = Int(x)", "x");
     signed char raw[2] = {1, 2};
     LilyValue a = {.i = 1}, b = {.list = {raw, 2}}, r;
     printf("%d%d%d%d\n", lily_call(l, "one", &a, 1, &r), lily_call(l, "many", &b, 1, &r), lily_call(l, "give", NULL, 0, &r), lily_call(l, "fine", &a, 1, &r));

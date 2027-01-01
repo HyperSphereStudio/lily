@@ -9,5 +9,5 @@ year = Array(over: 1..12, of: Int)
 year[12] = 7
 image[row: 3, col: 5] = red
 image[row: 0..<10] |> show
-for i in indices(xs):
+for i in eachindex(xs):
     xs[i] += i

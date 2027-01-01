@@ -1,6 +1,6 @@
 var rows: Array[Array[Int]] = []
 for i in 0..4: add(rows, for j in 0..<i: j * j)
-print(rows, size(rows))
+print(rows, length(rows))
 rows[2][1] = 77
 add(rows[0], 5)
 add(rows, rows[3])

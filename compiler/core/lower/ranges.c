@@ -250,11 +250,12 @@ static void say_last(L *l, const Node *n, Atom xs, int which, int many) {
     const int shape = xs.type && xs.type->kind == T_STRUCT ? field_of(xs.type, "shape") : -1;
     Atom z;
     if (is_list(xs.type)) z = size_of(l, n, xs);
+    else if (many == 1 && in_base(l, xs.type, "Grid")) z = size_of(l, n, get(l, n, xs, field_of(xs.type, "data")));
     else if (shape >= 0 && is_list(xs.type->ftype[shape]) && (many > 1 || field_of(xs.type, "data") >= 0))
         z = op2(l, n, O_LOAD, NULL, INT, get(l, n, xs, shape), coerce(l, n, whole(l, which), INT));
     else {
         l->via = l->g->base;
-        z = call(l, n, "size", &xs, NULL, 1, INT, true);
+        z = call(l, n, "length", &xs, NULL, 1, INT, true);
     }
     z = op2(l, n, O_SUB, z.type, z.type, z, coerce(l, n, whole(l, 1), z.type));
     bind_atom(l, "last", z);

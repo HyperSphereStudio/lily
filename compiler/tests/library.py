@@ -14,7 +14,18 @@ def lit(a):
         if np.iscomplexobj(a):
             return f"Complex({float(a.real)!r}, {float(a.imag)!r})"
         return repr(a.item())
-    return "[" + ", ".join(lit(x) for x in a) + "]"
+    if a.ndim == 1:
+        return "[" + ", ".join(lit(x) for x in a) + "]"
+    if a.ndim == 2:  # a column of one needs ;; to be a grid, and a minus is no subtraction here
+        return "[" + "; ".join(" ".join(lit(x) for x in row) for row in a) + (";;]" if a.shape[1] == 1 else "]")
+    parts = [lit(a[..., k]) for k in range(a.shape[-1])]
+    return "[" + (";" * a.ndim).join(parts) + (";" * a.ndim if len(parts) == 1 else "") + "]"
+
+
+def shown(a):
+    """The values in the order in which a grid is printed: page after page, and each row by row."""
+    a = np.asarray(a)
+    return a.ravel() if a.ndim < 3 else a.transpose(*range(a.ndim - 1, 1, -1), 0, 1).ravel()
 
 
 def numbers(s):
@@ -33,21 +44,21 @@ def cases():
     f = lambda *s: R.normal(size=s)
     z = lambda *s: f(*s) + 1j * f(*s)
     out = []
-    C = lambda name, code, want, tol=1e-9: out.append((name, code, np.asarray(want).ravel(), tol))
+    C = lambda name, code, want, tol=1e-9: out.append((name, code, shown(want), tol))
     for n in (1, 2, 5, 9):
         for make in (f, z):
             a, b, B = make(n, n), make(n), make(n, 3)
             k = "complex" if make is z else "real"
             C(f"solve {k} {n}", f"print(solve({lit(a)}, {lit(b)}) catch [])", np.linalg.solve(a, b)) if n > 1 else None
             C(f"solve many {k} {n}", f"q = {lit(B)}\nprint(solve({lit(a)}, q) catch q)", np.linalg.solve(a, B))
-            C(f"inverse {k} {n}", f"q = {lit(a)}\nprint(inverse(q) catch q)", np.linalg.inv(a))
-            C(f"determinant {k} {n}", f"print(determinant({lit(a)}))", np.linalg.det(a))
-            C(f"matrix_exp {k} {n}", f"print(exponential({lit(a)}))", linalg.expm(a), 1e-8)
+            C(f"inverse {k} {n}", f"q = {lit(a)}\nprint(inv(q) catch q)", np.linalg.inv(a))
+            C(f"determinant {k} {n}", f"print(det({lit(a)}))", np.linalg.det(a))
+            C(f"matrix_exp {k} {n}", f"print(expm({lit(a)}))", linalg.expm(a), 1e-8)
             C(f"norm {k} {n}", f"print(norm({lit(b)}), norm({lit(b)}, 3.0))", [np.linalg.norm(b), np.linalg.norm(b, 3)])
             t = make(n + 3, n)
             C(
                 f"qr {k} {n}",
-                f"q = {lit(t)}\nf = qr(q)\nprint(norm(f.q * f.r - q) + norm(adjoint(f.q) * f.q - identity({n + 3}, q[0, 0])) + norm(lower(f.r) - map((x, y) => x * y, f.r, build({n + 3}, {n}, (i, j) => if i == j: one(q[0, 0]) else: zero(q[0, 0])))))",
+                f"q = {lit(t)}\nf = qr(q)\nprint(norm(f.q * f.r - q) + norm(f.q' * f.q - identity({n + 3}, q[0, 0])) + norm(tril(f.r) - map((x, y) => x * y, f.r, build({n + 3}, {n}, (i, j) => if i == j: one(q[0, 0]) else: zero(q[0, 0])))))",
                 [0.0],
                 1e-12,
             )
@@ -63,7 +74,7 @@ def cases():
             w = np.linalg.eigvals(a)
             C(
                 f"eigen {k} {n}",
-                f"q = map(x => complex(x), {lit(a)})\ne = eigen(q)\nprint(norm(q * e.vectors - map((v, l) => v * l, e.vectors, grid(e.values, [1, size(e.values)]))), sum(e.values), product(e.values))",
+                f"q = map(x => complex(x), {lit(a)})\ne = eigen(q)\nprint(norm(q * e.vectors - map((v, l) => v * l, e.vectors, transpose(e.values))), sum(e.values), product(e.values))",
                 [0, w.sum(), w.prod()],
                 1e-8,
             )
@@ -72,7 +83,7 @@ def cases():
         w, v = np.linalg.eigh(s)
         C(
             f"symmetric eigenvalues {n}",
-            f"q = {lit(s)}\ne = eigensymmetric(q)\nprint(e.values, norm(q * e.vectors - map((v, l) => v * l, e.vectors, grid(e.values, [1, size(e.values)]))), norm(transpose(e.vectors) * e.vectors - identity({n})))",
+            f"q = {lit(s)}\ne = eigensymmetric(q)\nprint(e.values, norm(q * e.vectors - map((v, l) => v * l, e.vectors, transpose(e.values))), norm(transpose(e.vectors) * e.vectors - identity({n})))",
             [*w, 0, 0],
             1e-10,
         )
@@ -80,22 +91,22 @@ def cases():
             a = f(n, m)
             C(
                 f"svd {n} x {m}",
-                f"q = {lit(a)}\nf = svd(q)\nprint(f.values, norm(f.u * diagonal(f.values) * transpose(f.v) - q), rank(q), condition(q))",
+                f"q = {lit(a)}\nf = svd(q)\nprint(f.values, norm(f.u * diagm(f.values) * f.v' - q), rank(q), cond(q))",
                 [*np.linalg.svd(a, compute_uv=False), 0, np.linalg.matrix_rank(a), np.linalg.cond(a)],
                 1e-9,
             )
-            C(f"pseudo inverse {n} x {m}", f"print(pseudoinverse({lit(a)}))", np.linalg.pinv(a))
+            C(f"pseudo inverse {n} x {m}", f"print(pinv({lit(a)}))", np.linalg.pinv(a))
     a = np.outer(f(4), f(4)) + np.outer(f(4), f(4))
     C(
         "svd of rank 2",
-        f"q = {lit(a)}\nf = svd(q)\nprint(rank(q), norm(f.u * diagonal(f.values) * transpose(f.v) - q), norm(transpose(f.u) * f.u - identity(4)))",
+        f"q = {lit(a)}\nf = svd(q)\nprint(rank(q), norm(f.u * diagm(f.values) * f.v' - q), norm(transpose(f.u) * f.u - identity(4)))",
         [2, 0, 0],
         1e-10,
     )
-    C("pseudo inverse of rank 2", f"print(pseudoinverse({lit(a)}))", np.linalg.pinv(a, rcond=1e-12), 1e-6)
+    C("pseudo inverse of rank 2", f"print(pinv({lit(a)}))", np.linalg.pinv(a, rcond=1e-12), 1e-6)
     C(
         "eigenvalues of a defective grid",
-        "print(sum(map(v => abs(v - Complex(2.0, 0.0)), eigenvalues([[2.0, 1.0, 0.0], [0.0, 2.0, 1.0], [0.0, 0.0, 2.0]]))))",
+        "print(sum(map(v => abs(v - Complex(2.0, 0.0)), eigvals([2.0 1.0 0.0; 0.0 2.0 1.0; 0.0 0.0 2.0]))))",
         [0.0],
         1e-4,
     )
@@ -105,22 +116,22 @@ def cases():
     q = f(4, 5, 2)
     C(
         "broadcast",
-        f"print(map((x, y) => x * y, {lit(a)}, {lit(b)}))",
+        f"print({lit(a)} .* {lit(b)})",
         a * b.reshape(b.shape + (1,) * (a.ndim - b.ndim)),
     )
-    C("permute", f"print(permute({lit(p)}, [2, 0, 3, 1]))", p.transpose(2, 0, 3, 1))
+    C("permutedims", f"print(permutedims({lit(p)}, [2, 0, 3, 1]))", p.transpose(2, 0, 3, 1))
     C("contract", f"print(contract({lit(p)}, {lit(q)}, [2, 3], [0, 2]))", np.tensordot(p, q, ([2, 3], [0, 2])))
     for d in range(3):
         C(
             f"sum along {d}",
-            f"q = {lit(a)}\nprint(sum(q, {d}), max(q, {d}), collapse(median, q, {d}), eachline(runningsum, q, {d}), reverse(q, {d}), roll(q, {d}, 3), selectdim(q, {d}, 1))",
+            f"q = {lit(a)}\nprint(sum(q, dims: {d}), max(q, {d}), mapslices(median, q, {d}), cumsum(q, {d}), reverse(q, {d}), circshift(q, 3, {d}), selectdim(q, {d}, 1))",
             np.concatenate(
                 [
-                    x.ravel()
+                    shown(x)
                     for x in (
-                        a.sum(d),
-                        a.max(d),
-                        np.median(a, d),
+                        a.sum(d, keepdims=True),
+                        a.max(d, keepdims=True),
+                        np.median(a, d, keepdims=True),
                         a.cumsum(d),
                         np.flip(a, d),
                         np.roll(a, 3, d),
@@ -130,11 +141,11 @@ def cases():
             ),
         )
     C(
-        "tile and join",
-        f"q = {lit(a)}\nprint(tile(q, [2, 1, 3]), join(q, q, 1), slice(q, [1, 0, 1], [3, 2, 2]))",
-        np.concatenate([x.ravel() for x in (np.tile(a, (2, 1, 3)), np.concatenate([a, a], 1), a[1:3, 0:2, 1:2])]),
+        "repeat and cat",
+        f"q = {lit(a)}\nprint(repeat(q, [2, 1, 3]), cat(q, q, 1), q[1..2, 0..1, 1..1])",
+        np.concatenate([shown(x) for x in (np.tile(a, (2, 1, 3)), np.concatenate([a, a], 1), a[1:3, 0:2, 1:2])]),
     )
-    C("kronecker", f"print(kronecker({lit(a[0])}, {lit(b)}))", np.kron(a[0], b))
+    C("kronecker", f"print(kron({lit(a[0])}, {lit(b)}))", np.kron(a[0], b))
     # statistics
     for n in (2, 5, 40):
         x, y = f(n) * 3 + 1, f(n)
@@ -227,7 +238,7 @@ def cases():
     C(
         "fft in 3 dimensions",
         f"x = {lit(x)}\ny = fft(x)\nprint(y, inversefft(y))",
-        [*np.fft.fftn(x).ravel(), *x.ravel()],
+        [*shown(np.fft.fftn(x)), *shown(x)],
     )
     a, b = f(50), f(60)
     C("convolve", f"print(convolve({lit(a)}, {lit(b)}))", np.convolve(a, b))
@@ -341,7 +352,7 @@ def cases():
     # exact numbers
     C(
         "fractions",
-        "h = build(6, 6, (i, j) => fraction(1, i + j + 1))\nprint(sum(map(x => Real(x), inverse(h) catch h)), size(filter(x => x == fraction(1), (inverse(h) catch h) * h)))",
+        "h = build(6, 6, (i, j) => fraction(1, i + j + 1))\nprint(sum(map(x => Real(x), inv(h) catch h)), length(filter(x => x == fraction(1), (inv(h) catch h) * h)))",
         [36.0, 6],
     )
     return out

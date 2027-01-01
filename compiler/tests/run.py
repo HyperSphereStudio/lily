@@ -20,12 +20,12 @@ import time
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 SETS = {
-    "quick": "samples stops messages small ranges operators broadcast partial docs",
-    "language": "proofs conversation random_programs samples contexts stops messages parallel storage ranges operators broadcast partial docs",
-    "numbers": "models random_programs maths small ranges operators broadcast samples",
+    "quick": "samples stops messages small ranges grids operators broadcast partial docs",
+    "language": "proofs conversation random_programs samples contexts stops messages parallel storage ranges grids operators broadcast partial docs",
+    "numbers": "models random_programs maths small ranges grids operators broadcast samples",
     "machines": "ffi system foreign maths modules parallel contexts targets definitions",
     "safety": "damaged security random_programs stops storage",
-    "full": "models ffi damaged security system foreign random_programs conversation maths samples proofs stops modules small parallel contexts ranges messages targets operators broadcast storage partial definitions docs",
+    "full": "models ffi damaged security system foreign random_programs conversation maths samples proofs stops modules small parallel contexts ranges grids messages targets operators broadcast storage partial definitions docs",
 }  # the slow ones first, so that none of them is left over at the end
 
 

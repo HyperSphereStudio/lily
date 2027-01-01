@@ -17,7 +17,7 @@ area(s: Shape) = match s:
     Nothing: 0.0
 value() = sum(for i in shop: area(i.shape))
 print(value(), shop)
-longest() = size(shop[0].tags[1])
+longest() = length(shop[0].tags[1])
 print(longest(), @step(1, 8), @(2.0 ^ 0.5))
 var mine = copy(table)
 mine[0] = 7

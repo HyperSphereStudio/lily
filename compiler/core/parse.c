@@ -281,8 +281,8 @@ static Node *stmt_inner(P *p) {
         if (order && b) node_add(ly, marks, STR("extend"));
         return node_new(ly, N_DEFINE, t->line, t->col, 5, marks, e, ret, w, b);
     }
-    static const char *const sets[] = {"=", "+=", "-=", "*=", "/="};
-    for (int i = 0; i < 5; i++)
+    static const char *const sets[] = {"=", "+=", "-=", "*=", "/=", ".=", ".+=", ".-=", ".*=", "./="};
+    for (int i = 0; i < 10; i++)
         if (take(p, sets[i])) return N4(N_ASSIGN, marks, STR(sets[i]), e, value(p));
     if (marks->n)
         ly_fail(ly, t->line, t->col, "'%s' goes in front of a definition, and I don't see one here",
@@ -467,6 +467,7 @@ static Node *postfix(P *p) {
             p->i += 2;
             e = N2(N_EACH, e, args(p, ")"));
         } else if (take(p, "?")) e = N1(N_MAYBE, e);
+        else if (take(p, "'")) e = N2(N_CALL, N1(N_NAME, STR("adjoint")), N1(N_LIST, e)); /* a' */
         else break;
     }
     return e;
@@ -501,6 +502,52 @@ static Node *loop(P *p, const Tok *t, NodeKind k) {
 static bool soft_word(P *p) {
     return soft(p, "by") || soft(p, "on") || soft(p, "any") || soft(p, "all") || soft(p, "with") || soft(p, "library") ||
            soft(p, "parallel") || soft(p, "trusted") || soft(p, "true") || soft(p, "false");
+}
+/* [1 2; 3 4;;; 5 6; 7 8]. What a space joins lies side by side, in dimension 1; a ';' or a new line goes on below, in dimension 0; and
+   more of them count further dimensions: ';;' is 1 again, ';;;' is 2. The more ';', the later they join. */
+enum { SPACE = 0 };
+static Node *joined(P *p, const Tok *t, const Node *parts, const int *by, int from, int to, bool open) { /* by[i] stands behind part i */
+    int most = -1;
+    for (int i = from; i < to - !open; i++)
+        if (by[i] > most) most = by[i];
+    if (most < 0) return parts->kid[from];
+    Node *all = N0(N_LIST);
+    for (int i = from, start = from; i < to; i++)
+        if (i == to - 1 || by[i] == most) {
+            node_add(p->ly, all, joined(p, t, parts, by, start, i + 1, i == to - 1 && open && by[i] != most));
+            start = i + 1;
+        }
+    return N2(N_GRID, STR(arena_fmt(p->ly->arena, "%d", most == SPACE ? 1 : most - 1)), all);
+}
+static Node *bracket(P *p, const Tok *t) {
+    int k = p->i, deep = 0;
+    bool grid = false;
+    for (; deep >= 0 && p->t[k].kind != K_EOF; k++) { /* the lexer has seen that this is closed */
+        const Tok *w = &p->t[k];
+        if (!deep && (w->kind == K_GAP || w->kind == K_ROW || (w->kind == K_OP && *w->text == ';'))) {
+            grid = true;
+            break;
+        }
+        if (w->kind == K_OP && w->n == 1) deep += strchr("([", *w->text) ? 1 : strchr(")]", *w->text) ? -1 : 0;
+    }
+    if (!grid) return N1(N_ARRAY, args(p, "]"));
+    Node *parts = N0(N_LIST);
+    int *by = NULL, nby = 0, cby = 0;
+    bool open = false;
+    for (;;) {
+        node_add(p->ly, parts, expr(p));
+        const Tok *w = cur(p);
+        open = false;
+        if (take(p, "]")) break;
+        if (w->kind != K_GAP && w->kind != K_ROW && !(w->kind == K_OP && *w->text == ';')) need(p, "]");
+        p->i++;
+        PUSH(p->ly->arena, by, nby, cby, w->kind == K_GAP ? SPACE : w->kind == K_ROW ? 1 : w->n);
+        if (nby > 1 && w->n > 32) FAIL(p, "a grid has at most 32 dimensions");
+        open = true;
+        if (w->kind == K_OP && take(p, "]")) break;
+    }
+    PUSH(p->ly->arena, by, nby, cby, -1);
+    return joined(p, t, parts, by, 0, parts->n, open);
 }
 static Node *primary(P *p) {
     Tok *t = cur(p);
@@ -574,7 +621,7 @@ static Node *primary(P *p) {
         if (take(p, "=>")) return lambda(p, t, xs);
         return xs->n == 1 && !comma && xs->kid[0]->kind != N_OPERATOR ? xs->kid[0] : N1(N_TUPLE, xs);
     }
-    if (take(p, "[")) return N1(N_ARRAY, args(p, "]"));
+    if (take(p, "[")) return bracket(p, t);
     if (take(p, "for")) {
         bool named = ahead(p, 1)->kind == K_NAME || is(ahead(p, 1), "("), all = named && soft(p, "all");
         if (all) p->i++;

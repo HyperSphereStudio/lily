@@ -34,12 +34,12 @@ type Hand:
     cards: Array[Int]
 extend items(h: Hand) = h.cards
 h = Hand([3, 1, 2])
-print(sum(h), sort(h), max(h), map(x => x + 1, h), size(h), filter(x => x > 1, h), contains(h, 3))
+print(sum(h), sort(h), max(h), map(x => x + 1, h), length(h), filter(x => x > 1, h), contains(h, 3))
 type Ring:
     xs: Array[Int]
-extend at(r: Ring, i: Int) = r.xs[i % size(r.xs)]
+extend at(r: Ring, i: Int) = r.xs[i % length(r.xs)]
 extend items(r: Ring) = r.xs
-extend put(r: var Ring, i: Int, x: Int): r.xs[i % size(r.xs)] = x
+extend put(r: var Ring, i: Int, x: Int): r.xs[i % length(r.xs)] = x
 var r = Ring([1, 2, 3])
 r[4] = 9
 print(r[4], r[last], r, sum(r))

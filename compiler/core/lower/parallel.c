@@ -92,7 +92,7 @@ static Atom at_once(L *l, const Node *n, Type *want) {
             if (!zip && !range) v[k] = gone_through(l, over, v[k]);
             name[k] = symbol(l->ly, arena_fmt(l->ly->arena, "parallel_list_%d", i + 1));
             l->via = l->g->base;
-            Atom size = range ? call(l, over, "size", &v[k], NULL, 1, INT, true) : size_of(l, over, v[k]);
+            Atom size = range ? call(l, over, "length", &v[k], NULL, 1, INT, true) : size_of(l, over, v[k]);
             if (!i) end = size;
             else act(l, over, I_CHECK, "zip needs arrays of the same length", 1, op2(l, over, O_EQ, size.type, FLAG, end, size));
             const Node *to = zip ? nm->kid[0]->kid[i] : nm; /* x = parallel_list_1[parallel_place] */

@@ -54,13 +54,13 @@ library kernel32:
 # nobody can check that so many bytes are really there, so ask only for what the library promised
 extend read(as: Type[Array[u8]], from: Address, n: Int) -> Array[u8] or BadBytes:
     if n < 0: return BadBytes("there cannot be {n} bytes")
-    var raw = filled(n, u8(0))
+    var raw = fill(u8(0), n)
     if n > 0: c.memcpy(var raw, from, u64(n))
     raw
 # what lies at an address: read(Point, a), or many of them: read(Array[Point], a, 10). And write(p, a) puts it there
 extend read(as: Type[T], from: Address) -> T or BadBytes = read(T, try read(Array[u8], from, sizeof(T)))
 extend read(as: Type[Array[T]], from: Address, n: Int) -> Array[T] or BadBytes = read(Array[T], try read(Array[u8], from, n * sizeof(T)))
-extend write(raw: Array[u8], to: Address): if size(raw) > 0: cout.memcpy(to, raw, u64(size(raw)))
+extend write(raw: Array[u8], to: Address): if length(raw) > 0: cout.memcpy(to, raw, u64(length(raw)))
 extend write(x: T, to: Address): write(bytes(x), to)
 public memory(n: Int) -> Address = c.calloc(u64(max(n, 1)), 1)           # filled with zeros; give it back with free
 public free(a: Address) -> nothing = c.free(a)
@@ -68,26 +68,26 @@ public free(a: Address) -> nothing = c.free(a)
 # a text inside a struct: char name[16] with a zero at its end, and back
 public withzero(t: Text, room: Int) -> Array[u8]:
     raw = bytes(t)
-    check(size(raw) < room, "'{t}' needs {size(raw) + 1} bytes with the zero at its end, and there is room for {room}")
-    for i in 0..<room: if i < size(raw): raw[i] else: u8(0)
+    check(length(raw) < room, "'{t}' needs {length(raw) + 1} bytes with the zero at its end, and there is room for {room}")
+    for i in 0..<room: if i < length(raw): raw[i] else: u8(0)
 # what is no UTF-8 in it shows as the letter U+FFFD
-public untilzero(raw: Array[u8]) -> Text = Text.words(raw[0..<(find(b => b == 0, raw) catch size(raw))])
+public untilzero(raw: Array[u8]) -> Text = Text.words(raw[0..<(find(b => b == 0, raw) catch length(raw))])
 
 public lasterror() -> Int = read(Int, host(4)) catch 0       # what the system said about the last call of another library
 public whynot() -> Text:                       # the same in words
     code = lasterror()
     if context.system != "windows": return c.strerror(i32(code))
-    var said = filled(400, u16(0))
+    var said = fill(u16(0), 400)
     kernel32.FormatMessageW(0x1200, nowhere, u32(code), 0, var said, 400, nowhere)
     trim(read(Text, said))
 
 # ---- letters as numbers. Windows wants its texts in units of 16 bits, with a zero at the end
 public point(l: Text) -> Int:                   # the number of a letter in Unicode
     raw = bytes(l)
-    if size(raw) == 0: return 0
+    if length(raw) == 0: return 0
     a = Int(raw[0])
     var c = if a < 128: a else if a < 224: a - 192 else if a < 240: a - 224 else: a - 240
-    for i in 1..<size(raw): c = c * 64 + Int(raw[i]) - 128
+    for i in 1..<length(raw): c = c * 64 + Int(raw[i]) - 128
     c
 public letter(c: Int) -> Text:                  # and the letter of a number
     if c < 128: Text.words([u8(c)])
@@ -108,8 +108,8 @@ public ishigh(unit: u16) = unit >= 55296 and unit < 56320           # the first 
 public read(as: Type[Text], units: Array[u16]) -> Text:    # up to the zero, if there is one
     var found: Array[Text] = []
     var i = 0
-    while i < size(units) and units[i] != 0:
-        if ishigh(units[i]) and i + 1 < size(units):
+    while i < length(units) and units[i] != 0:
+        if ishigh(units[i]) and i + 1 < length(units):
             add(found, letter(65536 + (Int(units[i]) - 55296) * 1024 + Int(units[i + 1]) - 56320))
             i += 2
         else:

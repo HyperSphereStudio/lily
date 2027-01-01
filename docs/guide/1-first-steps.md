@@ -264,7 +264,7 @@ If a loop never ends, press Ctrl and C together. Nothing breaks.
 ```
 fruits = ["apple", "banana", "cherry"]
 print(fruits)
-print(size(fruits))
+print(length(fruits))
 for fruit in fruits:
     print("I like {fruit}")
 ```

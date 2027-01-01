@@ -6,7 +6,7 @@ type Layer:
     rows: Array[Quantized[i4]]
     shift: Array[Real]
 layer(rows: Array[Array[Real]], shift: Array[Real]) = Layer(for row in rows: quantize(i4, row), shift)
-through(l: Layer, x: Array[Real]) = for i in indices(l.rows): dot(l.rows[i], x) + l.shift[i]
+through(l: Layer, x: Array[Real]) = for i in eachindex(l.rows): dot(l.rows[i], x) + l.shift[i]
 ramp(xs: Array[Real]) = for x in xs: max(x, 0.0)
 
 first = layer([[0.5, 0.5], [0.5, 0.5]], [0.0, -0.5])
@@ -19,10 +19,10 @@ for a in [0.0, 1.0]: for b in [0.0, 1.0]:
 weights = for i in 0..<64: sin(0.1 * Real(i))
 q4 = quantize(i4, weights)
 q2 = quantize(i2, weights)
-off(xs: Array[Real]) = max(for i in indices(xs): abs(xs[i] - weights[i]))
-print("as Real: {8 * size(weights)} bytes")
-print("as i4:   {8 * size(q4.values.words)} bytes, off by at most {round(off(items(q4)), digits: 3)}")
-print("as i2:   {8 * size(q2.values.words)} bytes, off by at most {round(off(items(q2)), digits: 3)}")
+off(xs: Array[Real]) = max(for i in eachindex(xs): abs(xs[i] - weights[i]))
+print("as Real: {8 * length(weights)} bytes")
+print("as i4:   {8 * length(q4.values.words)} bytes, off by at most {round(off(items(q4)), digits: 3)}")
+print("as i2:   {8 * length(q2.values.words)} bytes, off by at most {round(off(items(q2)), digits: 3)}")
 
 # numbers with a fixed dot need no scale and no real numbers. Sums are exact until they are made small again
 w = [fixed4(0.5), fixed4(-0.25), fixed4(0.875)]

@@ -12,7 +12,7 @@ A name is read a hundred times for every time it is written. This page says how 
 |---|---|---|
 | a type | a value | `read_int(text)` → `read(Int, text)` |
 | a thing that is handled | the type of the value | `remove_file(name)` → `remove(File(name))` |
-| a way of doing it | a named value | `sum_columns(g)` → `sum(g, along: 1)` |
+| a way of doing it | a named value | `sum_columns(g)` → `sum(g, dims: 0)` |
 | a second job | a second function | `sort_and_print(xs)` → `print(sort(xs))` |
 
 **2. Are two words needed?** Then write them together, in small letters: `startswith`, `sortby`, `hostname`.
@@ -44,7 +44,7 @@ Whether a function changes something is **not** part of its name. Julia adds a `
 
 ## Whole words
 
-Write `position`, not `pos`. What everyone in a field says stays as it is, though, because there the short form *is* the word: `fft`, `svd`, `gcd`, `sin`, `argmax`. The same goes for established terms: `leastsquares`, `standarderror`.
+Write `position`, not `pos`. What everyone in a field says stays as it is, though, because there the short form *is* the word: `fft`, `svd`, `gcd`, `sin`, `argmax`. Matrices keep the names they have in Julia, such as `inv`, `det` and `permutedims`, so that nobody has to learn them twice. The same goes for established terms: `leastsquares`, `standarderror`.
 
 Say units with a type or in the description, not in the name: `sleep(0.5)` takes seconds, as everything in `os` does.
 

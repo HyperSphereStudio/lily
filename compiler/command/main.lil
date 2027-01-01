@@ -12,8 +12,8 @@ extras() -> Array[Extra] = for l in filter(x => x != "", split(host(5), "\n")): 
 extra(words: Array[Text]) -> Extra = Extra(words[0], words[1], words[2])
 added() -> Text:                                # what they say about themselves, for help
     found = extras()
-    if size(found) == 0: return ""
-    "from modules:\n" + join(for e in found: "  lily {e.command} FILE{repeated(" ", max(1, 9 - size(e.command)))}{e.about}\n", "") + "\n"
+    if length(found) == 0: return ""
+    "from modules:\n" + join(for e in found: "  lily {e.command} FILE{repeat(" ", max(1, 9 - length(e.command)))}{e.about}\n", "") + "\n"
 knownmodules = [Extra("export", "export-c", "writing C for other programs to call")]      # known, but not in here
 
 help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nEach of them can act as if it were on another machine: lily check FILE --for=gpu,msp430\n\nYour first program can be one line:  print(\"hello\")\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
@@ -25,10 +25,10 @@ refuse(why: Text) -> Int:
     2
 ask(work: Text, name: Text, program: Text) -> Text = host(0, "{work}\n{name}\n{program}")
 afterletter(t: Text) -> Text:
-    at = find(b => b == 10, bytes(t)) catch size(bytes(t)) - 1
-    Text.words(slice(bytes(t), at + 1, size(bytes(t))))
-reason(t: Text) -> Text = Text.words(slice(bytes(t), 1, size(bytes(t))))
-endless(t: Text) -> Text = if endswith(t, "\n"): Text.words(slice(bytes(t), 0, size(bytes(t)) - 1)) else: t
+    at = find(b => b == 10, bytes(t)) catch length(bytes(t)) - 1
+    Text.words(slice(bytes(t), at + 1, length(bytes(t))))
+reason(t: Text) -> Text = Text.words(slice(bytes(t), 1, length(bytes(t))))
+endless(t: Text) -> Text = if endswith(t, "\n"): Text.words(slice(bytes(t), 0, length(bytes(t)) - 1)) else: t
 tell(t: Text): if t != "": warn(endless(t))
 showanswer(t: Text): if t != "": print(endless(t))
 
@@ -50,7 +50,7 @@ tree(names: Array[Text]) -> Int:
             program:
                 got = ask("tree", name, program)
                 if startswith(got, "F"): print(afterletter(got))
-                else if size(names) == 1:
+                else if length(names) == 1:
                     tell(afterletter(got))
                     return 1
                 else: print("ERR {reason(lines(got)[0])}")
@@ -88,7 +88,7 @@ workon(what: Text, name: Text, machines: Text) -> Int:
 trust(words: Array[Text]) -> Int:
     var allow: Array[Text] = []
     var version = "unnamed"
-    for w in slice(words, 3, size(words)):
+    for w in slice(words, 3, length(words)):
         power = replace(w, "--allow=", "")
         if startswith(w, "--allow=") and contains(["print", "terminal", "files", "foreign"], power): add(allow, power)
         else if startswith(w, "--version="): version = replace(w, "--version=", "")
@@ -106,9 +106,9 @@ nothere(what: Text) -> Int:
     else: refuse("I don't know '{what}'; lily help lists what I can do")
 
 lily(words: Array[Text]) -> Int:
-    if size(words) == 0: return ownpart("repl")
+    if length(words) == 0: return ownpart("repl")
     what = words[0]
-    var n = size(words)
+    var n = length(words)
     if what == "help" or what == "--help" or what == "-h":
         print(help())
         return 0

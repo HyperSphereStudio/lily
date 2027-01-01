@@ -161,11 +161,11 @@ typedef struct Data {
     X(FROM, "from")         /* from one kind of number to another: f64.from_i32(n) */ \
     /* parts of values */ \
     X(LOAD, "load")         /* one element of a list: xs[i] */ \
-    X(SIZE, "size") \
+    X(SIZE, "length") \
     X(GET, "get")           /* a field, along path */ \
     X(MAKE, "make")         /* a struct from its fields */ \
     X(LIST, "list")         /* [a, b, c] */ \
-    X(FILL, "filled")       /* n times the same value */ \
+    X(FILL, "fill")         /* n times the same value */ \
     X(ROOM, "room")         /* an empty list that can grow */ \
     X(CLONE, "copy")        /* with lists of its own */ \
     X(EITHER, "either")     /* a value as one of the things a choice can be; slot says which */ \

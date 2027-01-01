@@ -8,7 +8,7 @@ static const char *const words[] = {"type",    "concept", "claim",  "use",    "w
                                     "public",  "open",    "extend", "proven", "var",    "try",   "catch",
                                     "finally", "and",     "or",     "not",    "quote",  "context"};
 static const char *const ops[] = {
-    "...", "..<", "..", ".==", ".!=", ".<=", ".>=", ".<", ".>", ".%", "|>", "=>", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".*", "./", ".+", ".-", ".^"};
+    ".+=", ".-=", ".*=", "./=", "...", "..<", "..", ".==", ".=", ".!=", ".<=", ".>=", ".<", ".>", ".%", "|>", "=>", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".*", "./", ".+", ".-", ".^"};
 
 typedef struct {
     Ly *ly;
@@ -163,21 +163,40 @@ void ly_know_words(Ly *ly) {
                                             {"==", "!=", "<", "<=", ">", ">=", "in", ".==", ".!=", ".<", ".<=", ".>", ".>="},
                                             {"..", "..<"},
                                             {"+", "-", ".+", ".-"},
-                                            {"*", "/", "%", ".*", "./", ".%"}};
+                                            {"*", "/", "%", ".*", "./", ".%", "\\"}};
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) symbol_entry(ly, words[i], strlen(words[i]))->word = true;
     for (size_t i = 0; i < sizeof levels / sizeof *levels; i++)
         for (int k = 0; k < 16 && levels[i][k]; k++)
             symbol_entry(ly, levels[i][k], strlen(levels[i][k]))->level = (char)(i + 1);
+}
+/* Can a value end with this word, and can one begin with it? That decides what a space means inside of [1 -2]: these are two values,
+   while [1 - 2] and [1-2] are one. */
+static bool ends_value(const Lexer *x) {
+    if (!x->n) return false;
+    const Tok *t = &x->out[x->n - 1];
+    if (t->kind == K_WORD) return x->n > 1 && x->out[x->n - 2].kind == K_OP && is_same(x->out[x->n - 2].text, symbol(x->ly, "."));
+    if (t->kind == K_NAME) return strcmp(t->text, "by") != 0;
+    return t->kind == K_NUM || t->kind == K_STR || (t->kind == K_OP && t->n == 1 && strchr(")]?'", *t->text));
+}
+static bool starts_value(const Lexer *x, TokKind kind, const char *text, size_t n) {
+    static const char *const first[] = {"not", "try", "if", "for", "match"};
+    if (kind == K_WORD)
+        for (int i = 0; i < 5; i++)
+            if (!strcmp(first[i], text)) return true;
+    if (kind == K_NAME) return strcmp(text, "by") != 0;
+    if (kind != K_OP) return kind == K_NUM || kind == K_STR;
+    return n == 1 && (strchr("([$@", *text) || (*text == '-' && peek(x, 1) > ' '));
 }
 Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
     Lexer L = {.ly = ly, .s = src, .len = len, .line = first_line}, *x = &L;
     int *level = NULL, nl = 0, cl = 0, indent = 0;
     struct Open {
         char c;
-        int line, col;
+        int line, col, first;       /* first: the first token inside */
+        bool values, commas, gaps;  /* values: this is [1, 2] or [1 2; 3 4] and no index */
     } *open = NULL;
     int no = 0, co = 0;
-    bool fresh = true;
+    bool fresh = true, spaced = false;
     if (len > INT32_MAX / 2) ly_fail(ly, 1, 0, "this file is larger than I can take in; splitting it will help");
     check_text(ly, src, len, first_line);
     if (!ly->symbols) ly_know_words(ly);
@@ -195,6 +214,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
                 indent = (int)n;
             }
             x->at += n;
+            spaced = true;
             continue;
         }
         if (c == '#') {
@@ -241,8 +261,11 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
                 size_t k = strlen(ops[i]);
                 if (x->at + k <= len && !memcmp(src + x->at, ops[i], k)) n = k;
             }
+            if (c == ';' && no && open[no - 1].values) /* [1 2; 3 4;;; 5 6; 7 8] */
+                for (n = 1; peek(x, n) == ';'; n++) {}
+            if (c == '\'' && !spaced && !fresh && ends_value(x)) n = 1; /* a' */
             if (!n) {
-                if (!strchr("-+*/%^<>=.,:()[]@$?", c))
+                if (!strchr("-+*/%^<>=.,:()[]@$?\\", c))
                     ly_fail(ly, x->line, col,
                             c == '&'    ? "here it's written 'and', not '&&'"
                             : c == '|'  ? "here it's written 'or', not '||'"
@@ -280,15 +303,34 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
             }
         } else if (fresh && !x->n && indent)
             ly_fail(ly, x->line, col, "the first line starts at the left edge, without spaces");
-        fresh = false;
+        struct Open *in = no ? &open[no - 1] : NULL;
+        const bool value_before = ends_value(x);
+        bool gap = in && in->values && (spaced || fresh) && value_before && starts_value(x, kind, text, n);
+        if (gap) {
+            push(x, fresh ? K_ROW : K_GAP, fresh ? "the next row" : "a space", col, 0, 0);
+            in->gaps = true;
+        }
+        if (in && in->values && c == ',') in->commas = true;
+        if (in && in->values && in->commas && c == ';')
+            ly_fail(ly, x->line, col, "a list has commas, as in [1, 2], and a matrix has spaces and ';', as in [1 2; 3 4]; here are both");
+        fresh = spaced = false;
         if (kind == K_OP && n == 1 && strchr("([", c)) {
-            struct Open o = {(char)c, x->line, col};
+            struct Open o = {(char)c, x->line, col, x->n + 1, c == '[' && (gap || !value_before), false, false};
             PUSH(ly->arena, open, no, co, o);
         } else if (kind == K_OP && n == 1 && strchr(")]", c)) {
             if (!no) ly_fail(ly, x->line, col, "this '%c' has nothing to close; is there one too many?", c);
             struct Open o = open[--no];
             if (o.c != (c == ')' ? '(' : '['))
                 ly_fail(ly, x->line, col, "this '%c' cannot close the '%c' opened on line %d", c, o.c, o.line);
+            if (o.commas && o.gaps) { /* a list after all, where a space says nothing. What is in brackets of its own stays as it is */
+                int to = o.first, deep = 0;
+                for (int i = o.first; i < x->n; i++) {
+                    const Tok *t = &x->out[i];
+                    if (t->kind == K_OP && t->n == 1) deep += strchr("([", *t->text) ? 1 : strchr(")]", *t->text) ? -1 : 0;
+                    if (deep || (t->kind != K_GAP && t->kind != K_ROW)) x->out[to++] = *t;
+                }
+                x->n = to;
+            }
         }
         push(x, kind, text, col, (int)n, known ? known->level : 0);
         x->at += n;

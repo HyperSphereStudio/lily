@@ -11,7 +11,7 @@ LILY = """type N:
     kids: Array[N]
     n: Int
 rows(x: Array[Array[Int]]) -> Array[Array[Int]] = x
-pick(xs: Array[T], i: Int, other: T) -> T = if size(xs) == 0: other else: xs[i % size(xs)]
+pick(xs: Array[T], i: Int, other: T) -> T = if length(xs) == 0: other else: xs[i % length(xs)]
 """
 PY = """import copy, sys
 sys.setrecursionlimit(9000)
@@ -61,9 +61,9 @@ def program(r):
                 p, u = r.choice(PART[t])
                 if p == "[]":
                     k = r.randint(0, 5)
-                    ga.append(f"size({a}) > 0")
+                    ga.append(f"length({a}) > 0")
                     gb.append(f"len({b}) > 0")
-                    a, b = f"{a}[{k} % size({a})]", f"{b}[{k} % len({b})]"
+                    a, b = f"{a}[{k} % length({a})]", f"{b}[{k} % len({b})]"
                 else:
                     a, b = a + p, b + p
                 t = u
@@ -81,7 +81,7 @@ def program(r):
             some = [v for v, u in vs if u in ELEM]
             if some and k < 0.6:
                 v = r.choice(some)
-                return f"size({v})", f"len({v})"
+                return f"length({v})", f"len({v})"
             return (str(r.randint(0, 9)),) * 2
         if k < 0.55 and d < 2:
             up = [(v, u) for v, u in vs if ELEM.get(u) == t]

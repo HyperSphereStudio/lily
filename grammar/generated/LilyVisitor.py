@@ -204,6 +204,11 @@ class LilyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by LilyParser#adjoint.
+    def visitAdjoint(self, ctx:LilyParser.AdjointContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by LilyParser#arguments.
     def visitArguments(self, ctx:LilyParser.ArgumentsContext):
         return self.visitChildren(ctx)
@@ -246,6 +251,11 @@ class LilyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by LilyParser#list.
     def visitList(self, ctx:LilyParser.ListContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by LilyParser#matrix.
+    def visitMatrix(self, ctx:LilyParser.MatrixContext):
         return self.visitChildren(ctx)
 
 
@@ -316,6 +326,16 @@ class LilyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by LilyParser#later.
     def visitLater(self, ctx:LilyParser.LaterContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by LilyParser#rows.
+    def visitRows(self, ctx:LilyParser.RowsContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by LilyParser#row.
+    def visitRow(self, ctx:LilyParser.RowContext):
         return self.visitChildren(ctx)
 
 

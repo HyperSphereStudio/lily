@@ -135,7 +135,7 @@ static Atom ask_helper(L *l, const Node *n, const char *s, Atom a, Atom b, int k
 }
 static Atom length_of(L *l, const Node *n, const Part *p) {
     Atom a = expr(l, word_node(l, n, p->data), NULL);
-    return is_list(a.type) ? size_of(l, n, a) : ask_helper(l, n, "size", a, a, 1, INT);
+    return is_list(a.type) ? size_of(l, n, a) : ask_helper(l, n, "length", a, a, 1, INT);
 }
 static Atom broadcast(L *l, const Node *n, Type *want) {
     if (l->fn->proven) AT(l, n, "proven code can't work on many values at once yet; write a loop");

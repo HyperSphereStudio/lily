@@ -56,7 +56,7 @@ public isprime(n: Int) -> Bool:
     true
 # all primes up to and including n
 public primes(n: Int) -> Array[Int]:
-    var crossed = filled(max(n + 1, 2), false)
+    var crossed = fill(false, max(n + 1, 2))
     var found: Array[Int] = []
     for i in 2..n:
         if crossed[i]: continue
@@ -86,7 +86,7 @@ public divisors(n: Int) -> Array[Int]:
     var lastprime = 0
     var start = 0
     for p in factor(n):
-        end = size(found)
+        end = length(found)
         if p != lastprime: start = 0
         for i in start..<end: add(found, found[i] * p)
         start = end

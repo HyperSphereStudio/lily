@@ -26,7 +26,7 @@ print(m.cos(1.0) == cos(1.0), c.strlen("héllo"), m.cosf(1.0), c.labs(-5), c.abs
 var e: i32 = 0
 m = m.frexp(10.0, var e)
 print(m, e)
-var line = filled(200, u8(0))
+var line = fill(u8(0), 200)
 n = c.snprintf(var line, 200, "%d %.2f %s %.1e %d %d %d %g %g %g %g %g", -42, 3.14159, "words", 12345.678, 1, 2, 3, 0.5, 1.5, 2.5, 3.5, 4.5)
 print(n, Text.words(slice(line, 0, Int(n))))
 print(setting("LILY_HAS_NO_SUCH"), exists(nowhere), read(Text, wide("é漢😀")), read(i16, [u8(254), u8(255)]))
@@ -42,9 +42,9 @@ FILES = r"""use files
 print(exists(File("a.txt")), contents(Folder(".")))
 try write("one\ntwo\n", File("a.txt"))
 try add(File("a.txt"), "three é\n")
-print(size(lines(try read(Text, File("a.txt")))), exists(File("a.txt")))
+print(length(lines(try read(Text, File("a.txt")))), exists(File("a.txt")))
 try write("", File("empty"))
-print(size(try read(Array[u8], File("empty"))))
+print(length(try read(Array[u8], File("empty"))))
 try make(Folder("box"))
 try rename(File("a.txt"), "box/b.txt")
 print(contents(Folder("box")), contents(Folder(".")))
@@ -78,8 +78,8 @@ library unused(find_it()):
 print("start")
 print(m.cos(0), m.pow(1, 7))
 print(c.abs(Cents(-3)))
-var line = filled(20, u8(0))
-n = c.snprintf(var line, size(line), "%d / %.2f", i32(7), 2.5)
+var line = fill(u8(0), 20)
+n = c.snprintf(var line, length(line), "%d / %.2f", i32(7), 2.5)
 print(Text.words(slice(line, 0, Int(n))))
 print(mine.labs(-7))
 print(mine.labs(-3))
@@ -105,7 +105,7 @@ public swapped(l: Line) -> Line = Line(l.to, l.from, -l.color)
 public shift(p: var Point, by: Real): p.x += by
 public greet(name: Text) -> Text = "hello, {name}"
 public smooth(xs: var Array[Real]):
-    for i in 1..<size(xs): xs[i] = (xs[i] + xs[i - 1]) / 2.0
+    for i in 1..<length(xs): xs[i] = (xs[i] + xs[i - 1]) / 2.0
 public squares(n: Int) -> Array[i32] = for i in 1..n: i32(i * i)
 public root(x: Real) -> Real or Lost:
     if x < 0.0: return Lost("no root below zero")

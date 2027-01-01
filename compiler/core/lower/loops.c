@@ -166,7 +166,11 @@ typedef struct {
 /* (q, r) = divide(7, 2): a name for each part */
 static void take_apart(L *l, const Node *at, const Node *names, Atom v, bool var) {
     sure(l, at, v);
-    if (!v.type || v.type->kind != T_STRUCT || v.type->calls || v.type->nfield != names->n)
+    const bool list = is_list(v.type); /* (rows, columns) = size(g) */
+    if (list && !l->fn->proven)
+        act(l, at, I_CHECK, arena_fmt(l->ly->arena, "there are %d names here, and the list has more or fewer values", names->n), 1,
+            op2(l, at, O_EQ, INT, FLAG, op1(l, at, O_SIZE, INT, INT, v), coerce(l, at, whole(l, names->n), INT)));
+    else if (!v.type || v.type->kind != T_STRUCT || v.type->calls || v.type->nfield != names->n)
         AT(l, at,
            v.type && v.type->kind == T_STRUCT ? "%s has %d parts, but there are %d names"
                                               : "%s has no parts to give %d%d names to",
@@ -176,7 +180,7 @@ static void take_apart(L *l, const Node *at, const Node *names, Atom v, bool var
         if (m->kind != N_NAME) AT(l, m, "names go here");
         if (is_name(m, "_")) continue;
         if (find(l->env, str(m))) AT(l, m, "there is already a '%s' here; please pick another name", str(m));
-        define(l, m, str(m), get(l, m, v, k), var);
+        define(l, m, str(m), list ? op2(l, m, O_LOAD, NULL, v.type->elem, v, coerce(l, m, whole(l, k), INT)) : get(l, m, v, k), var);
     }
 }
 /* what a loop goes through: a list, or whatever the type of a container says is in it */
@@ -266,9 +270,16 @@ static void nest(L *l, const Node *loop, int gi, int ni, Each each, void *data, 
                 op2(l, nm, O_EQ, size.type, FLAG, size, size_of(l, found[k], array(l, found[k]))));
         counted(l, loop, str(nm), coerce(l, nm, whole(l, 0), size.type), size, where, many, inner, &next);
     } else if (walks(l, loop, nm, over, &next, where, many)) {
-    } else if (nm->kind == N_NAME && over->kind == N_CALL && is_name(over->kid[0], "indices") && over->kid[1]->n == 1 &&
-               !defined(l->g, "indices")) {
-        Atom size = size_of(l, over, array(l, over->kid[1]->kid[0]));
+    } else if (nm->kind == N_NAME && over->kind == N_CALL && is_name(over->kid[0], "eachindex") && over->kid[1]->n == 1 &&
+               !defined(l->g, "eachindex")) {
+        const Node *what = over->kid[1]->kid[0];
+        Atom xs = l->fn->proven ? array(l, what) : expr(l, what, NULL), size;
+        sure(l, what, xs);
+        if (is_list(xs.type)) size = size_of(l, over, xs);
+        else {
+            l->via = l->g->base;
+            size = call(l, over, "length", &xs, NULL, 1, INT, true);
+        }
         counted(l, loop, str(nm), coerce(l, over, whole(l, 0), size.type), size, where, many, inner, &next);
     } else {
         Atom a = l->fn->proven ? array(l, over) : expr(l, over, NULL);
@@ -301,7 +312,7 @@ static bool is_operator(const char *s) { return (strchr("+-*/%", *s) && !s[1]) |
 /* What the compiler itself knows, without a definition in the library */
 static bool is_builtin(const char *s) {
     static const char *const f[] = {"print", "pass",   "write",   "check",    "hash",      "before", "same",
-                                    "add",   "filled", "sizeof", "alignof", "offsetof", "layout"};
+                                    "add",   "fill", "sizeof", "alignof", "offsetof", "layout"};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++)
         if (is_same(f[i], s)) return true;
     return yields(s);

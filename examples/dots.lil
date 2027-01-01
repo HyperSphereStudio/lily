@@ -8,10 +8,10 @@ print(round.(sqrt.(prices), digits: 2))
 label(price: Real, count: Int) = "{count} for {price * Real(count)}"
 print(label.(prices, [1, 2, 3]))
 
-# in a grid, a length of 1 is stretched: here a row against a column makes a table
-table = [[1, 2, 3, 4]] .* [[1], [2], [3]]
+# in a grid, a length of 1 is stretched: here a row against a column makes a table. A list is a column
+table = [1 2 3 4] .* [1, 2, 3]
 print(table)
-print(table .- [10, 20, 30])                # a list is a column
+print(table .- [10, 20, 30])
 
 # ranges, and operators handed over
 print((1..5) .^ 2, fold(+, 1..5, 0), sort(>, [3, 9, 4]))

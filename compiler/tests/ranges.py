@@ -38,7 +38,7 @@ for n in range(150):
     want.append(expect)
     if kind == "Int":
         r = f"(hold({a}){dots}hold({b}) by hold({s}))"
-        lines += [f"r{n} = {r[1:-1]}", f"print(items(r{n}), size(r{n}), sum(r{n}), for i in r{n}: i, {R.choice(expect or [1])} in r{n}, {a + 1} in r{n}, items(reverse(r{n})))"]
+        lines += [f"r{n} = {r[1:-1]}", f"print(items(r{n}), length(r{n}), sum(r{n}), for i in r{n}: i, {R.choice(expect or [1])} in r{n}, {a + 1} in r{n}, items(reverse(r{n})))"]
         want.append((expect, len(expect), sum(expect), expect, bool(expect), a + 1 in expect, expect[::-1]))
         if expect:
             k = R.randrange(len(expect))
@@ -103,9 +103,9 @@ for i in i8(-128)..i8(127) by 100: write("{i} ")
 n = -9223372036854775807
 for i in n + 2..n - 1 by -2: write("{i} ")
 print()""", "9223372036854775800 9223372036854775803 9223372036854775806 0 100 200 -128 -28 72 -9223372036854775805 -9223372036854775807 \n")
-gives("a range goes where a list goes", "print(map(x => 2 * x, 1..3), filter(x => x > 2, 0..4), fold((a, b) => a * b, 1..5, 1), sum(1..1_000_000), size(0..<10), sort(3..1 by -1))",
+gives("a range goes where a list goes", "print(map(x => 2 * x, 1..3), filter(x => x > 2, 0..4), fold((a, b) => a * b, 1..5, 1), sum(1..1_000_000), length(0..<10), sort(3..1 by -1))",
       "[2, 4, 6] [3, 4] 120 500000500000 10 [1, 2, 3]\n")
-gives("spaced", "r = spaced(0.0, 1.0, 5)\nprint(r, r[1], r[last], size(r), sum(r), 2.0 * items(r))", "[0.0, 0.25, 0.5, 0.75, 1.0] 0.25 1.0 5 2.5 [0.0, 0.5, 1.0, 1.5, 2.0]\n")
+gives("spaced", "r = spaced(0.0, 1.0, 5)\nprint(r, r[1], r[last], length(r), sum(r), 2.0 * items(r))", "[0.0, 0.25, 0.5, 0.75, 1.0] 0.25 1.0 5 2.5 [0.0, 0.5, 1.0, 1.5, 2.0]\n")
 gives("with a type", "r: Range[i32] = 1..4\nf(r: Range[T]) -> T = r[last]\nprint(f(r), sizeof(i32), items(r) == items(i32(1)..i32(4)), 0..4 by 2 == 0..5 by 2)", "4 4 true true\n")
 gives("parallel", "r = 2..8 by 3\nprint(parallel for i in r: i, parallel for i in 9..1 by -4: i, parallel for x in 0.0..1.0 by 0.5: x)", "[2, 5, 8] [9, 5, 1] [0.0, 0.5, 1.0]\n")
 gives("by is no reserved word", "by = 3\nf(by: Int) = for i in 0..by: i\nprint(f(by), for i in 0..6 by by: i, for i in 0..by by 2: i)", "[0, 1, 2, 3] [0, 3, 6] [0, 2]\n")
@@ -115,12 +115,12 @@ gives("break and continue", "for i in 1..9 by 2:\n    if i == 3: continue\n    i
 gives("last, in any sum", """xs = [1, 2, 3, 4, 5]
 ys = [0, 1]
 print(xs[last], xs[last - 1], xs[last / 2], xs[min(9, last)], xs[ys[last]], xs[last - ys[last]], xs[last - 1..], xs[0..last by 2], xs[last..0 by -1])
-g = [[1, 2, 3], [4, 5, 6]]
+g = [1 2 3; 4 5 6]
 print(g[last, 0], g[0, last], g[last, last - 1], "hello"[last..0 by -1], "hello"[1..last - 1])
 var zs = [1, 2, 3]
 zs[last] = 9
 zs[last - 1] += 5
-var h = [[1, 2], [3, 4]]
+var h = [1 2; 3 4]
 h[last, 0] = 7
 print(zs, h[1, 0])
 """, "5 4 3 5 2 4 [4, 5] [1, 3, 5] [5, 4, 3, 2, 1]\n4 3 5 olleh ell\n[1, 7, 9] 7\n")
@@ -136,7 +136,7 @@ says("text", "for x in \"a\"..\"z\": print(x)", "a range goes from one number to
 says("end", "xs = [1]\nprint(xs[end])", "'last'")
 says("for 3 times", "for 3 times: print(1)", "for _ in 1..3:")
 says("outside the list", "xs = [1, 2]\nprint(xs[0..4 by 2])", "outside the list")
-says("no changing of several places", "var xs = [1, 2, 3]\nr = 0..1\nxs[r] = 5", "one place")
+says("several places need several values", "var xs = [1, 2, 3]\nr = 0..1\nxs[r] = 5", "several places", "xs[r] .= 5")
 says("two names", "for (a, b) in 1..3: print(a)", "one number for each pass")
 
 r = sh(CHECKED, "run", write("""type A
