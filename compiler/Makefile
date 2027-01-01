@@ -1,7 +1,9 @@
 # make                                      builds ./lily
 # make MODULES="interpreter export-c"       the same, with more modules in it: each is a folder in modules/
 # make liblily.a                            Lily for programs in C: modules/interpreter/lily.h and this
-# make test                                 every check (needs python3)
+# make test                                 the quick tests, for after every change (needs python3)
+# make test SET=numbers                     another set: language, numbers, machines, safety. tests/run.py says what is in them
+# make test SET=full                        every check, before a version is complete
 # make security                             only the attacks
 # make ffi                                  only calling C, on every chip that has a compiler and an emulator here
 # make bindings                             the definitions of each system for C, Python, Julia, C# and Rust, in build/bindings
@@ -21,20 +23,32 @@ HEADERS = $(wildcard core/*.h core/lower/* modules/*/*.h modules/*/*.inc)
 SCRIPTS = $(wildcard command/*.lil) $(foreach m,$(MODULES),$(wildcard modules/$(m)/*.lil))
 LISTS = build/library.inc build/contexts.inc build/scripts.inc build/modules.inc
 
-lily: $(ALL) $(HEADERS) $(LISTS)
-	$(CC) $(FLAGS) $(CFLAGS) $(ALL) -o $@ -lm $(DL)
+# Each file of C is compiled by itself, and again only if it or something it includes has changed. make -j8 does eight at a time
+CHECKS = -DLILY_SPOIL -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all
+build/plain/%.o: %.c Makefile | $(LISTS)
+	@mkdir -p $(@D)
+	$(CC) $(FLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+build/checked/%.o: %.c Makefile | $(LISTS)
+	@mkdir -p $(@D)
+	$(CC) $(FLAGS) $(CHECKS) -MMD -MP -c $< -o $@
+build/shared/%.o: %.c Makefile | $(LISTS)
+	@mkdir -p $(@D)
+	$(CC) $(FLAGS) $(CFLAGS) -fPIC -MMD -MP -c $< -o $@
+-include $(wildcard build/plain/*/*.d build/plain/*/*/*.d build/checked/*/*.d build/checked/*/*/*.d build/shared/*/*.d build/shared/*/*/*.d)
+
+lily: $(ALL:%.c=build/plain/%.o) build/modules.inc
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@ -lm $(DL)
 # for the tests: stops at the first wrong step in memory, and writes nonsense over whatever is not needed any more
-lily-checked: $(ALL) $(HEADERS) $(LISTS)
-	$(CC) $(FLAGS) -DLILY_SPOIL -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all $(ALL) -o $@ -lm $(DL)
+lily-checked: $(ALL:%.c=build/checked/%.o) build/modules.inc
+	$(CC) $(CHECKS) $(filter %.o,$^) -o $@ -lm $(DL)
 # for Windows, made anywhere mingw is installed
 lily.exe: $(ALL) $(HEADERS) $(LISTS) ../assets/lily.ico
 	echo '1 ICON "../assets/lily.ico"' | x86_64-w64-mingw32-windres -O coff -o build/icon.o
 	x86_64-w64-mingw32-gcc $(FLAGS) -D__USE_MINGW_ANSI_STDIO=1 $(CFLAGS) $(ALL) build/icon.o -o $@ -static -lm
-liblily.a: $(RUN) $(HEADERS) build/library.inc build/contexts.inc
-	rm -rf build/o && mkdir -p build/o && cd build/o && $(CC) $(FLAGS) -I.. $(CFLAGS) -fPIC -c $(RUN:%=../../%)
-	rm -f $@ && $(AR) rcs $@ build/o/*.o
-liblily.so: $(RUN) $(HEADERS) build/library.inc build/contexts.inc
-	$(CC) $(FLAGS) $(CFLAGS) -fPIC -shared $(RUN) -o $@ -lm $(DL)
+liblily.a: $(RUN:%.c=build/shared/%.o)
+	rm -f $@ && $(AR) rcs $@ $^
+liblily.so: $(RUN:%.c=build/shared/%.o)
+	$(CC) -shared $^ -o $@ -lm $(DL)
 
 # What is written in Lily travels inside as text: the library, what each context is, and the programs of the
 # command and its modules.
@@ -53,14 +67,15 @@ build/modules.inc: always
 	@{ for m in $(MODULES); do echo "extern const LilyModule lily_module_$$m;"; done; echo "const LilyModule *const lily_modules[] = {"; for m in $(MODULES); do echo "&lily_module_$$m,"; done; echo "NULL};"; } | sed 's/-/_/g' > $@.new
 	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
 
-test: lily liblily.a
-	$(MAKE) lily-checked MODULES="interpreter export-c"
-	python3 tests/run.py
-ffi:
-	$(MAKE) lily-checked MODULES="interpreter export-c"
+SET ?= quick
+ready:
+	@$(MAKE) --no-print-directory -s -j8 lily liblily.a
+	@$(MAKE) --no-print-directory -s -j8 lily-checked MODULES="interpreter export-c"
+test: ready
+	@python3 tests/run.py $(SET)
+ffi: ready
 	python3 tests/ffi.py
-security:
-	$(MAKE) lily-checked MODULES="interpreter export-c"
+security: ready
 	python3 tests/security.py
 clean:
 	rm -rf lily lily-checked lily.exe liblily.a liblily.so build
@@ -69,4 +84,4 @@ bindings: lily
 format:
 	clang-format -i $(wildcard core/*.c core/lower/*.[ch] command/*.c modules/*/*.c)
 	black -q -l 120 tests ../prover
-.PHONY: test ffi security bindings clean format always
+.PHONY: test ready ffi security bindings clean format always

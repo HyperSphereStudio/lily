@@ -7,10 +7,22 @@ Welcome. Start with [the design](docs/design.md), which gives the reasons, and t
 ``` text
 cd compiler
 make                                    # ./lily
-make test                               # every check, 15 minutes or more
-python3 tests/run.py --quick            # the same with fewer random programs
+make test                               # the quick tests, for after every change
+make test SET=numbers                   # the set for the part you work on: language, numbers, machines or safety
+make test SET="ranges docs"             # or only these files of tests/
+make test SET=full                      # every check, before a version is complete
 make format                             # lays out the code, with clang-format and black
 ```
+
+| You changed | Run |
+|---|---|
+| anything | `make test` |
+| the parser, or how programs are compiled | `make test SET=language` |
+| arithmetic, lists, grids or the library | `make test SET=numbers` |
+| contexts, systems, or calling C | `make test SET=machines` |
+| memory, packages, or anything a stranger's program can reach | `make test SET=safety` |
+
+Only the full set tries thousands of random programs, so it finds rare mistakes that the others miss.
 
 The tests need Python 3.9 or later with `numpy`, `scipy` and `z3-solver`. If clang, mingw, Wine or cross compilers with qemu are there, they are used too, and otherwise skipped with a note.
 

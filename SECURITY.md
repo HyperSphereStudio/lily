@@ -70,7 +70,7 @@ If you run code that you truly do not trust, put a second wall around it: a sepa
 - Where a library is may come from the program (`library z(findz()):`), and only for that one `library`. Never let one file change where another one's library is loaded from.
 - The less C, the less can go wrong. If it can be Lily, write it in Lily.
 
-Before a change goes in: `make security`, and `make test`, which also gives the compiler thousands of damaged programs, with a build that stops at the first wrong step in memory.
+Before a change goes in: `make test SET=safety`. Before a version is complete: `make test SET=full`, which also gives the compiler thousands of damaged programs, with a build that stops at the first wrong step in memory.
 
 ## If you find a hole
 

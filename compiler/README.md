@@ -7,7 +7,7 @@ Written in C11 for any compiler in the style of GCC or Clang, and in Lily. It ne
     make                                 # ./lily
     ./lily run ../examples/slopes.lil
     ./lily core ../examples/slopes.lil   # Core, the language inside the compiler
-    make test                            # every check; see CONTRIBUTING.md
+    make test                            # the quick tests; for the others see CONTRIBUTING.md
 
 ## How it fits together
 
