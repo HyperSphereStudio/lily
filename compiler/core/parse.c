@@ -204,6 +204,7 @@ static bool typed(const Node *e) { /* does a typed slot, (x: T), appear on this 
     if (e->kind == N_INDEX || e->kind == N_FIELD) return typed(e->kid[0]);
     return false;
 }
+static bool is_dotted(const char *s) { return s[0] == '.' && s[1] && s[1] != '.'; }
 static Node *stmt_inner(P *p) {
     Tok *t = cur(p);
     Ly *ly = p->ly;
@@ -272,6 +273,8 @@ static Node *stmt_inner(P *p) {
                     e->kid[0]->kid[0]->text);
         e = N2(N_CALL, N1(N_NAME, STR(first ? "before" : "same")), e->kid[1]);
     }
+    if ((e->kind == N_BINARY || e->kind == N_COMPARE) && typed(e) && at(p, "=") && is_dotted(e->kind == N_BINARY ? e->kid[0]->text : e->kid[0]->kid[0]->text))
+        ly_fail(ly, t->line, t->col, "say only what the operator without the dot means; with the dot it then works for many values by itself");
     if ((e->kind == N_CALL || typed(e)) &&
         (marks->n || typed(e) || at(p, "->") || at(p, "where") || at(p, "=") || at(p, ":"))) {
         Node *ret = take(p, "->") ? expr(p) : NULL, *w = where(p);
@@ -443,6 +446,9 @@ static Node *postfix(P *p) {
             p->i++;
             if (take(p, "$")) e = N2(N_SPLICE_FIELD, e, name_str(p));
             else e = N2(N_FIELD, e, word_str(p));
+        } else if (at(p, ".") && is(ahead(p, 1), "(")) { /* f.(xs) */
+            p->i += 2;
+            e = N2(N_EACH, e, args(p, ")"));
         } else if (take(p, "?")) e = N1(N_MAYBE, e);
         else break;
     }

@@ -17,7 +17,7 @@ Tok *ly_lex(Ly *, const char *src, size_t len, int first_line, int *count);
     X(DEFINE, "define") X(DECLARE, "declare") X(ASSIGN, "assign") X(EXPR, "expr") X(RETURN, "return") \
     X(BREAK, "break") X(CONTINUE, "continue") X(WHILE, "while") X(NAMED, "named") X(ARROW, "arrow") \
     X(LAMBDA, "lambda") X(BINARY, "binary") X(COMPARE, "compare") X(NOT, "not") X(UNARY, "unary") \
-    X(CALL, "call") X(INDEX, "index") X(FIELD, "field") X(SPLICE_FIELD, "splice_field") X(MAYBE, "maybe") \
+    X(CALL, "call") X(EACH, "each") X(INDEX, "index") X(FIELD, "field") X(SPLICE_FIELD, "splice_field") X(MAYBE, "maybe") \
     X(OPERATOR, "operator") X(FOR, "for") X(FOR_ALL, "for all") X(QUANTITY, "quantity") \
     X(NUM, "num") X(TEXT, "str") X(NAME, "name") X(CONST, "const") X(ROW_FIELD, "row_field") \
     X(COMPILE_TIME, "compile_time") X(SPLICE, "splice") X(TUPLE, "tuple") X(ARRAY, "list") X(IF, "if") \

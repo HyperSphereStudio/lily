@@ -21,8 +21,8 @@ q4 = quantize(i4, weights)
 q2 = quantize(i2, weights)
 off(xs: Array[Real]) = max(for i in indices(xs): abs(xs[i] - weights[i]))
 print("as Real: {8 * size(weights)} bytes")
-print("as i4:   {8 * size(q4.values.words)} bytes, off by at most {fixed(off(items(q4)), 3)}")
-print("as i2:   {8 * size(q2.values.words)} bytes, off by at most {fixed(off(items(q2)), 3)}")
+print("as i4:   {8 * size(q4.values.words)} bytes, off by at most {round(off(items(q4)), digits: 3)}")
+print("as i2:   {8 * size(q2.values.words)} bytes, off by at most {round(off(items(q2)), digits: 3)}")
 
 # numbers with a fixed dot need no scale and no real numbers. Sums are exact until they are made small again
 w = [fixed4(0.5), fixed4(-0.25), fixed4(0.875)]

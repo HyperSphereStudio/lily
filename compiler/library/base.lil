@@ -291,12 +291,12 @@ wholepart(d: Digits) -> i64:
     for i in 0..<max(d.point, 0): n = 10 * n + i64(digit(d, i))
     n
 digit(d: Digits, i: Int) = if i < size(d.list): d.list[i] else: 0
-rising(d: Digits) -> Bool:                   # to the nearest whole number; exactly in the middle, to the even one
+rising(d: Digits, away: Bool) -> Bool:       # to the nearest whole number; exactly in the middle away from 0, or else to the even one
     if d.point < 0 or d.point >= size(d.list): return false
     next = d.list[d.point]
     middle = next == 5 and every(x => x == 0, d.list[d.point + 1..])
-    if middle: d.point > 0 and digit(d, d.point - 1) % 2 == 1 else: next >= 5
-rounded(d: Digits) -> i64 = wholepart(d) + (if rising(d): i64(1) else: i64(0))
+    if middle: away or (d.point > 0 and digit(d, d.point - 1) % 2 == 1) else: next >= 5
+rounded(d: Digits) -> i64 = wholepart(d) + (if rising(d, false): i64(1) else: i64(0))
 double(d: var Digits):
     var carry = 0
     for k in 0..<size(d.list):
@@ -318,15 +318,40 @@ halve(d: var Digits):
     if size(d.list) > 0 and d.list[0] == 0:
         d.list = d.list[1..]
         d.point -= 1
-# a number with exactly so many digits after the dot: fixed(3.14159, 2) is "3.14". It rounds the value it really has, and one that lies
-# exactly in the middle to the even digit, as science does
-public fixed(x: Real, digits: Int) -> Text:
-    check(0 <= digits and digits <= 100, "fixed needs from 0 to 100 digits")
-    if x != x or x == 1.0 / 0.0 or x == -1.0 / 0.0: return "{x}"
+# round(3.14159, digits: 2) is 3.14, the number closest to it, and round(1234, digits: -2) is 1200. It looks at the value that x really
+# has, to the last digit. Exactly in the middle it goes away from 0, as round(x) does.
+public round(x: Real, digits: Int) -> Real:
+    check(digits <= 100, "round can keep at most 100 digits after the dot")
+    if x - x != 0.0: return x
+    if digits < -300: return 0.0
+    if digits < 0: return round(x / 10.0^(-digits)) * 10.0^(-digits)
+    if digits > (if sizeof(Real) == 8: 22 else: 10) and context.growing: return read(Real, withdigits(x, digits)) catch x
+    ten = 10.0^digits                               # up to there it is exact
+    near = abs(x) * ten
+    if near >= (if sizeof(Real) == 8: 4503599627370496.0 else: 8388608.0): return x        # x has no more digits than that
+    below = floor(near)
+    past = near - below - 0.5                       # in the middle, what got lost in the product decides
+    n = if past > 0.0 or (past == 0.0 and lost(abs(x), ten, near) >= 0.0): below + 1.0 else: below
+    if x < 0.0: -n / ten else: n / ten
+# a * b - p exactly, where p is that product, rounded (Dekker). Each number is split into two halves, whose products are exact
+lost(a: Real, b: Real, p: Real) -> Real:
+    half = if sizeof(Real) == 8: 134217729.0 else: 4097.0
+    a1 = half * a - (half * a - a)
+    b1 = half * b - (half * b - b)
+    a2 = a - a1
+    b2 = b - b1
+    a2 * b2 - (p - a1 * b1 - a2 * b1 - a1 * b2)
+public round(x: f32, digits: Int) -> f32 where sizeof(Real) > 4 = f32(round(Real(x), digits))
+public round(x: Int, digits: Int) -> Int:
+    if digits >= 0 or x == 0: return x
+    if digits < -18: return 0
+    ten = 10^(-digits)
+    left = abs(x % ten)
+    below = x - x % ten
+    if 2 * left > ten or (2 * left == ten and x > 0): below + ten else: below
+withdigits(x: Real, digits: Int) -> Text:
     a = abs(x)
     sign = if x < 0.0: "-" else: ""
-    near = a * 10.0^min(digits, 20)
-    if digits <= 15 and near < 1.0e15 and abs(near - floor(near) - 0.5) > 0.01: return sign + withdot(Int(round(near)), digits)
     var d = Digits([], 0)
     var twos = 0
     var m = a
@@ -336,13 +361,13 @@ public fixed(x: Real, digits: Int) -> Text:
     while m >= 9007199254740992.0:
         m = m / 2.0
         twos += 1
-    for c in bytes("{Int(m)}"): add(d.list, Int(c) - 48)
+    for c in bytes("{i64(m)}"): add(d.list, Int(c) - 48)
     d.point = size(d.list)
     for i in 0..<-twos: halve(var d)
     for i in 0..<twos: double(var d)
     d.point += digits
     var all = for i in 0..<max(d.point, digits + 1): if d.point > digits: digit(d, i) else if i < digits + 1 - d.point: 0 else: digit(d, i - digits - 1 + d.point)
-    if rising(d):
+    if rising(d, d.point >= 0):
         var i = size(all) - 1
         while i >= 0 and all[i] == 9:
             all[i] = 0
@@ -350,12 +375,6 @@ public fixed(x: Real, digits: Int) -> Text:
         if i >= 0: all[i] += 1 else: all = join([1], all)
     t = join(for n in all: "{n}", "")
     if digits == 0: sign + t else: sign + t[0..<size(t) - digits] + "." + t[size(t) - digits..]
-public fixed(x: Int, digits: Int) -> Text = "{x}" + (if digits > 0: "." + repeated("0", digits) else: "")
-withdot(n: Int, digits: Int) -> Text:
-    if digits == 0: return "{n}"
-    t = "{n}"
-    all = repeated("0", max(0, digits + 1 - size(t))) + t
-    all[0..<size(all) - digits] + "." + all[size(all) - digits..]
 
 # x^k, for everything that has *. By squaring, so x^1000 takes 15 steps
 powerof(x: T, k: Int) -> T:
@@ -420,7 +439,10 @@ extend abs(x: Fixed) = Fixed(abs(x.raw))
 extend weight(x: Fixed) = Real(abs(x))
 extend floor(x: Fixed) = Fixed(x.raw / 65536 * 65536)
 extend round(x: Fixed) -> Fixed = if x.raw < 0: -round(-x) else: Fixed((x.raw + 32768) / 65536 * 65536)
-extend show(x: Fixed) = write(fixed(Real(x), 5))
+extend show(x: Fixed):                          # with 5 digits after the dot, and whole numbers alone
+    n = (abs(i64(x.raw)) * 100000 + 32768) / 65536
+    behind = "{n % 100000}"
+    write((if x.raw < 0: "-" else: "") + "{n / 100000}." + repeated("0", 5 - size(behind)) + behind)
 
 # The small ones go from -1 to just below 1: weights and signals that somebody has scaled. One bit is the sign, the others are
 # after the dot, so Fixed2 has only -1, -0.5, 0 and 0.5.
@@ -1030,6 +1052,20 @@ commonshape(a: Array[Int], b: Array[Int]) -> Array[Int]:
         y = lengthat(b, d)
         check(x == y or x == 1 or y == 1, "these grids have different shapes, and neither has length 1 there")
         if x == 1: y else: x
+# For a .+ b and f.(xs), which the compiler makes loops of: see lower/broadcast.c. A line goes along the first dimension.
+samelength(a: Int, b: Int): check(a == b, "these lists have different lengths: {a} and {b}")
+columnshape(n: Int) -> Array[Int] = [n]
+linesof(shape: Array[Int]) -> Int = product(for d in 1..<size(shape): shape[d])
+widthin(from: Array[Int], shape: Array[Int]) -> Int = if lengthat(from, 0) == 1: 0 else: 1
+linesin(from: Array[Int], shape: Array[Int]) -> Array[Int]:        # where each line of the result begins in this one
+    s = stretched(from, shape)
+    for k in 0..<linesof(shape):
+        var left = k
+        var at = 0
+        for d in 1..<size(shape):
+            at += left % shape[d] * s[d]
+            left /= shape[d]
+        at
 stretched(from: Array[Int], shape: Array[Int]) -> Array[Int]:
     s = strides(from)
     for d in 0..<size(shape): if lengthat(from, d) == 1: 0 else: s[d]

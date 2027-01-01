@@ -26,6 +26,7 @@
 #include "lower/early.c"          /* Functions as values, and running things while compiling. */
 #include "lower/ranges.c"         /* a..b by c: what stays of it in a loop, and as a value. */
 #include "lower/quotes.c"         /* Code as a value: quote(a + 1). */
+#include "lower/broadcast.c"      /* a .+ b and f.(xs): one loop for everything that has a dot. */
 #include "lower/expressions.c"    /* One case for each kind of expression. */
 #include "lower/statements.c"     /* One case for each kind of statement. */
 #include "lower/functions.c"      /* One copy of a function for each set of types, and what it gives back. */

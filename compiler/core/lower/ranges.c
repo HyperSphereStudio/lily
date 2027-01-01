@@ -232,7 +232,7 @@ static bool says(const Node *n, const char *which) {
     if (n->kind == N_NAME) return n->n == 1 && is_same(str(n), which);
     if (n->kind == N_INDEX) return says(n->kid[0], which); /* what is in there speaks of another list */
     if (n->kind == N_QUOTE) return false;
-    for (int i = n->kind == N_NAMED || (n->kind == N_CALL && n->kid[0]->kind == N_NAME); i < n->n; i++)
+    for (int i = n->kind == N_NAMED || ((n->kind == N_CALL || n->kind == N_EACH) && n->kid[0]->kind == N_NAME); i < n->n; i++)
         if (says(n->kid[i], which)) return true;
     return false;
 }

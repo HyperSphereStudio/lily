@@ -584,7 +584,7 @@ strange_letters(Buf *b) { /* two letters of different alphabets can look the sam
 }
 static bool reaches_out(const Node *n) { /* library m: or foreign("m"), wherever it stands */
     if (n->kind == N_LIBRARY) return true;
-    if (n->kind == N_CALL && prints_as(n->kid[0], "foreign")) return true;
+    if ((n->kind == N_CALL || n->kind == N_EACH) && prints_as(n->kid[0], "foreign")) return true;
     for (int i = 0; i < n->n; i++)
         if (reaches_out(n->kid[i])) return true;
     return false;

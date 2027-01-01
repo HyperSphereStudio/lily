@@ -1,0 +1,17 @@
+# A dot works on every value at once. Change something and run it again: lily run dots.lil
+prices = [2.5, 4.0, 10.0]
+print(prices .* 1.2 .+ 1)
+print(prices .> 3)
+print(round.(sqrt.(prices), digits: 2))
+
+# any function can have a dot, also your own
+label(price: Real, count: Int) = "{count} for {price * Real(count)}"
+print(label.(prices, [1, 2, 3]))
+
+# in a grid, a length of 1 is stretched: here a row against a column makes a table
+table = [[1, 2, 3, 4]] .* [[1], [2], [3]]
+print(table)
+print(table .- [10, 20, 30])                # a list is a column
+
+# ranges, and operators handed over
+print((1..5) .^ 2, fold(+, 1..5, 0), sort(>, [3, 9, 4]))

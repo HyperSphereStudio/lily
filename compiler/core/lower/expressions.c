@@ -88,9 +88,11 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         return op1(l, n, O_NEG, a.type, a.type, a);
     }
     case N_NOT: return op1(l, n, O_NOT, FLAG, FLAG, condition(l, n->kid[0]));
-    case N_COMPARE: return compare(l, n);
+    case N_EACH: return broadcast(l, n, want);
+    case N_COMPARE: return dotted(n) ? broadcast(l, n, want) : compare(l, n);
     case N_BINARY: {
         const char *o = n->kid[0]->text;
+        if (dotted(n)) return broadcast(l, n, want);
         if (is_same(o, "and") || is_same(o, "or")) return logic(l, n);
         if (is_same(o, "|>")) { /* x |> f(y) means f(x, y) */
             const Node *f = n->kid[2];

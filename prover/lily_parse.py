@@ -8,13 +8,14 @@ public open extend proven var try catch finally and or not quote context""".spli
 TOKEN = re.compile(
     r"""(?P<ws>[ \t]+)|(?P<comment>\#[^\n]*)|(?P<nl>\r?\n)|(?P<num>0x[0-9a-fA-F_]+|0b[01_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)
 |(?P<str>"(\\.|[^"\\\n])*")|(?P<name>[^\W\d]\w*)
-|(?P<op>\.\.\.|\.\.<|\.\.|\|>|=>|->|==|!=|<=|>=|\+=|-=|\*=|/=|\.\*|\./|\.\+|\.-|\.\^|[-+*/%^<>=.,:;()\[\]{}@$?])""",
+|(?P<op>\.\.\.|\.\.<|\.\.|\.==|\.!=|\.<=|\.>=|\.<|\.>|\.%|\|>|=>|->|==|!=|<=|>=|\+=|-=|\*=|/=|\.\*|\./|\.\+|\.-|\.\^|[-+*/%^<>=.,:;()\[\]{}@$?])""",
     re.X,
 )
-BINARY = [["|>"], ["or"], ["and"], ["COMPARE"], ["..", "..<"], ["+", "-", ".+", ".-"], ["*", "/", "%", ".*", "./"]]
-COMPARE = ("==", "!=", "<", "<=", ">", ">=", "in")
+BINARY = [["|>"], ["or"], ["and"], ["COMPARE"], ["..", "..<"], ["+", "-", ".+", ".-"], ["*", "/", "%", ".*", "./", ".%"]]
+PLAIN = ("==", "!=", "<", "<=", ">", ">=", "in")
+COMPARE = PLAIN + (".==", ".!=", ".<", ".<=", ".>", ".>=")
 MARKS = ("public", "open", "extend", "proven")
-OPERATORS = {"+", "-", "*", "/", "%", "^", ".+", ".-", ".*", "./", ".^", "and", "or", "not", *COMPARE}
+OPERATORS = {"+", "-", "*", "/", "%", "^", ".+", ".-", ".*", "./", ".^", "and", "or", "not", *PLAIN}
 
 
 class LilyError(Exception):
@@ -379,6 +380,9 @@ class Parser:
             elif s.at(".") and (s.peek().kind in ("name", "kw") or s.peek().val == "$"):
                 s.i += 1
                 e = ("splice_field", e, s.name()) if s.take("$") else ("field", e, s.word())
+            elif s.at(".") and s.peek().val == "(":
+                s.i += 2
+                e = ("each", e, s.args(")"))
             elif s.take("?"):
                 e = ("maybe", e)
             else:
@@ -614,6 +618,7 @@ class Printer:
                 "str",
                 "const",
                 "call",
+                "each",
                 "index",
                 "field",
                 "row_field",
@@ -647,6 +652,8 @@ class Printer:
             return f"[{s.args(x[1], d)}]"
         if k == "call":
             return f"{s.w(x[1], d)}({s.args(x[2], d)})"
+        if k == "each":
+            return f"{s.w(x[1], d)}.({s.args(x[2], d)})"
         if k == "index":
             return f"{s.w(x[1], d)}[{s.args(x[2], d)}]"
         if k == "field":

@@ -83,6 +83,25 @@ It shows:
 - A range can have a name: `r = 0..20 by 5`. It never becomes a list, however long it is, but goes wherever a list does: `sum(r)`, `r[2]`, `10 in r`, `xs[r]`, `map(f, r)`. `items(r)` makes the list.
 - `break` leaves a loop, and `continue` goes on with the next one.
 
+### A dot works on every value
+
+Put a dot in front of an operator, or between a function and its `(`, and it works value by value:
+
+```
+prices = [2.5, 4.0, 10.0]
+print(prices .* 1.2 .+ 1, prices .> 3, round.(prices .* 0.333, digits: 1))
+print([1, 2, 3] .+ [10, 20, 30], max.([1, 5], [3, 2]))
+```
+
+It shows:
+
+``` text
+[4.0, 5.8, 13.0] [false, true, true] [0.8, 1.3, 3.3]
+[11, 22, 33] [3, 5]
+```
+
+Any function can do this, also your own. The lists have to be equally long, and a single value is used for all of them. However long the expression is, it becomes one loop, so it is as fast as if you had written the loop yourself.
+
 A list belongs to one name. If you want to change one, mark it `var`. If two names should have their own, make a `copy`. A function that changes what you hand it must say so, and so must you:
 
 ```
@@ -246,7 +265,7 @@ line = "  Ada Lovelace, 1815 "
 parts = split(trim(line), ", ")
 print(parts, size(parts[0]), parts[0][0..<3])
 print(replace("2-3-5", "-", "+"), join(["a", "b"], " and "), contains("lily", "il"))
-print(fixed(3.14159, 2), "{1.0 / 3.0}")
+print(round(3.14159, digits: 2), "{1.0 / 3.0}")
 ```
 
 It shows:
@@ -257,7 +276,7 @@ It shows:
 3.14 0.3333333333333333
 ```
 
-`fixed(x, 2)` gives a number with two digits after the dot.
+`round(x, digits: 2)` gives the closest number with two digits after the dot. Zeros at the end are not shown: 2.5 stays `2.5`.
 
 ## Reading things: one word for all
 
@@ -341,7 +360,7 @@ Often you don't care what something *is*, only what it *can do*. Write that down
 ```
 concept Shape:
     area(s: Shape) -> Real
-    describe(s: Shape) -> Text = "it covers {fixed(area(s), 1)}"
+    describe(s: Shape) -> Text = "it covers {round(area(s), digits: 1)}"
 
 type Circle:
     r: Real
@@ -355,7 +374,7 @@ claim Shape[Box]
 
 things: Array[Shape] = [Circle(1), Box(2, 3)]
 for t in things: print(describe(t))
-print(fixed(sum(for t in things: area(t)), 2))
+print(round(sum(for t in things: area(t)), digits: 2))
 ```
 
 It shows:

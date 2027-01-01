@@ -184,7 +184,7 @@ It shows:
  [30.0, 40.0]]
 ```
 
-`*` between two grids is the matrix product. `map` goes value by value, and stretches a length of 1. The first dimension lies together in memory, as in Julia and MATLAB, so put the first index in the innermost loop. `use linear` adds `solve`, `inverse`, `eigen`, `svd` and more, for every kind of number that can do what they need: reals, complex numbers, exact fractions, or a type of yours.
+`*` between two grids is the matrix product, and `a .* b` goes value by value. With a dot, a length of 1 is stretched, and a list is a column: `g .- [[10, 20]]` takes 10 from the first column and 20 from the second, `g .- [10, 20]` the same from the rows. The first dimension lies together in memory, as in Julia and MATLAB, so put the first index in the innermost loop. `use linear` adds `solve`, `inverse`, `eigen`, `svd` and more, for every kind of number that can do what they need: reals, complex numbers, exact fractions, or a type of yours.
 
 ## Exact derivatives
 

@@ -93,7 +93,7 @@ for name, (raw, one) in SMALL.items():
     got, why = run(f"print({make}(-1.0), {make}(0.5), {make}(fixed(0.5)))\nprint({make}(1.0))")
     check(f"{make} makes one, and stops outside", got == ["-1.0 0.5 0.5"] and "nearest(Fixed4, x)" in why, got, why)
 got, why = run("w = [fixed4(0.5), fixed4(0.875), fixed4(0.75)]\nprint(w, sum(w), dot(w, w), max(w), sort(w), -fixed4(-1.0), abs(fixed4(-1.0)), Real(w[1]), w[0] / w[2])")
-check("lists of them add up without running over", got == ["[0.5, 0.875, 0.75] 2.12500 1.57812 0.875 [0.5, 0.75, 0.875] 1.00000 1.00000 0.875 0.66667"], got, why)
+check("lists of them add up without running over", got == ["[0.5, 0.875, 0.75] 2.12500 1.57813 0.875 [0.5, 0.75, 0.875] 1.00000 1.00000 0.875 0.66667"], got, why)
 
 # ---- packed
 for name, (low, high) in {**WHOLE, "i8": (-128, 127), "u8": (0, 255)}.items():

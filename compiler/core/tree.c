@@ -69,6 +69,7 @@ static void wrap(Buf *b, const Node *n) {
     case N_TEXT:
     case N_CONST:
     case N_CALL:
+    case N_EACH:
     case N_INDEX:
     case N_FIELD:
     case N_ARRAY:
@@ -110,8 +111,9 @@ void node_show(Buf *b, const Node *n) {
         buf_fmt(b, "]");
         break;
     case N_CALL:
+    case N_EACH:
         wrap(b, n->kid[0]);
-        buf_fmt(b, "(");
+        buf_fmt(b, n->kind == N_EACH ? ".(" : "(");
         list(b, n->kid[1]);
         buf_fmt(b, ")");
         break;
@@ -164,6 +166,10 @@ void node_show(Buf *b, const Node *n) {
         }
         break;
     case N_EXPR: node_show(b, n->kid[0]); break;
+    case N_BLOCK: /* of one line, as in for x in xs: f(x) */
+        if (n->kid[0]->n == 1) node_show(b, n->kid[0]->kid[0]);
+        else buf_fmt(b, "several lines");
+        break;
     case N_PARALLEL:
         buf_fmt(b, "parallel ");
         node_show(b, n->kid[0]);

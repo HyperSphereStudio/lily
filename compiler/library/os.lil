@@ -5,7 +5,7 @@
 #     print(done.output)
 #     start = ticks()
 #     ...
-#     print("that took {fixed(ticks() - start, 3)} seconds")
+#     print("that took {round(ticks() - start, digits: 3)} seconds")
 #
 # It has three layers:
 #     1. what is there     libc.lil, posix.lil, linux.lil, macos.lil and windows.lil: numbers, structs and functions, and nothing else

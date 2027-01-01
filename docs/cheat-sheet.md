@@ -30,6 +30,7 @@ for i in 10..0 by -5: print(i)        # 10 5 0
 for x in 0.0..1.0 by 0.25: print(x)
 while total < 20: total += 5
 squares = for i in 0..<5: i * i        # as a value, a loop makes a list
+odd = abs.(squares .* 2 .- 9)          # a dot: value by value, all in one loop
 
 var xs = [3, 1, 2]
 add(xs, 9)
@@ -61,7 +62,7 @@ type Cat
 name(c: Cat) = "cat"
 claim Named[Cat]
 greet(x: Named) = "hello, {name(x)}"
-print(greet(Cat), total, n)
+print(greet(Cat), total, n, odd[first])
 ```
 
 | When you want to | Write |

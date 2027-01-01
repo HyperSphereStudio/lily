@@ -8,7 +8,7 @@ static const char *const words[] = {"type",    "concept", "claim",  "use",    "w
                                     "public",  "open",    "extend", "proven", "var",    "try",   "catch",
                                     "finally", "and",     "or",     "not",    "quote",  "context"};
 static const char *const ops[] = {
-    "...", "..<", "..", "|>", "=>", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".*", "./", ".+", ".-", ".^"};
+    "...", "..<", "..", ".==", ".!=", ".<=", ".>=", ".<", ".>", ".%", "|>", "=>", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".*", "./", ".+", ".-", ".^"};
 
 typedef struct {
     Ly *ly;
@@ -157,16 +157,16 @@ const char *ly_value_end(const char *s, const char *end, int deep) { /* the same
 }
 /* Lily's own words come first, so that finding a name also says whether it is one of them, and how tightly an operator binds */
 void ly_know_words(Ly *ly) {
-    static const char *const levels[][8] = {{"|>"},
+    static const char *const levels[][16] = {{"|>"},
                                             {"or"},
                                             {"and"},
-                                            {"==", "!=", "<", "<=", ">", ">=", "in"},
+                                            {"==", "!=", "<", "<=", ">", ">=", "in", ".==", ".!=", ".<", ".<=", ".>", ".>="},
                                             {"..", "..<"},
                                             {"+", "-", ".+", ".-"},
-                                            {"*", "/", "%", ".*", "./"}};
+                                            {"*", "/", "%", ".*", "./", ".%"}};
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) symbol_entry(ly, words[i], strlen(words[i]))->word = true;
     for (size_t i = 0; i < sizeof levels / sizeof *levels; i++)
-        for (int k = 0; k < 8 && levels[i][k]; k++)
+        for (int k = 0; k < 16 && levels[i][k]; k++)
             symbol_entry(ly, levels[i][k], strlen(levels[i][k]))->level = (char)(i + 1);
 }
 Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
@@ -237,7 +237,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
             }
         } else {
             int next = peek(x, 1);
-            for (size_t i = 0; i < sizeof ops / sizeof *ops && !n && next > 32 && strchr(".<>=-*/+^", next); i++) {
+            for (size_t i = 0; i < sizeof ops / sizeof *ops && !n && next > 32 && strchr(".<>=-*/+^!%", next); i++) {
                 size_t k = strlen(ops[i]);
                 if (x->at + k <= len && !memcmp(src + x->at, ops[i], k)) n = k;
             }

@@ -8,7 +8,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import CHECKED, QUICK, check, finish
 
-import docs, samples, maths, small, ranges, operators, targets, contexts, partial, storage, parallel, messages, stops, random_programs, models, proofs, conversation, definitions, system
+import docs, samples, maths, small, ranges, operators, broadcast, targets, contexts, partial, storage, parallel, messages, stops, random_programs, models, proofs, conversation, definitions, system
 import ffi, foreign, modules, security
 
 modules.tests(check)
