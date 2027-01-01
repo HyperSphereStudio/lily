@@ -1,4 +1,5 @@
-"""The parser in C must agree with the one in Python that the prover uses: the same tree, or an error on the same line.
+"""The parser in C must agree with the grammar, ../grammar/Lily.g4, of which ANTLR makes a second one: the same tree, or both find a mistake.
+On which line is up to them, as a mistake can often be seen in several places.
 
 python3 tests/parity.py "./lily-checked tree" 4000
 """
@@ -7,7 +8,7 @@ import glob, os, random, subprocess, sys, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.join(here, "../..")
-sys.path.insert(0, os.path.join(root, "prover"))
+sys.path.insert(0, os.path.join(root, "grammar"))
 sys.dont_write_bytecode = True
 import lily_parse as R
 
@@ -33,8 +34,8 @@ def dump(x, pair=False):
 def reference(src):
     try:
         return dump(R.parse(src))
-    except R.LilyError as e:
-        return "ERR " + str(e).split()[1].rstrip(":")
+    except R.LilyError:
+        return "ERR"
 
 
 files = sorted(glob.glob(here + "/grammar/*.lil") + glob.glob(root + "/examples/*.lil"))
@@ -121,7 +122,7 @@ bad = []
 for s, got in zip(sources, out):
     want = reference(s)
     errors += want.startswith("ERR")
-    if want == got:
+    if want == (got[:3] if got.startswith("ERR") else got):
         same += 1
     else:
         bad.append((s, want, got))

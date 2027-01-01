@@ -32,7 +32,7 @@ Five folders, each with one job. `core` knows nothing of the modules or the comm
 |---|---|---|
 | `ir.h` | **Core, the IR**: types, values, operations, instructions, functions | `ir.c` prints it, `check.c` checks it |
 | `compile.h` | a whole program as Core, and the plug for whatever runs it | `program.c`; `lower.c` with the parts in `lower/` |
-| `syntax.h` | tokens and the syntax tree | `lex.c`, `parse.c`, `tree.c` |
+| `syntax.h` | tokens and the syntax tree. The rules are in [`Lily.g4`](../grammar/Lily.g4) | `lex.c`, `parse.c`, `tree.c` |
 | `packages.h` | files, the library, and approving packages | `packages.c` |
 | `system.h` | Windows, the others, and a bare chip | `system.c` |
 | `target.h` | a context: the place a program is compiled for, which may be another machine | `target.c` reads the blocks in `contexts/` |

@@ -7,7 +7,8 @@ typedef struct {
     Tok *t;
     int n, i;
     const Node *bare;
-} P; /* bare: the last `a and b` written without parentheses */
+    int place, top;
+} P; /* bare: the last `a and b` written without parentheses. place, top: where the last place in xs[...] and the last whole expression began */
 static Node *expr(P *), *expr_top(P *), *stmt(P *), *binary(P *, int), *unary(P *), *postfix(P *), *primary(P *),
     *block(P *), *arm(P *);
 
@@ -173,13 +174,11 @@ static Node *block(P *p) {
 }
 static Node *value(P *p) { /* what follows '=' */
     if (!take_kind(p, K_NL)) return expr(p);
-    bool deep = take_kind(p, K_INDENT);
+    if (!take_kind(p, K_INDENT)) FAIL(p, "what comes after '=' is missing; on a line of its own it needs to be indented");
     Node *e = expr(p);
-    if (deep) {
-        take_kind(p, K_NL);
-        if (!take_kind(p, K_DEDENT))
-            FAIL(p, "after '=' there is room for one expression. For several steps, use ':' instead");
-    }
+    take_kind(p, K_NL);
+    if (!take_kind(p, K_DEDENT))
+        FAIL(p, "after '=' there is room for one expression. For several steps, use ':' instead");
     return e;
 }
 static Node *named(P *p) {
@@ -322,6 +321,7 @@ static Node *catches(P *p, const Tok *t, Node *e) {
 }
 static Node *expr_top(P *p) { /* without '->', which ends the head of a definition */
     Tok *t = cur(p);
+    p->top = p->i;
     if (t->kind == K_NAME && is(ahead(p, 1), "=>")) {
         Node *l = N1(N_LIST, N1(N_NAME, name_str(p)));
         p->i++;
@@ -363,7 +363,8 @@ static Node *binary(P *p, int level) {
         }
         return ops ? N2(N_COMPARE, ops, xs) : first;
     }
-    bool from_start = level == 4 && p->i && is(&p->t[p->i - 1], "[") && (at(p, "..") || at(p, "..<")); /* xs[..3] */
+    const bool in_index = level == 4 && p->place == p->i;
+    bool from_start = in_index && (at(p, "..") || at(p, "..<")); /* xs[..3] */
     Node *l = from_start ? N1(N_NUM, STR("0")) : binary(p, level + 1);
     bool mixed = level == 1 && l == p->bare && l->kind == N_BINARY;
     while ((o = operator_at(p, level))) {
@@ -371,7 +372,7 @@ static Node *binary(P *p, int level) {
             (ahead(p, 1)->kind == K_NL || is(ahead(p, 1), ")") || is(ahead(p, 1), ":")))
             FAIL(p, "there is no '%s%s' in Lily; write %s= 1 on a line of its own", o, o, o);
         const Tok *w = &p->t[p->i - 1];
-        bool to_end = level == 4 && !w->text[2] && (at(p, "]") || at(p, ",")); /* xs[1..] */
+        bool to_end = in_index && !w->text[2] && (at(p, "]") || at(p, ",") || soft(p, "by")); /* xs[1..] */
         Node *r = to_end ? N1(N_NAME, STR("last")) : binary(p, level + 1);
         if (level == 1 && (mixed || (r == p->bare && r->kind == N_BINARY)))
             ly_fail(p->ly, w->line, w->col,
@@ -381,8 +382,8 @@ static Node *binary(P *p, int level) {
         if (level == 4 && soft(p, "by")) { /* 0..10 by 2. Only right after a range, so `by` stays free as a name */
             p->i++;
             l = N3(N_BINARY, STR("by"), l, binary(p, level + 1));
-            break;
         }
+        if (level == 4) break; /* 1..2..3 means nothing */
     }
     return l;
 }
@@ -411,26 +412,41 @@ static Node *unary(P *p) {
     leave(p);
     return N3(N_BINARY, STR(o), l, r);
 }
-static Node *args(P *p, const char *close) {
+static void argument(P *p, Node *out, const char *close) {
     static const char *const ops[] = {"+",  "-",  "*",  "/",  "%", "^",  ".+", ".-", ".*",
                                       "./", ".^", "==", "!=", "<", "<=", ">",  ">=", "and", "or", "not", "in"};
     Tok *t = cur(p);
+    Node *a = NULL;
+    if (at(p, "var") && ahead(p, 1)->kind == K_NAME && is(ahead(p, 2), ":"))
+        FAIL(p, "almost: 'var' goes with the type, as in %s: var Int", ahead(p, 1)->text);
+    if ((t->kind == K_OP || t->kind == K_WORD) && (is(ahead(p, 1), ",") || is(ahead(p, 1), close)))
+        for (size_t i = 0; i < sizeof ops / sizeof *ops; i++)
+            if (!a && at(p, ops[i])) a = N1(N_OPERATOR, STR(ops[i]));
+    if (a) p->i++;
+    else a = t->kind == K_NAME && is(ahead(p, 1), ":") ? named(p) : expr(p);
+    node_add(p->ly, out, a);
+}
+static Node *args(P *p, const char *close) {
+    Tok *t = cur(p);
     Node *out = N0(N_LIST);
     while (!take(p, close)) {
-        t = cur(p);
-        Node *a = NULL;
-        if (at(p, "var") && ahead(p, 1)->kind == K_NAME && is(ahead(p, 2), ":"))
-            FAIL(p, "almost: 'var' goes with the type, as in %s: var Int", ahead(p, 1)->text);
-        if ((t->kind == K_OP || t->kind == K_WORD) && (is(ahead(p, 1), ",") || is(ahead(p, 1), close)))
-            for (size_t i = 0; i < sizeof ops / sizeof *ops; i++)
-                if (!a && at(p, ops[i])) {
-                    a = N1(N_OPERATOR, STR(ops[i]));
-                }
-        if (a) p->i++;
-        else a = t->kind == K_NAME && is(ahead(p, 1), ":") ? named(p) : expr(p);
-        node_add(p->ly, out, a);
+        argument(p, out, close);
         if (!take(p, ",")) {
             need(p, close);
+            break;
+        }
+    }
+    return out;
+}
+static Node *places(P *p) { /* xs[1.., 0]: what stands in an index. Only here may a range have open ends */
+    Tok *t = cur(p);
+    Node *out = N0(N_LIST);
+    while (!take(p, "]")) {
+        p->place = p->i;
+        if (at(p, "..") || at(p, "..<")) node_add(p->ly, out, binary(p, 4));
+        else argument(p, out, "]");
+        if (!take(p, ",")) {
+            need(p, "]");
             break;
         }
     }
@@ -439,9 +455,10 @@ static Node *args(P *p, const char *close) {
 static Node *postfix(P *p) {
     Tok *t = cur(p);
     Node *e = primary(p);
+    if (t->kind == K_NUM && e->kind == N_QUANTITY) return e;
     while (!after_block(p)) {
         if (take(p, "(")) e = N2(N_CALL, e, args(p, ")"));
-        else if (e->kind != N_QUANTITY && take(p, "[")) e = N2(N_INDEX, e, args(p, "]"));
+        else if (take(p, "[")) e = N2(N_INDEX, e, places(p));
         else if (at(p, ".") && (ahead(p, 1)->kind == K_NAME || ahead(p, 1)->kind == K_WORD || is(ahead(p, 1), "$"))) {
             p->i++;
             if (take(p, "$")) e = N2(N_SPLICE_FIELD, e, name_str(p));
@@ -453,6 +470,10 @@ static Node *postfix(P *p) {
         else break;
     }
     return e;
+}
+static Node *condition(P *p) {
+    Tok *t = cur(p);
+    return N1(N_EXPR, expr(p));
 }
 static Node *loop(P *p, const Tok *t, NodeKind k) {
     Node *groups = N0(N_LIST);
@@ -469,15 +490,26 @@ static Node *loop(P *p, const Tok *t, NodeKind k) {
         }
         node_add(p->ly, groups, N2(N_PAIR, names, take(p, "in") ? expr(p) : NULL));
     } while (take(p, ","));
-    Node *w = where(p), *b = block(p);
-    return N3(k, groups, b, w);
+    Node *w = where(p);
+    if (k == N_FOR_ALL) { /* for all i in 0..<n: xs[i] > 0. A condition follows and no statement, so that a where after it is not taken for a part of it */
+        const Tok *at_block = cur(p);
+        Node *all = node_new(p->ly, N_BLOCK, at_block->line, at_block->col, 1, body(p, condition));
+        return N3(k, groups, all, w);
+    }
+    return N3(k, groups, block(p), w);
+}
+static bool soft_word(P *p) {
+    return soft(p, "by") || soft(p, "on") || soft(p, "any") || soft(p, "all") || soft(p, "with") || soft(p, "library") ||
+           soft(p, "parallel") || soft(p, "trusted") || soft(p, "true") || soft(p, "false");
 }
 static Node *primary(P *p) {
     Tok *t = cur(p);
     if (t->kind == K_NUM) {
         p->i++;
-        if (cur(p)->kind == K_NAME && cur(p)->line == t->line && !soft(p, "by"))
+        if (cur(p)->kind == K_NAME && cur(p)->line == t->line && !soft_word(p)) {
+            if (is(ahead(p, 1), "(")) FAIL(p, "a '*' is missing between %s and %s(...)", t->text, cur(p)->text);
             return N2(N_QUANTITY, STR(t->text), N1(N_NAME, name_str(p)));
+        }
         if (take(p, "[")) {
             Node *u = expr(p);
             need(p, "]");
@@ -534,8 +566,10 @@ static Node *primary(P *p) {
         return N1(N_SPLICE, N1(N_NAME, name_str(p)));
     }
     if (take(p, "(")) {
+        const bool top = p->top == p->i - 1;
         Node *xs = args(p, ")");
         p->bare = NULL;
+        if (at(p, "=>") && !top) FAIL(p, "a function of its own goes in parentheses here, as in f((a, b) => a + b)");
         bool comma = is(&p->t[p->i - 2], ",");
         if (take(p, "=>")) return lambda(p, t, xs);
         return xs->n == 1 && !comma && xs->kid[0]->kind != N_OPERATOR ? xs->kid[0] : N1(N_TUPLE, xs);

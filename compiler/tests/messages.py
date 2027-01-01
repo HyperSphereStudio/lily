@@ -3,6 +3,9 @@
 from common import CHECKED, check, finish, sh, write
 
 bad = [
+    ("x = 2 cos(1.5)", 1, "a '*' is missing between 2 and cos"),
+    ("f(xs: Array[Int]) = xs[1]\nx = 1 + (a, b) => a", 2, "goes in parentheses"),
+    ("x =\ny = 2", 2, "needs to be indented"),
     ("x = 1\nx = 2", 2, "not marked var"),
     ("f(a: f32) = a\nf(1.5) |> print\nf(1 == 2) |> print", 3, "I know 'f', but not for (Bool)"),
     ("a: i32 = 5\nb: i64 = 6\nprint(a + b)", 3, "convert one of them"),

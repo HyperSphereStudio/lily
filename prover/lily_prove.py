@@ -5,8 +5,11 @@ functions that say `where arithmetic.exact`. "Could not decide" is a refusal.
     lily core pump.lil | python3 lily_prove.py
 """
 
+import os
 import sys
 import z3
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../grammar"))
 from lily_parse import parse, Printer, LilyError
 
 RANGE = {

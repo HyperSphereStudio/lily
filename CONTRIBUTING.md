@@ -24,7 +24,9 @@ make format                             # lays out the code, with clang-format a
 
 Only the full set tries thousands of random programs, so it finds rare mistakes that the others miss.
 
-The tests need Python 3.9 or later with `numpy`, `scipy` and `z3-solver`. If clang, mingw, Wine or cross compilers with qemu are there, they are used too, and otherwise skipped with a note.
+The tests need Python 3.9 or later with `numpy`, `scipy`, `z3-solver` and `antlr4-python3-runtime==4.13.2`. If clang, mingw, Wine or cross compilers with qemu are there, they are used too, and otherwise skipped with a note.
+
+**A change of the grammar** goes into [`grammar/Lily.g4`](grammar/Lily.g4) first, where it is easiest to see whether it is natural. What needs a special case there is usually hard to learn, too. Then `make grammar`, which needs Java, makes a parser of it, and `compiler/core/parse.c` gets the same change. `make test SET=language` compares the two on hundreds of programs.
 
 What you contribute is published under the [MIT license](LICENSE), like the rest.
 

@@ -63,6 +63,7 @@ It builds on Linux and is written for macOS and Windows too. `make lily.exe` mak
 | `compiler` | Lily: the core and its modules in C, the command line and the standard library in Lily, and the tests |
 | `docs` | the guides, references and the design |
 | `examples` | small programs that run, each with its output |
+| `grammar` | the whole grammar of Lily in one readable file, [`Lily.g4`](grammar/Lily.g4) |
 | `prover` | proves functions marked `proven`. Written in Python |
 | `assets` | the icon |
 

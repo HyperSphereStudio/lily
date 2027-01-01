@@ -15,13 +15,14 @@ It reads what the compiler wrote, not the source, so a mistake in the compiler i
 
     ../compiler/lily core ../examples/pump.lil | python3 lily_prove.py
 
-It needs Python 3.9 or later and `pip install z3-solver`.
+It needs Python 3.9 or later and `pip install z3-solver antlr4-python3-runtime==4.13.2`.
 
 | File | Content |
 |---|---|
 | `lily_prove.py` | the prover: turns Core into questions for Z3 |
-| `lily_parse.py` | a parser for Lily. It is also the reference that the parser in C is compared with, in `compiler/tests/parity.py`, so a change of the grammar goes into both |
 | `test_prover.py` | right and wrong programs, and Core altered by hand |
+
+It reads Core with the parser that is made from [the grammar](../grammar/Lily.g4), which shares nothing with the compiler.
 
 **What it covers:** whole numbers of fixed sizes, yes-or-no values, lists and loops. Real numbers are treated as exact, and only in functions that admit it with `where arithmetic.exact`. "I could not decide" counts as no.
 

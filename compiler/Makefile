@@ -7,6 +7,7 @@
 # make security                             only the attacks
 # make ffi                                  only calling C, on every chip that has a compiler and an emulator here
 # make bindings                             the definitions of each system for C, Python, Julia, C# and Rust, in build/bindings
+# make grammar                              a parser in Python from ../grammar/Lily.g4, for the tests and the prover (needs Java)
 # make format                               lays out the C and Python code
 .DEFAULT_GOAL := lily
 MODULES ?= interpreter
@@ -81,7 +82,16 @@ clean:
 	rm -rf lily lily-checked lily.exe liblily.a liblily.so build
 bindings: lily
 	./lily run tools/bindings.lil
+# ANTLR is fetched once. Other copies of it: make grammar ANTLR=/somewhere/antlr.jar
+ANTLR ?= build/antlr-4.13.2-complete.jar
+build/antlr-4.13.2-complete.jar:
+	@mkdir -p build
+	curl -fsSL -o $@.new https://www.antlr.org/download/antlr-4.13.2-complete.jar
+	echo "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76  $@.new" | sha256sum -c - && mv $@.new $@
+grammar: $(ANTLR)
+	java -jar $(ANTLR) -Dlanguage=Python3 -visitor -no-listener -Werror -Xexact-output-dir -o ../grammar/generated ../grammar/Lily.g4
+	cd ../grammar/generated && rm -f *.interp *.tokens && tr -d '\r' < ../Lily.g4 | sha256sum | cut -c1-64 > made-from
 format:
 	clang-format -i $(wildcard core/*.c core/lower/*.[ch] command/*.c modules/*/*.c)
 	black -q -l 120 tests ../prover
-.PHONY: test ready ffi security bindings clean format always
+.PHONY: test ready ffi security bindings grammar clean format always
