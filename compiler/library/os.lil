@@ -159,7 +159,7 @@ start(on: Posix, command: Array[Text]) -> Finished or NoProgram:
     if child > 0: c.waitpid(child, var status, 0)
     if failed != "": return NoProgram(command[0], failed)
     ended = Int(status) % 128                   # the signal that ended it, or 0
-    Finished(if ended == 0: Int(status) / 256 % 256 else: 128 + ended, Text.words(said))
+    Finished(if ended == 0: div(Int(status), 256) % 256 else: 128 + ended, Text.words(said))
 closeall(files: Array[i32]): for file in files: c.close(file)
 everything(file: i32) -> Array[u8]:             # until the other end is closed
     var found: Array[u8] = []
@@ -191,7 +191,7 @@ ticks(on: Windows) -> Real:
     var each: i64 = 1
     kernel32.QueryPerformanceCounter(var n)
     kernel32.QueryPerformanceFrequency(var each)
-    Real(n / each) + Real(n % each) / Real(each)
+    Real(div(n, each)) + Real(n % each) / Real(each)
 sleep(on: Windows, seconds: Real): kernel32.Sleep(u32(min(floor(seconds * 1000.0) + 1.0, 4.0e9)))
 systeminfo() -> SystemInfo:
     var i = SystemInfo(0, 0, 0, nowhere, nowhere, Csize(0), 0, 0, 0, 0, 0)

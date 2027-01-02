@@ -341,6 +341,7 @@ static const Target *read_it(const char *name, const char *file, const char *tex
         t->memory = said(ly, t, "memory", NULL);
         t->constants = said(ly, t, "constants", NULL);
         t->growing = said(ly, t, "growing", NULL);
+        t->promotion = said(ly, t, "promotion", NULL);
         state(t, (Fact){.name = "name", .kind = FACT_TEXT, .text = t->name});
         if (!same) {
             t->next = all;

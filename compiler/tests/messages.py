@@ -8,7 +8,7 @@ bad = [
     ("x =\ny = 2", 2, "needs to be indented"),
     ("x = 1\nx = 2", 2, "not marked var"),
     ("f(a: f32) = a\nf(1.5) |> print\nf(1 == 2) |> print", 3, "I know 'f', but not for (Bool)"),
-    ("a: i32 = 5\nb: i64 = 6\nprint(a + b)", 3, "convert one of them"),
+    ("a: u64 = 5\nb: i64 = 6\nprint(a + b)", 3, "convert one of them"),
     ("print(y)", 1, "I don't know 'y'"),
     ("x: u8 = 300", 1, "does not fit in u8"),
     ("type P:\n    a: Real\np = P(1)\nprint(p.b)", 4, "no field named 'b'"),

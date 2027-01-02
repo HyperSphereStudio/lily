@@ -55,7 +55,7 @@ sig = "proven f(x: i32) -> (y: i32)"
 bad = [
     (
         "midpoint overflow, the classic binary-search bug",
-        *swap("position", "low + (high - low) / 2", "(low + high) / 2"),
+        *swap("position", "low + div(high - low, 2)", "div(low + high, 2)"),
         "fits in i32",
     ),
     (
@@ -75,7 +75,7 @@ bad = [
         *swap("addsaturating", "    if wide < -2_147_483_648: return -2_147_483_648\n", ""),
         "fits in i32",
     ),
-    ("division by zero", f"{sig}: 100 / x", "f", "never zero"),
+    ("division by zero", f"{sig}: div(100, x)", "f", "never zero"),
     (
         "loop with no reason to end",
         f"{sig}:\n    var i: i32 = 0\n    while i < 9: i += 1\n    i",
@@ -98,7 +98,7 @@ bad = [
     ),
     (
         "rests on a refused function",
-        "proven g(x: i32) -> (y: i32) where y > 0: 100 / x\nproven f(x: i32) -> (y: i32) where y > 0: g(x)",
+        "proven g(x: i32) -> (y: i32) where y > 0: div(100, x)\nproven f(x: i32) -> (y: i32) where y > 0: g(x)",
         "f",
         "was refused",
     ),

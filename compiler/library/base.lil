@@ -305,7 +305,7 @@ double(d: var Digits):
         i = length(d.list) - 1 - k
         x = 2 * d.list[i] + carry
         d.list[i] = x % 10
-        carry = x / 10
+        carry = div(x, 10)
     if carry > 0:
         d.list = join([carry], d.list)
         d.point += 1
@@ -314,7 +314,7 @@ halve(d: var Digits):
     var left = 0
     for i in eachindex(d.list):
         x = 10 * left + d.list[i]
-        d.list[i] = x / 2
+        d.list[i] = div(x, 2)
         left = x % 2
     if left > 0: d.list = join(d.list, [5])
     if length(d.list) > 0 and d.list[0] == 0:
@@ -382,7 +382,7 @@ withdigits(x: Real, digits: Int) -> Text:
 powerof(x: T, k: Int) -> T:
     check(k >= 0, "a power below 0 needs a number that can be divided; write one(x) / x^{-k}")
     if k == 0: return one(x)
-    half = powerof(x, k / 2)
+    half = powerof(x, div(k, 2))
     if k == 1: x else if k % 2 == 0: half * half else: half * half * x
 
 # ---- the operators by name, for handing over and for working on many values at once. fold(+, xs, 0) is fold(plus, xs, 0).
@@ -430,21 +430,21 @@ extend convert(as: Type[Real], x: Fixed) = Real(x.raw) / 65536.0
 (a: Fixed) + (b: Fixed) = Fixed(a.raw + b.raw)
 (a: Fixed) - (b: Fixed) = Fixed(a.raw - b.raw)
 -(a: Fixed) = Fixed(-a.raw)
-(a: Fixed) * (b: Fixed) = Fixed(i32((i64(a.raw) * i64(b.raw) + 32768) / 65536))
+(a: Fixed) * (b: Fixed) = Fixed(i32(div(i64(a.raw) * i64(b.raw) + 32768, 65536)))
 (a: Fixed) / (b: Fixed) -> Fixed:
     check(b.raw != 0, "this divides by zero")
-    Fixed(i32((i64(a.raw) * 131072 / i64(b.raw) + 1) / 2))
+    Fixed(i32(div(div(i64(a.raw) * 131072, i64(b.raw)) + 1, 2)))
 (a: Fixed) < (b: Fixed) = a.raw < b.raw
 extend zero(x: Fixed) = Fixed(0)
 extend one(x: Fixed) = Fixed(65536)
 extend abs(x: Fixed) = Fixed(abs(x.raw))
 extend weight(x: Fixed) = Real(abs(x))
-extend floor(x: Fixed) = Fixed(x.raw / 65536 * 65536)
-extend round(x: Fixed) -> Fixed = if x.raw < 0: -round(-x) else: Fixed((x.raw + 32768) / 65536 * 65536)
+extend floor(x: Fixed) = Fixed(div(x.raw, 65536) * 65536)
+extend round(x: Fixed) -> Fixed = if x.raw < 0: -round(-x) else: Fixed(div(x.raw + 32768, 65536) * 65536)
 extend show(x: Fixed):                          # with 5 digits after the dot, and whole numbers alone
-    n = (abs(i64(x.raw)) * 100000 + 32768) / 65536
+    n = div(abs(i64(x.raw)) * 100000 + 32768, 65536)
     behind = "{n % 100000}"
-    write((if x.raw < 0: "-" else: "") + "{n / 100000}." + repeat("0", 5 - length(behind)) + behind)
+    write((if x.raw < 0: "-" else: "") + "{div(n, 100000)}." + repeat("0", 5 - length(behind)) + behind)
 
 # The small ones go from -1 to just below 1: weights and signals that somebody has scaled. One bit is the sign, the others are
 # after the dot, so Fixed2 has only -1, -0.5, 0 and 0.5.
@@ -465,7 +465,7 @@ inside(n: T, end: T) -> T:
     check(n >= -end and n < end, "a small Fixed goes from -1 to just below 1, and this lies outside; nearest(Fixed4, x) takes the closest there is")
     n
 # n / by to the nearest whole number, and from the middle away from 0, as round does; without a step that could get too large
-rounded(n: i32, by: i32) -> i32 = n / by + (if n % by * 2 >= (if n < 0: by + 1 else: by): 1 else: 0)
+rounded(n: i32, by: i32) -> i32 = div(n, by) + (if n % by * 2 >= (if n < 0: by + 1 else: by): 1 else: 0)
 public open nearest(as, x)                      # the value of a type that lies closest to x, also if x is far outside
 extend nearest(as: Type[i8], x: Real) = i8(clamp(round(x), -128.0, 127.0))
 extend nearest(as: Type[i4], x: Real) = i4(clamp(round(x), -8.0, 7.0))
@@ -666,7 +666,7 @@ public search(xs: Array[T], x: T) -> Int:
     var low = 0
     var high = length(xs)
     while low < high:
-        middle = (low + high) / 2
+        middle = div(low + high, 2)
         if before(xs[middle], x): low = middle + 1 else: high = middle
     low
 # each value once, in order of size
@@ -877,7 +877,7 @@ evensteps(from: T, to: T, by: T, with: Bool, small: T) -> Spaced[T]:
 public spaced(from: Real, to: Real, n: Int) -> Spaced[Real]:
     check(n >= 2, "spaced needs at least 2 values")
     Spaced(from, to, to - from, Real(n - 1), n)
-extend length(r: Range[T]) -> Int = if (r.by > T(0)) == (r.first <= r.last): (Int(r.last) - Int(r.first)) / Int(r.by) + 1 else: 0
+extend length(r: Range[T]) -> Int = if (r.by > T(0)) == (r.first <= r.last): div(Int(r.last) - Int(r.first), Int(r.by)) + 1 else: 0
 extend length(r: Spaced[T]) -> Int = r.many
 extend at(r: Range[T], i: Int) -> T:
     check(i >= 0 and i < length(r), "this place lies outside the range")
@@ -909,7 +909,7 @@ extend sum(r: Range[T]) -> T:                 # half the number of values times 
     n = length(r)
     if n == 0: return T(0)
     ends = Int(r.first) + Int(r.last)
-    T(if n % 2 == 0: n / 2 * ends else: ends / 2 * n)
+    T(if n % 2 == 0: div(n, 2) * ends else: div(ends, 2) * n)
 extend sum(r: Spaced[T]) -> T = sum(for x in r: x)
 extend min(r: Range[T]) -> T:
     check(length(r) > 0, "an empty range has no smallest value")
@@ -949,7 +949,7 @@ public removeat(xs: var Array[T], at: Int) -> T:
 -(xs: Array[T]) -> Array[T] = for x in xs: -x
 (s: T) * (xs: Array[T]) -> Array[T] = for x in xs: s * x
 (xs: Array[T]) * (s: T) -> Array[T] = for x in xs: x * s
-(xs: Array[T]) / (s: T) -> Array[T] = for x in xs: x / s
+(xs: Array[T]) / (s: T) = for x in xs: x / s
 public open map(f, xs: Array[A], ys: Array[B]):
     check(length(xs) == length(ys), "these lists have different lengths")
     zs = for i in 0..<length(xs): f(xs[i], ys[i])
@@ -1043,7 +1043,7 @@ extend items(p: CartesianIndex) = p.data
 public cartesianindices(g: Grid[T]) -> Array[CartesianIndex] = for i in 0..<length(g.data): positionof(g.shape, i)
 positionof(shape: Array[Int], i: Int) -> CartesianIndex:
     far = strides(shape)
-    CartesianIndex(for d in eachindex(shape): i / far[d] % shape[d])
+    CartesianIndex(for d in eachindex(shape): div(i, far[d]) % shape[d])
 place(g: Grid[T], i: Int) -> Int:
     check(i >= 0 and i < length(g.data), "this is outside the grid")
     i
@@ -1097,7 +1097,7 @@ wheres(g: Grid[T], at: Array[Array[Int]]) -> Array[Int]:
         var start = 0
         for d in 1..<length(at):
             start += at[d][left % many[d]] * far[d]
-            left /= many[d]
+            left = div(left, many[d])
         start
     for start in lines, i in at[0]: start + i
 partshape(at: Array[Int]) -> Array[Int] = [length(at)]
@@ -1185,7 +1185,7 @@ linesin(from: Array[Int], shape: Array[Int]) -> Array[Int]:        # where each 
         var at = 0
         for d in 1..<length(shape):
             at += left % shape[d] * s[d]
-            left /= shape[d]
+            left = div(left, shape[d])
         at
 stretched(from: Array[Int], shape: Array[Int]) -> Array[Int]:
     s = strides(from)
@@ -1220,7 +1220,7 @@ positions(xs: Array[T]) -> Array[Int] = for i in eachindex(xs): i
 -(a: Grid[T]) -> Grid[T] = Grid(-a.data, a.shape)
 (s: T) * (a: Grid[T]) -> Grid[T] = Grid(s * a.data, a.shape)
 (a: Grid[T]) * (s: T) -> Grid[T] = Grid(a.data * s, a.shape)
-(a: Grid[T]) / (s: T) -> Grid[T] = Grid(a.data / s, a.shape)
+(a: Grid[T]) / (s: T) = Grid(a.data / s, a.shape)
 
 # ---- products of matrices, for any numbers that can be multiplied and added
 (a: Grid[A]) * (b: Grid[B]):
@@ -1401,15 +1401,15 @@ extend show(g: Grid[T]):
     n = g.shape[1]
     page = m * n
     far = if some(t => contains(t, " "), texts): 2 else: 1     # values with a space in them stand further apart
-    wide = for j in 0..<n: max(for k in 0..<length(texts) / page, i in 0..<m: length(texts[i + m * j + page * k]))
+    wide = for j in 0..<n: max(for k in 0..<div(length(texts), page), i in 0..<m: length(texts[i + m * j + page * k]))
     write("[")
-    for k in 0..<length(texts) / page:
+    for k in 0..<div(length(texts), page):
         if k > 0:                               # ;;; between pages, and one ; more for every dimension that starts again
             var left = k
             var d = 2
             write(";;;")
             while left % g.shape[d] == 0:
-                left /= g.shape[d]
+                left = div(left, g.shape[d])
                 d += 1
                 write(";")
             write("\n ")
@@ -1448,7 +1448,7 @@ steps: Array[i32] = [
     217682422, 119799282, 63234286, 32547596, 16520408, 8323747, 4178005, 2093067, 1047553, 524032, 262080, 131056, 65532,
     32767, 16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2
 ]
-coarse(x: i32) = Fixed((x + 4096) / 8192)       # from 29 bits after the dot back to 16
+coarse(x: i32) = Fixed(div(x + 4096, 8192))       # from 29 bits after the dot back to 16
 type Arrow:
     x: i32
     y: i32
@@ -1490,8 +1490,8 @@ level(a: i32, b: i32) -> Arrow:
     Arrow(x, y, angle)
 # (sin(x), cos(x)) as an arrow
 around(x: Fixed) -> Arrow:
-    var n = x.raw / 102943                      # quarter turns, a little too short; the rest of each is made up for below
-    var rest = (x.raw - n * 102943) * 8192 - n * 5800 - n * 17 / 32
+    var n = div(x.raw, 102943)                      # quarter turns, a little too short; the rest of each is made up for below
+    var rest = (x.raw - n * 102943) * 8192 - n * 5800 - div(n * 17, 32)
     if rest > halfpi:
         rest -= halfpi
         n += 1
@@ -1503,7 +1503,7 @@ extend cos(x: Fixed) = coarse(around(x).x)
 extend tan(x: Fixed) -> Fixed:
     a = around(x)
     check(a.x != 0, "the tangent has no value here")
-    Fixed(i32((i64(a.y) * 131072 / i64(a.x) + 1) / 2))
+    Fixed(i32(div(div(i64(a.y) * 131072, i64(a.x)) + 1, 2)))
 # how often a number has to be doubled to lie between 1/2 and 1, with 29 bits after the dot
 room(a: i32) -> Int:
     var n = 0
@@ -1528,7 +1528,7 @@ public angle(x: Fixed, y: Fixed) -> Fixed:
 public hypot(x: Fixed, y: Fixed) -> Fixed:
     if x.raw == 0 and y.raw == 0: return Fixed(0)
     n = room(max(abs(x.raw), abs(y.raw)))
-    long = i32(i64(level(moved(abs(x.raw), n), moved(abs(y.raw), n)).x) * i64(shrink) / i64(fine))
+    long = i32(div(i64(level(moved(abs(x.raw), n), moved(abs(y.raw), n)).x) * i64(shrink), i64(fine)))
     Fixed(if n > 0: shiftright(long + shiftleft(1, i32(n - 1)), i32(n)) else: moved(long, -n))
 extend atan(x: Fixed) = angle(Fixed(65536), x)
 extend asin(x: Fixed) -> Fixed:
@@ -1554,7 +1554,7 @@ extend sqrt(x: Fixed) -> Fixed:
 extend exp(x: Fixed) -> Fixed:
     if x.raw < -786432: return Fixed(0)         # below -12
     check(x.raw < 681392, "exp of this is too large for a Fixed")
-    var k = x.raw / 45426                       # doublings, and as above
+    var k = div(x.raw, 45426)                       # doublings, and as above
     var left = (x.raw - k * 45426) * 8192 - k * 767
     if left < 0:
         left += ln2
@@ -1576,5 +1576,5 @@ extend log(x: Fixed) -> Fixed:
         if more <= fine:
             m = more
             out -= steps[i]
-    Fixed((out + 4096) / 8192 + i32((i64(13 - n) * i64(ln2) + 4096) / 8192))
+    Fixed(div(out + 4096, 8192) + i32(div(i64(13 - n) * i64(ln2) + 4096, 8192)))
 extend pow(x: Fixed, y: Fixed) -> Fixed = if x.raw == 0 and y.raw > 0: x else: exp(y * log(x))

@@ -125,7 +125,7 @@ onebox(f, c: Array[Real], h: Array[Real]) -> Box:
 moved(c: Array[Real], h: Array[Real], d: Int, by: Real) -> Array[Real] = for i in eachindex(c): if i == d: c[i] + by * h[i] else: c[i]
 side(k: Int, i: Int) -> Bool:
     var x = k
-    for _ in 1..i: x /= 2
+    for _ in 1..i: x = div(x, 2)
     x % 2 == 1
 # from values that were measured
 public trapezoid(xs: Array[Real], ys: Array[Real]) = sum(for i in 1..<length(xs): 0.5 * (xs[i] - xs[i - 1]) * (ys[i] + ys[i - 1]))

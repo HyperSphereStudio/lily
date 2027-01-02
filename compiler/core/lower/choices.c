@@ -222,6 +222,8 @@ static Atom merge(L *l, const Node *e, Choice *c, Type *want) {
                 Type *more = both_are(l, t, c->r[i].a.type, e);
                 if (more) t = more;
             }
+    for (int i = 0; i < c->n && is_int(t) && promotes(l); i++) /* if yes: n else: 0.5 */
+        if (!c->r[i].a.type && c->r[i].a.kind == A_FLOAT) t = REAL;
     if (t->kind == T_NOTHING) AT(l, e, "this gives no value, and one is needed here");
     Atom v = later(l, e, t);
     Block *o = l->out;

@@ -167,6 +167,7 @@ typedef struct {
     int temps;
     const Space *via;
     const Def *self; /* the one being made */
+    bool widen; /* the next call may make numbers wider to fit: see promotion in values.c */
     const Def *only; /* of all definitions of the function that is called next, this one */
     const Node *ask; /* of this call: would a function of Lily's own fit as well? */
     struct Settled {
@@ -255,6 +256,8 @@ static Atom jump(L *, const Node *, const char *, const Space *home, Atom *, con
 static Atom call_each(L *, const Node *, const char *, const Space *home, Atom *, const char **label, int n, int k,
                       Type *want);
 static bool as_lists(L *, const Node *, const char *, const Space *home, Atom *, int n, Atom *);
+static bool promotes(const L *);
+static Type *wider(Type *, Type *);
 static bool is_builtin(const G *, const char *), knows(const char *), no_base(const G *);
 static void add_library(G *, Space *, const Node *);
 static Space *library_named(const G *, const char *);

@@ -32,9 +32,9 @@ public heap(first: (T, T) -> Bool, xs: Array[T]) -> Heap[T] = Heap(sort(first, x
 public add(h: var Heap[T], x: T):
     add(h.data, x)
     var i = length(h.data) - 1
-    while i > 0 and h.first(h.data[i], h.data[(i - 1) / 2]):
-        swap(var h.data, i, (i - 1) / 2)
-        i = (i - 1) / 2
+    while i > 0 and h.first(h.data[i], h.data[div(i - 1, 2)]):
+        swap(var h.data, i, div(i - 1, 2))
+        i = div(i - 1, 2)
 public next(h: Heap[T]) -> T:
     check(length(h) > 0, "this heap is empty")
     h.data[0]

@@ -56,7 +56,7 @@ A `Grid[T]` has any number of dimensions, and all of this is in base. [Guide 3](
 | searching | `findall`, `argmax`, `argmin`, `count`, `some`, `every`, `x in g` |
 | products | `a * b`, `outer`, `contract` for any number of dimensions |
 
-What is not as in Julia: counting starts at 0. `size` gives a list. A list is a plain column, so `v' * v` is a list of one value; `dot(v, v)` is the number. Whole numbers and reals are not mixed silently. A part is a copy, never a view.
+What is not as in Julia: counting starts at 0. `size` gives a list. A list is a plain column, so `v' * v` is a list of one value; `dot(v, v)` is the number. `div` rounds down, as `fld` does there, and not towards 0. A part is a copy, never a view.
 
 ## How it fits together
 

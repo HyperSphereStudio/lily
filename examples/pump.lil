@@ -23,6 +23,6 @@ proven averagelevel(readings: Array[i32, n]) -> (level: i32)
     var sum: i32 = 0
     for i in 0..<n where 0 <= sum <= 10_000 * i:
         sum += readings[i]
-    sum / n
+    div(sum, n)
 
 print(pump(1500, false, 0), pump(9500, true, 0), pump(5000, true, 3))

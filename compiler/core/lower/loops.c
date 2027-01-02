@@ -321,7 +321,7 @@ static bool is_operator(const char *s) { return (strchr("+-*/%", *s) && !s[1]) |
 /* What the compiler itself knows, without a definition in the library */
 static bool knows(const char *s) {
     static const char *const f[] = {"print", "pass",   "write",   "check",    "hash",      "before", "same",
-                                    "add",   "fill", "sizeof", "alignof", "offsetof", "layout", "ntuple"};
+                                    "add",   "fill", "sizeof", "alignof", "offsetof", "layout", "ntuple", "div"};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++)
         if (is_same(f[i], s)) return true;
     return yields(s);

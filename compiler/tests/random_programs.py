@@ -23,7 +23,9 @@ def ex(t, vs, d):
         return R.choice(mine) if mine and R.random() < 0.75 else f"{t}({lit(t)})"
     k = R.random()
     if k < 0.55:
-        return f"({ex(t, vs, d-1)} {R.choice('+-*/' if t[0] == 'f' else '+-*/%')} {ex(t, vs, d-1)})"
+        op = R.choice("+-*/" if t[0] == "f" else "+-*/%")
+        a, b = ex(t, vs, d - 1), ex(t, vs, d - 1)
+        return f"div({a}, {b})" if op == "/" and t[0] != "f" else f"({a} {op} {b})"
     if k < 0.65:
         return f"{R.choice(['min', 'max'])}({ex(t, vs, d-1)}, {ex(t, vs, d-1)})"
     if k < 0.8:

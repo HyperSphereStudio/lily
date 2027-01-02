@@ -45,7 +45,7 @@ print(parallel for i in 3..5: i, length(parallel for i in 3..<3: i), parallel fo
 print(parallel for i in i8(126)..i8(127): i, parallel for i in u8(254)..u8(255): i)
 small: Array[f32] = parallel for i in 0..<3: 0.1
 print(small, in context gpu: sum(parallel for i in 0..<100: i))
-half(xs: Array[T]) -> Array[T] = parallel for i in 0..<length(xs) / 2: xs[2 * i]
+half(xs: Array[T]) -> Array[T] = parallel for i in 0..<div(length(xs), 2): xs[2 * i]
 print(half([1, 2, 3, 4]), half(["a", "b"]), @sum(parallel for i in 0..<50: i * i))
 """))
 want = '[3.0, 10.0] [a1, b2] [2.5, 3.5]\n[3, 4, 5] 0 [] [7, 7, 7]\n[126, 127] [254, 255]\n[0.1, 0.1, 0.1] 4950\n[1, 3] [a] 40425\n'
@@ -74,7 +74,7 @@ says("two ranges are one too many", "ys = parallel for i in 0..<9, j in 0..<9: i
 fails = WORK + "f(i: Int) -> Array[Int]:\n    w = work(i)\n    check(i != 3777 and i < 4000)\n    [w, i]\nprint(length(parallel for i in 0..<9000: f(i)))\nprint(7)\n"
 told = {sh(CHECKED, "run", write(fails)).stderr for _ in range(4)} | {sh(*ONE, CHECKED, "run", write(fails)).stderr}
 check("a mistake in a pass stops the program, always with the same words", len(told) == 1 and "(i != 3777)" in told.pop())
-says("so does a division by zero", "xs = [1, 2, 0, 4, 0]\nprint(parallel for x in xs: 8 / x)\n", ":2:", "'8 / x' divides by zero")
+says("so does a division by zero", "xs = [1, 2, 0, 4, 0]\nprint(parallel for x in xs: div(8, x))\n", ":2:", "'div(8, x)' divides by zero")
 says("a pass that calls itself without end", "f(i: Int) -> Int = 1 + f(i + 1)\nprint(length(parallel for i in 0..<4000: if i < 3000: i else: f(i)))\n", "too many times")
 
 # ---- and it is quicker

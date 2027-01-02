@@ -10,7 +10,7 @@ depth(x: Int, y: Int, wide: Int, high: Int) -> Int:
     var p = 0.0
     var q = 0.0
     for k in 0..<50:
-        if p * p + q * q > 4.0: return min(k / 2, 9)
+        if p * p + q * q > 4.0: return min(div(k, 2), 9)
         next = p * p - q * q + a
         q = 2.0 * p * q + b
         p = next

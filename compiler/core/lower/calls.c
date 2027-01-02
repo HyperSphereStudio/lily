@@ -486,6 +486,7 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         if (is_same(s, maths[i]) && k == 1) {
             Atom a = expr(l, a0, want);
             if (!a.type) a = coerce(l, a0, a, want && is_float(want) ? want : REAL);
+            if (is_int(a.type) && promotes(l)) a = coerce(l, a0, a, REAL);
             if (!is_float(a.type))
                 AT(l, a0, "%s works on real numbers, f32 and f64, not on %s", s, type_text(l, a.type));
             *out = op1(l, n, math_op[i], a.type, a.type, a);
@@ -500,6 +501,17 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
     }
     if (is_same(s, "pow") && k == 2) { /* x^y by name, so the two never differ */
         *out = expr(l, node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, "^", n->line, n->col), a0, args->kid[1]), want);
+        return true;
+    }
+    if (is_same(s, "div") && k == 2) { /* down to the whole number below, as % counts on */
+        Type *const like = want && is_int(want) ? want : NULL;
+        Atom a = expr(l, a0, like), b = expr(l, args->kid[1], like);
+        Type *t = join(l, n, a, b, like);
+        if (!is_int(t)) AT(l, n, "div is for whole numbers, and this is %s; write floor(%s / %s)", type_text(l, t), show(l, a0), show(l, args->kid[1]));
+        a = coerce(l, a0, a, t);
+        b = coerce(l, args->kid[1], b, t);
+        if (b.kind == A_INT && !b.i) AT(l, n, "'%s' always divides by zero", show(l, n));
+        *out = op2(l, n, O_DIV, t, t, a, b);
         return true;
     }
     if ((is_same(s, "min") || is_same(s, "max")) && k == 2) {
@@ -1061,6 +1073,14 @@ static bool match(L *l, Def *d, const Atom *v, const char **label, int n, int *o
                     score[k] = 1;
                     continue;
                 }
+                if (l->widen && !var) { /* an Int where a Real is asked for */
+                    Type *const asked_for = plain ? known : whole_type;
+                    if (asked_for && widens(l, a.type, asked_for)) {
+                        type[k] = asked_for;
+                        score[k] = is_float(a.type) == is_float(asked_for) ? 2 : 1;
+                        continue;
+                    }
+                }
                 if ((score[k] = fits(l, p, a.type, env)) < 0) return false;
                 continue;
             }
@@ -1330,6 +1350,34 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
     }
     if (!best) {
         if (!must) return (Atom){.kind = A_INT};
+        if (!l->widen && promotes(l)) { /* f(n) for an f(x: Real), and f(n, 0.5) for an f(a: T, b: T) */
+            Type *most = NULL;
+            int numbers = 0;
+            bool all = true;
+            Atom *w = arena_get(a, z * sizeof *w);
+            for (int i = 0; i < n; i++) {
+                w[i] = v[i];
+                if (!v[i].type || !is_num(v[i].type) || (given && i < given->n && is_var(given->kid[i]))) continue;
+                all &= !numbers++ || wider(most, v[i].type);
+                if (all) most = numbers == 1 ? v[i].type : wider(most, v[i].type);
+            }
+            for (int way = 0; way < 2 && numbers; way++) {
+                if (way && (!all || numbers < 2)) break;
+                Block *now = l->out;
+                const int before = now->n;
+                for (int i = 0; i < n && way; i++)
+                    if (v[i].type && is_num(v[i].type) && !(given && i < given->n && is_var(given->kid[i]))) w[i] = coerce(l, at, v[i], most);
+                l->via = l->g->now == home ? NULL : home;
+                l->handed = given;
+                l->only = only;
+                l->widen = true;
+                Atom r = call(l, at, s, w, label, n, want, false);
+                l->widen = false;
+                if (r.kind == A_VALUE || r.type || l->dead) return r;
+                l->out = now;
+                now->n = before;
+            }
+        }
         for (int k = 0; k < n; k++)
             if (can_be_several(v[k].type) && !(given && k < given->n && is_var(given->kid[k])) &&
                 (op || takes_as_many(l->g, home, s, n)) && defines_for_one(l, s, home, op, n, k, v[k].type))

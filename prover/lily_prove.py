@@ -157,6 +157,8 @@ class Prover:
             return z3.Not(s.math(e[1], env))
         if k == "binary" and e[1] in ("and", "or"):
             return (z3.And if e[1] == "and" else z3.Or)(s.math(e[2], env), s.math(e[3], env))
+        if k == "call" and e[1] == ("name", "div") and len(e[2]) == 2:
+            return floor_div(s.math(e[2][0], env), s.math(e[2][1], env))
         if k == "binary" and e[1] in "+-*/%":
             a, b = s.math(e[2], env), s.math(e[3], env)
             if e[1] in "/%":

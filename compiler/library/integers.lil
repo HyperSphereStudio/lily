@@ -7,7 +7,7 @@ public gcd(a: Int, b: Int) -> Int:
         x = y
         y = r
     x
-public lcm(a: Int, b: Int) = if a == 0 or b == 0: 0 else: abs(a / gcd(a, b) * b)
+public lcm(a: Int, b: Int) = if a == 0 or b == 0: 0 else: abs(div(a, gcd(a, b)) * b)
 public iseven(n: Int) = n % 2 == 0
 public isodd(n: Int) = n % 2 == 1
 # a * b mod m, exact even when a * b does not fit in an Int
@@ -20,7 +20,7 @@ public timesmod(a: Int, b: Int, m: Int) -> Int:
     while y > 0:
         if y % 2 == 1: sum = if sum >= m - x: sum - (m - x) else: sum + x
         x = if x >= m - x: x - (m - x) else: x + x
-        y /= 2
+        y = div(y, 2)
     sum
 public powermod(a: Int, n: Int, m: Int) -> Int:
     check(n >= 0, "the power must not be negative")
@@ -30,7 +30,7 @@ public powermod(a: Int, n: Int, m: Int) -> Int:
     while k > 0:
         if k % 2 == 1: result = timesmod(result, x, m)
         x = timesmod(x, x, m)
-        k /= 2
+        k = div(k, 2)
     result
 # Miller-Rabin with bases that are known to be enough for every 64-bit number
 public isprime(n: Int) -> Bool:
@@ -41,7 +41,7 @@ public isprime(n: Int) -> Bool:
     var d = n - 1
     var twos = 0
     while d % 2 == 0:
-        d /= 2
+        d = div(d, 2)
         twos += 1
     for a in small:
         var x = powermod(a, d, n)
@@ -61,7 +61,7 @@ public primes(n: Int) -> Array[Int]:
     for i in 2..n:
         if crossed[i]: continue
         add(found, i)
-        if i <= n / i:
+        if i <= div(n, i):
             var k = i * i
             while k <= n:
                 crossed[k] = true
@@ -73,10 +73,10 @@ public factor(n: Int) -> Array[Int]:
     var left = n
     var found: Array[Int] = []
     var p = 2
-    while p <= left / p:
+    while p <= div(left, p):
         while left % p == 0:
             add(found, p)
-            left /= p
+            left = div(left, p)
         if Real(left) > 1.0e12 and isprime(left): break
         p += if p == 2: 1 else: 2
     if left > 1: add(found, left)
@@ -96,10 +96,10 @@ public digits(n: Int, base: Int) -> Array[Int]:
     check(base >= 2 and n >= 0, "digits needs n of at least 0 and a base of at least 2")
     var left = n
     var found = [n % base]
-    left /= base
+    left = div(left, base)
     while left > 0:
         add(found, left % base)
-        left /= base
+        left = div(left, base)
     reverse(found)
 
 # Numbers modulo m. With a prime m they form a field, so solve, inverse and determinant work on grids of them.
@@ -129,7 +129,7 @@ inversemod(a: Mod) -> Mod:
     var x = 0
     var y = 1
     while s != 0:
-        q = r / s
+        q = div(r, s)
         t = r - q * s
         r = s
         s = t

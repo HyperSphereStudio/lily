@@ -15,7 +15,7 @@ public choose(n: Int, k: Int) -> Int:
     var out = 1
     for i in 1..min(k, n - k):
         g = shared(out, i)
-        out = out / g * ((n - min(k, n - k) + i) / (i / g))
+        out = div(out, g) * div(n - min(k, n - k) + i, div(i, g))
     out
 shared(a: Int, b: Int) -> Int = if b == 0: a else: shared(b, a % b)
 # the slope of loggamma

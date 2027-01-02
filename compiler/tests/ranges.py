@@ -114,7 +114,7 @@ gives("break and continue", "for i in 1..9 by 2:\n    if i == 3: continue\n    i
 # ---- last
 gives("last, in any sum", """xs = [1, 2, 3, 4, 5]
 ys = [0, 1]
-print(xs[last], xs[last - 1], xs[last / 2], xs[min(9, last)], xs[ys[last]], xs[last - ys[last]], xs[last - 1..], xs[0..last by 2], xs[last..0 by -1])
+print(xs[last], xs[last - 1], xs[div(last, 2)], xs[min(9, last)], xs[ys[last]], xs[last - ys[last]], xs[last - 1..], xs[0..last by 2], xs[last..0 by -1])
 g = [1 2 3; 4 5 6]
 print(g[last, 0], g[0, last], g[last, last - 1], "hello"[last..0 by -1], "hello"[1..last - 1])
 var zs = [1, 2, 3]

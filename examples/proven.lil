@@ -34,7 +34,7 @@ proven position(xs: Array[i32, n], key: i32) -> (at: i32)
         where for all i in 0..<low: xs[i] < key
         where for all i in high..<n: key <= xs[i]
         where shrinks(high - low):
-        mid: i32 = low + (high - low) / 2
+        mid: i32 = low + div(high - low, 2)
         if xs[mid] < key: low = mid + 1
         else: high = mid
     low
@@ -51,7 +51,7 @@ proven average(xs: Array[u8, n]) -> (mean: u32)
     where 0 < n <= 4096
     where mean <= 255:
     sum: u32 = sumbytes(xs)
-    answer: u32 = sum / u32(n)
+    answer: u32 = div(sum, u32(n))
     if answer > 255: 255
     else: answer
 

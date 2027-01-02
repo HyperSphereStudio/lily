@@ -99,7 +99,9 @@ Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets nee
 
 ## Arithmetic tells the truth
 
-Whole numbers stop the program when they overflow. Wrapping around is there by name: `wrapadd`. A whole number becomes a real one where a real one is needed, but never the other way without a word. `/` between whole numbers always rounds down. Two sizes, such as `i32` and `i64`, are not mixed silently.
+Whole numbers stop the program when they overflow. Wrapping around is there by name: `wrapadd`. `7 / 2` is `3.5`. How many times 2 goes into 7 is `div(7, 2)`, which rounds down, so that `div(a, b) * b + a % b` is always `a`.
+
+**A number becomes one of a wider kind by itself,** where nothing else fits: `n * 1.5`, `sqrt(n)`, `[1, 2.5]`, and `Point(1, 2)` for fields that are `Real`. A whole number becomes a longer one or a real one, and `f32` becomes `f64`. It never goes the other way without a word, and `i64` with `u64` is refused, because neither holds the other. This is tried only after everything else, so it gives a meaning to lines that would be refused, and changes none that work. A type of yours takes part if it says how a number becomes one: `extend convert(as: Type[Money], x: Int) = ...`. **Cost:** a whole number above 9,007,199,254,740,992 is rounded when it becomes a `Real`. Lists are not converted, because that would make a copy nobody asked for. Proven code says every step itself.
 
 **Real numbers come out the same everywhere,** to the last digit. The mathematics library of each system rounds in its own way, so Lily brings its own `sin`, `exp` and the others, made only of the steps that the standard for real numbers fixes exactly. There are three kinds: for `Real`; for `f32`, which never uses a longer number on the way; and `Fixed`, with its small relatives `Fixed8`, `Fixed4` and `Fixed2`, for chips without real numbers.
 
@@ -154,6 +156,7 @@ concept Context:
     memory: Int = 0          # bytes for lists; 0 if that is no concern
     constants: Int = 0       # bytes for texts and tables that never change
     growing: Bool = true     # can a list in a var get longer?
+    promotion: Bool = true   # does a number become wider where it has to?
     about: Text = "a context"
 ```
 
@@ -198,6 +201,16 @@ Only lists are counted. Which numbers a chip keeps in registers and how deep its
 **Memory:** syntax trees, names and the library are there once for all contexts. Each makes only the functions it really uses. Forty that are open together take about half a megabyte each.
 
 **Cost:** copying a long list there and back takes time. Adding definitions to an open context compiles it again.
+
+**Settings are lines of a context too.** `promotion` says whether numbers become wider by themselves. It is on, and a context can say no:
+
+```
+context strict on here:
+    extend promotion = false
+print(in context strict: div(7, 2))
+```
+
+In there, `7 / 2` and `n * 1.5` are refused, with what to write instead. A setting reaches everything that is lowered for the block, so also the functions it calls. What was lowered before is not touched, because it cannot be changed any more. Each context has its own copy of every function, so nothing depends on which part ran first. Lily's own library works with either setting.
 
 **Not yet:** a context can load only libraries that came with Lily, and not one of yours. The arithmetic of the built-in numbers, `Text` and `Array` are still made by the compiler itself and not by a library. And every context has the same interpreter underneath. `gpu` has the numbers, sizes and functions of a GPU, but runs on your processor, and not faster. A context that makes machine code for its device is the next step. Functions cannot be handed from one context to another, and contexts of a program's own cannot stand on others that are already open, only on files.
 

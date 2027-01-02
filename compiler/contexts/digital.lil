@@ -6,5 +6,6 @@ context digital on computer:
     use linear, polynomials, signal, special, calculus, automatic, optimize, fitting
     use random, statistics, distributions
     use code, foreign                                           # code that writes code, and calling C
+    open promotion = true                                       # n * 1.5 works, and 7 / 2 is 3.5. A context of yours can say no
     open alignment = 8
     open highfirst = false

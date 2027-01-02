@@ -91,16 +91,16 @@ public point(l: Text) -> Int:                   # the number of a letter in Unic
     c
 public letter(c: Int) -> Text:                  # and the letter of a number
     if c < 128: Text.words([u8(c)])
-    else if c < 2048: Text.words([u8(192 + c / 64), u8(128 + c % 64)])
-    else if c < 65536: Text.words([u8(224 + c / 4096), u8(128 + c / 64 % 64), u8(128 + c % 64)])
-    else: Text.words([u8(240 + c / 262144), u8(128 + c / 4096 % 64), u8(128 + c / 64 % 64), u8(128 + c % 64)])
+    else if c < 2048: Text.words([u8(192 + div(c, 64)), u8(128 + c % 64)])
+    else if c < 65536: Text.words([u8(224 + div(c, 4096)), u8(128 + div(c, 64) % 64), u8(128 + c % 64)])
+    else: Text.words([u8(240 + div(c, 262144)), u8(128 + div(c, 4096) % 64), u8(128 + div(c, 64) % 64), u8(128 + c % 64)])
 public wide(t: Text) -> Array[u16]:
     var out: Array[u16] = []
     for l in letters(t):
         c = point(l)
         if c < 65536: add(out, u16(c))
         else:
-            add(out, u16(55296 + (c - 65536) / 1024))
+            add(out, u16(55296 + div(c - 65536, 1024)))
             add(out, u16(56320 + (c - 65536) % 1024))
     add(out, u16(0))
     out

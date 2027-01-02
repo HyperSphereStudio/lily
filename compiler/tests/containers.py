@@ -176,7 +176,7 @@ FIXED = [  # source, what must be in the answer, whether it runs
     ("var xs: Array[Int] = []\ntakelast(var xs)", "this list is empty", 0),
     ("var xs = [1]\nshorten(xs, 2)", "the list is shorter than that", 0),
     ("(a, b, c) = (1, 2)", "has 2 parts, but there are 3 names", 0),
-    ("n = 7\n(q, r) = (n / 2, n % 2)\nprint(q, r)", "3 1", 1),
+    ("n = 7\n(q, r) = (div(n, 2), n % 2)\nprint(q, r)", "3 1", 1),
     ('f(x: Int) -> (Int, Text) = (x, "t")\nprint(f(2).second, f(2))', "t (2, t)", 1),
     ("print((1, 2, 3, 4))", "(1, 2, 3, 4)", 1),
     ('x = 3\ncheck(x > 5, "{x} is too small")', "3 is too small", 0),
@@ -202,7 +202,7 @@ FIXED = [  # source, what must be in the answer, whether it runs
     ),
     ("xs: Array[Int?] = [1, none]\nprint(reverse(xs)[0] catch 9)", "9", 1),
     (
-        "concept M[T]:\n    half(a: T) -> Int\n    for all a in T: 2 * half(a) == a.v\ntype Even:\n    v: Int where v % 2 == 0 and v > 100\nextend example(n: Int) -> Even = Even(2 * n + 200)\nhalf(e: Even) = e.v / 2\nclaim M[Even]\nprint(1)",
+        "concept M[T]:\n    half(a: T) -> Int\n    for all a in T: 2 * half(a) == a.v\ntype Even:\n    v: Int where v % 2 == 0 and v > 100\nextend example(n: Int) -> Even = Even(2 * n + 200)\nhalf(e: Even) = div(e.v, 2)\nclaim M[Even]\nprint(1)",
         "1",
         1,
     ),

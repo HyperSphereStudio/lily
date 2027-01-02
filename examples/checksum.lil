@@ -8,7 +8,7 @@ fletcher(bytes: Array[u8, n]) -> u32:
     b * 256 + a
 
 reverse(xs: var Array[T, n]):
-    for i in 0..<n / 2:
+    for i in 0..<div(n, 2):
         keep = xs[i]
         xs[i] = xs[n - 1 - i]
         xs[n - 1 - i] = keep

@@ -63,7 +63,7 @@ everykey() -> Settings:
     if iswindows():
         mode = consolemode(keyboard())
         if mode < 0: return Unchanged
-        kernel32.SetConsoleMode(keyboard(), u32(mode - mode % 8 + (if mode / 512 % 2 == 1: 0 else: 512)))
+        kernel32.SetConsoleMode(keyboard(), u32(mode - mode % 8 + (if div(mode, 512) % 2 == 1: 0 else: 512)))
         return Windows(mode)
     var was = fill(u8(0), 256)                 # more than a struct termios needs anywhere
     if c.isatty(0) == 0 or c.tcgetattr(0, var was) != 0: return Unchanged
@@ -269,10 +269,10 @@ draw(d: var Draft, question: Text, asks: Int):
     before = asks + width(left)
     total = before + width(join(d.right, ""))
     put("{if d.row > 0: code("{d.row}A") else: ""}{back}{code("J")}{question}{left}{join(d.right, "")}{if total > 0 and total % columns == 0: "{back}\n" else: ""}")
-    moveup(total / columns - before / columns)
+    moveup(div(total, columns) - div(before, columns))
     put("{back}")
     moveright(before % columns)
-    d.row = before / columns
+    d.row = div(before, columns)
 backword(d: var Draft):
     while length(d.left) > 0 and d.left[last] == " ": d.left = slice(d.left, 0, length(d.left) - 1)
     while length(d.left) > 0 and d.left[last] != " ": d.left = slice(d.left, 0, length(d.left) - 1)
@@ -287,7 +287,7 @@ public editline(question: Text, history: Array[Text]) -> Line:
     was = everykey()
     put(code("?2004h") + question)
     shownow()
-    var d = Draft([], [], asks / max(screensize().columns, 1))
+    var d = Draft([], [], div(asks, max(screensize().columns, 1)))
     var at = length(history)
     var unsent = ""
     var answer: Line = Over

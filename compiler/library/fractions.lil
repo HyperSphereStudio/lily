@@ -13,16 +13,16 @@ common(a: Int, b: Int) -> Int:
 public fraction(top: Int, bottom: Int) -> Fraction:
     check(bottom != 0, "a fraction cannot have 0 below the line")
     g = common(top, bottom)
-    if bottom < 0: Fraction(-top / g, -bottom / g) else: Fraction(top / g, bottom / g)
+    if bottom < 0: Fraction(-div(top, g), -div(bottom, g)) else: Fraction(div(top, g), div(bottom, g))
 public fraction(n: Int) = Fraction(n, 1)
 (a: Fraction) + (b: Fraction) -> Fraction:
     g = common(a.bottom, b.bottom)
-    fraction(a.top * (b.bottom / g) + b.top * (a.bottom / g), a.bottom / g * b.bottom)
+    fraction(a.top * div(b.bottom, g) + b.top * div(a.bottom, g), div(a.bottom, g) * b.bottom)
 (a: Fraction) - (b: Fraction) = a + -b
 (a: Fraction) * (b: Fraction) -> Fraction:
     g = common(a.top, b.bottom)
     h = common(b.top, a.bottom)
-    fraction((a.top / max(g, 1)) * (b.top / max(h, 1)), (a.bottom / max(h, 1)) * (b.bottom / max(g, 1)))
+    fraction(div(a.top, max(g, 1)) * div(b.top, max(h, 1)), div(a.bottom, max(h, 1)) * div(b.bottom, max(g, 1)))
 (a: Fraction) / (b: Fraction) -> Fraction:
     check(b.top != 0, "this divides by zero")
     a * fraction(b.bottom, b.top)

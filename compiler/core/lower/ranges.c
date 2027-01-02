@@ -31,6 +31,9 @@ static bool written_down(const Node *n) {
 }
 static void counts(L *l, const Node *n, const Span *s, Atom from, Atom to, Atom by, Type *t) {
     if (!is_num(t)) AT(l, n, "a range goes from one number to another, and '%s' is %s", show(l, s->from), type_text(l, t));
+    const Node *const cut = s->to->kind == N_BINARY && is_same(s->to->kid[0]->text, "/") ? s->to : NULL;
+    if (is_float(t) && !s->by && cut && from.kind == A_INT)
+        AT(l, n, "'%s' is a real number, and this counts with whole ones; write div(%s, %s)", show(l, cut), show(l, cut->kid[1]), show(l, cut->kid[2]));
     if (is_float(t) && !s->by)
         AT(l, n, "between real numbers a range has to know how far each step goes, as in %s by 0.1. For a number of values that lie "
                  "equally far apart, write spaced(%s, %s, 11)", show(l, n), show(l, s->from), show(l, s->to));

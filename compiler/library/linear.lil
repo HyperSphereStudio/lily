@@ -22,7 +22,7 @@ public cross(a: Array[T], b: Array[T]) -> Array[T]:
 # every number of a times the whole of b, for grids of any number of dimensions
 public kron(a: Grid[A], b: Grid[B]):
     check(ndims(a) == ndims(b), "kron needs grids with as many dimensions as each other")
-    build(map((n, m) => n * m, size(a), size(b)), at => a[CartesianIndex(map((i, m) => i / m, at.data, size(b)))] * b[CartesianIndex(map((i, m) => i % m, at.data, size(b)))])
+    build(map((n, m) => n * m, size(a), size(b)), at => a[CartesianIndex(map((i, m) => div(i, m), at.data, size(b)))] * b[CartesianIndex(map((i, m) => i % m, at.data, size(b)))])
 
 # ---- sizes of things
 # the length of a vector, without overflow on the way
@@ -109,6 +109,16 @@ public det(a: Grid[T]) -> T:
     if f.swaps % 2 == 1: zero(d) - d else: d
 
 # ---- a = q * r, where the columns of q are at right angles and r is upper triangular
+# Whole numbers cannot be divided and stay whole, so these go on with real ones
+reals(a: Grid[Int]) -> Grid[Real] = map(x => Real(x), a)
+public lu(a: Grid[Int]) = lu(reals(a))
+public qr(a: Grid[Int]) = qr(reals(a))
+public inv(a: Grid[Int]) = inv(reals(a))
+public det(a: Grid[Int]) = det(reals(a))
+public solve(a: Grid[Int], b: Array[Int]) = solve(reals(a), for x in b: Real(x))
+public solve(a: Grid[Int], b: Array[Real]) = solve(reals(a), b)
+public solve(a: Grid[Real], b: Array[Int]) = solve(a, for x in b: Real(x))
+
 public type QR[T]:
     q: Grid[T]
     r: Grid[T]

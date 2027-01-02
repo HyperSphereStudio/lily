@@ -2,14 +2,30 @@
 
 /* ---- numbers take their type from what is around them */
 static Atom as_arrow(L *, const Node *, Atom, Type *);
+/* Promotion. A number may become one of a wider kind where nothing else fits, and never the other way round: whole numbers become longer
+   ones or real ones, f32 becomes f64. So a line that was refused gets a meaning, and no other line changes its own. The context says
+   whether it is so. Proven code says every step itself. */
+static bool promotes(const L *l) { return ly_target->promotion && !(l->fn && l->fn->proven); }
+static Type *wider(Type *a, Type *b) { /* the one of them that holds both, or NULL */
+    if (!a || !b || !is_num(a) || !is_num(b)) return NULL;
+    if (a == b) return a;
+    if (is_float(a) != is_float(b)) return is_float(a) ? a : b;
+    Type *const big = type_bits(a) >= type_bits(b) ? a : b, *const small = big == a ? b : a;
+    if (is_float(a) || is_signed(a) == is_signed(b)) return big;
+    return is_signed(big) && type_bits(big) > type_bits(small) ? big : NULL; /* i64 and u64: neither holds the other */
+}
+static bool widens(const L *l, Type *from, Type *to) { return from != to && promotes(l) && wider(from, to) == to; }
 static Atom coerce(L *l, const Node *at, Atom a, Type *t) {
     if (a.type == t) return a;
+    if (widens(l, a.type, t)) return op1(l, at, O_FROM, t, t, a);
     if (t->arrow) return as_arrow(l, at, a, t);
     if (t->kind == T_CHOICE) return either(l, at, a, t);
     sure(l, at, a);
     if (a.type)
         AT(l, at, "'%s' is %s, but %s is needed here%s", show(l, at), type_text(l, a.type), type_text(l, t),
-           is_num(a.type) && is_num(t) ? "; convert it yourself, so everyone can see it" : "");
+           is_num(a.type) && is_int(t) && at->kind == N_BINARY && is_same(at->kid[0]->text, "/")
+               ? arena_fmt(l->ly->arena, "; how many times it goes in, as a whole number, is div(%s, %s)", show(l, at->kid[1]), show(l, at->kid[2]))
+           : is_num(a.type) && is_num(t) ? "; convert it yourself, so everyone can see it" : "");
     if (a.kind == A_INT ? is_float(t) || (is_int(t) && int_fits(a.i, a.big, t)) : is_float(t)) {
         a.type = t;
         return a;
@@ -31,6 +47,10 @@ static Atom settle(L *l, const Node *at, Atom a, Type *want) {
 static Type *join(L *l, const Node *at, Atom a, Atom b, Type *want) {
     sure(l, at, a);
     sure(l, at, b);
+    if (promotes(l)) {
+        if (a.type && b.type && wider(a.type, b.type)) return wider(a.type, b.type);
+        if ((a.type && is_int(a.type) && !b.type && b.kind == A_FLOAT) || (b.type && is_int(b.type) && !a.type && a.kind == A_FLOAT)) return want && is_float(want) ? want : REAL;
+    }
     if (a.type && b.type && a.type != b.type) {
         const Node *less = at->kind == N_BINARY && is_num(a.type) && is_num(b.type)
                                ? is_float(a.type) && is_int(b.type)   ? at->kid[2]

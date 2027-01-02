@@ -228,7 +228,7 @@ No tricks with small steps: `f` runs once with a number type that carries its sl
 Any function that only computes can run while the program is being compiled. `@` insists on it:
 
 ```
-crcstep(c: u32, k: Int) -> u32 = if k == 0: c else: crcstep(if c % 2 == 1: bitxor(c / 2, 0xEDB88320) else: c / 2, k - 1)
+crcstep(c: u32, k: Int) -> u32 = if k == 0: c else: crcstep(if c % 2 == 1: bitxor(div(c, 2), 0xEDB88320) else: div(c, 2), k - 1)
 table = for i in 0..<256: crcstep(u32(i), 8)
 lookup(i: Int) = table[i]                  # the table becomes a part of the program
 print(lookup(1), @crcstep(2, 8))
@@ -398,7 +398,7 @@ steps(start: Int) -> Int:
     var n = start
     var k = 0
     while n != 1:
-        n = if n % 2 == 0: n / 2 else: 3 * n + 1
+        n = if n % 2 == 0: div(n, 2) else: 3 * n + 1
         k += 1
     k
 long = parallel for n in 1..3000: steps(n)

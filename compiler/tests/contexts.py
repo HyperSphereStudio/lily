@@ -189,6 +189,13 @@ for name, line, said in [("nolib", "use nolibrary", "no library named 'nolibrary
     write(f"context {name} on chip:\n    {line}\n", name + ".lil")
     stops(f"a context with a mistake: {name}", f"print(in context {name}: 1)\n", said)
 
+# ---- settings reach all that is lowered for a block, and nothing that was lowered for another place
+write("context strict on here:\n    extend promotion = false\n", "strict.lil")
+runs("a setting holds in its block only", "mixed(n: Int, x: Real) = n * x\nprint(mixed(2, 0.5), in context strict: Real(3) * 1.5, mixed(3, 0.5))\n", "1.0 4.5 1.5\n")
+stops("and in what the block calls", "mixed(n: Int, x: Real) = n * x\nprint(mixed(2, 0.5))\nprint(in context strict: mixed(2, 0.5))\n", ":1:", "mixes Int and Real")
+stops("7 / 2 is refused there, and never something else", "print(in context strict: 7 / 2)\n", "div(7, 2)", "Real(7) / Real(2)")
+runs("what is there by name stays", "print(in context strict: div(7, 2))\n", "3\n")
+
 # ---- each fills in more of the one below, and nothing has to be complete before it is needed
 write("context part:\n    public use base\n    type Int = i32\n    type Real = f32\n", "part.lil")
 runs("a context that leaves things open can run what does not need them", "f(x: Int) = 2 * x\nprint(in context part: f(4), in context part: 0.5 + 1.0)\n", "8 1.5\n")

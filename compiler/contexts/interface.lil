@@ -25,4 +25,5 @@ concept Context:
     memory: Int = 0             # how many bytes there are for lists, or 0 if that is no concern. A program that needs more is refused
     constants: Int = 0          # the same for texts and tables that never change, which many chips keep apart
     growing: Bool = true        # can a list in a var get longer? Not where no memory is handed out while a program runs
+    promotion: Bool = true      # does a number become one of a wider kind where it has to? n * 1.5, sqrt(n), and 7 / 2 is 3.5. If not, all that is refused
     about: Text = "a context"   # for people who choose one. It speaks of this context only, so no other has it from here

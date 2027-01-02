@@ -20,7 +20,7 @@ public interpolate(g: Grid[Real], at: Array[Real]) -> Real:
         var step = 1
         for d in 0..<n:
             up = left % 2
-            left /= 2
+            left = div(left, 2)
             t = at[d] - Real(base[d])
             factor *= if up == 1: t else: 1.0 - t
             place += step * min(base[d] + up, g.shape[d] - 1)

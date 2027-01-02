@@ -10,15 +10,17 @@ static bool is_order(const char *s) {
 /* A number that is written down takes the type around it. A type of somebody's own takes part if it says how a number becomes one:
    extend convert(as: Type[Money], x: Int) = ... */
 static void as_number(L *l, const Node *at, Atom *a, Type *t) {
-    if (a->type || !a->text || !t || (t->kind != T_STRUCT && t->kind != T_CHOICE) || t->stands || is_text(t) ||
+    if (a->type ? !is_num(a->type) || !promotes(l) : !a->text) return;
+    if (!t || (t->kind != T_STRUCT && t->kind != T_CHOICE) || t->stands || is_text(t) ||
         !l->g->base)
         return;
-    for (int real = a->kind == A_FLOAT; real < 2; real++) { /* 2 as an Int, or else as a Real */
+    for (int real = a->type ? is_float(a->type) : a->kind == A_FLOAT; real < 2; real++) { /* 2 as an Int, or else as a Real */
         Type **arg = arena_get(l->g->keep, sizeof *arg);
         *arg = t;
         Type *as = make_struct(l, base_type(l, at, "Type"), arg, at);
         Block *now = l->out;
         int before = now->n;
+        if (a->type && a->type != (real ? REAL : INT) && !widens(l, a->type, real ? REAL : INT)) continue;
         Atom v[2] = {of(let(l, at, O_MAKE, as, as, 0)->out), coerce(l, at, *a, real ? REAL : INT)};
         l->via = l->g->base;
         Atom r = call(l, at, "convert", v, NULL, 2, t, false);
@@ -45,10 +47,25 @@ static Atom arithmetic(L *l, const Node *n, const char *o, Atom a, Atom b, Type 
             if (r.kind == A_VALUE || r.type) return r;
             as_number(l, n, &xs[!!a.type], a.type ? a.type : b.type);
         }
+        if (a.type && b.type && is_num(a.type) != is_num(b.type) && promotes(l)) { /* z * n: with a longer n, or else with the n made into what z is */
+            for (int way = 0; way < 2; way++) {
+                l->widen = way;
+                Atom r = call(l, n, o, xs, NULL, 2, want, false);
+                l->widen = false;
+                if (r.kind == A_VALUE || r.type) return r;
+            }
+            as_number(l, n, &xs[!is_num(a.type)], is_num(a.type) ? b.type : a.type);
+        }
         return call(l, n, o, xs, NULL, 2, want, true);
     }
     Type *t = join(l, n, a, b, want);
     if (!is_num(t)) AT(l, n, "I don't know how to use '%s' on %s", o, type_text(l, t));
+    if (*o == '/' && is_int(t) && n->kind == N_BINARY) { /* 7 / 2 is 3.5, and how often 2 goes into 7 is div(7, 2) */
+        if (!promotes(l))
+            AT(l, n, "'%s' divides whole numbers, and that gives a real one. How many times it goes in is div(%s, %s); for the real one write Real(%s) / Real(%s)", show(l, n),
+               show(l, n->kid[1]), show(l, n->kid[2]), show(l, n->kid[1]), show(l, n->kid[2]));
+        t = want && is_float(want) ? want : REAL;
+    }
     a = coerce(l, n->kid[1], a, t);
     b = coerce(l, n->kid[2], b, t);
     Op op = *o == '+' ? O_ADD : *o == '-' ? O_SUB : *o == '*' ? O_MUL : *o == '/' ? O_DIV : O_MOD;
@@ -75,6 +92,8 @@ static Atom power(L *l, const Node *n, Atom a, Atom b, Type *want) {
         }
         return r;
     }
+    if (is_int(a.type) && !whole_k && promotes(l)) a = coerce(l, n->kid[1], a, b.type ? b.type : REAL); /* 2^0.5 */
+    if (b.type && is_float(a.type) && is_float(b.type) && promotes(l)) a = coerce(l, n->kid[1], a, wider(a.type, b.type));
     if (is_float(a.type)) {
         if (b.type && whole_k) b = op1(l, n->kid[2], O_FROM, a.type, a.type, b);
         return op2(l, n, O_POW, a.type, a.type, a, coerce(l, n->kid[2], b, a.type));
@@ -422,6 +441,8 @@ static Atom compare(L *l, const Node *n) {
                 typed.type = more;
                 continue;
             }
+            if (more && more == v[i].type) typed.type = more;
+            if (more && is_num(more)) continue;
             if (typed.type && typed.type != v[i].type &&
                 !(v[i].type->kind == T_CHOICE && accepts(v[i].type, typed.type)))
                 AT(l, n,
@@ -435,6 +456,8 @@ static Atom compare(L *l, const Node *n) {
         } else if (!typed.type && v[i].kind == A_FLOAT) typed.kind = A_FLOAT;
     }
     Type *t = natural(typed);
+    for (int i = 0; i < xs->n && is_int(t) && promotes(l); i++) /* n < 2.5 */
+        if (!v[i].type && v[i].kind == A_FLOAT) t = REAL;
     for (int i = 0; i < xs->n; i++) as_number(l, xs->kid[i], &v[i], t);
     for (int i = 0; i < xs->n; i++) v[i] = coerce(l, xs->kid[i], v[i], t);
     for (int i = 0; i < ops->n; i++) {

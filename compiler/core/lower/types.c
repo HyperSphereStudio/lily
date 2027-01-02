@@ -387,6 +387,7 @@ static TypeDef *def_of(const Type *t) { /* where a type of somebody's own was wr
 /* Cash and Card(...) are different types, but both are a Payment, so together they are Payments. NULL if they have nothing in common */
 static Type *both_are(L *l, Type *a, Type *b, const Node *at) {
     if (!a || !b || a == b) return a;
+    if (promotes(l) && wider(a, b)) return wider(a, b);
     if (a->kind == T_CHOICE && accepts(a, b)) return a;
     if (b->kind == T_CHOICE && accepts(b, a)) return b;
     const TypeDef *x = def_of(a), *y = def_of(b);

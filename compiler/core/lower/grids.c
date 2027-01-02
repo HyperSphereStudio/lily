@@ -13,6 +13,7 @@ static Atom gather(L *l, const Node *n, const Node *const *at, Atom *v, int many
         Type *more = v[i].type ? both_are(l, t, v[i].type, n) : t;
         if (more) t = more;
     }
+    if (real && !fixed && is_int(t) && promotes(l)) t = REAL;
     if (t->kind == T_NOTHING) AT(l, n, "'%s' gives no value to put in a list", show(l, at[0]));
     for (int i = 0; i < many; i++) v[i] = apart(l, at[i], coerce(l, at[i], v[i], t));
     Arena *was = l->ly->arena;

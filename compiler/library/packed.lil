@@ -43,8 +43,8 @@ public type Packed[T]:
 allones(wide: Int) -> u64 = shiftleft(u64(1), u64(wide)) - 1
 public pack(xs: Array[T]) -> Packed[T]:
     wide = bits(T)
-    each = 64 / wide
-    words = for from in 0..<(length(xs) + each - 1) / each:
+    each = div(64, wide)
+    words = for from in 0..<div(length(xs) + each - 1, each):
         var word: u64 = 0
         for k in 0..<min(each, length(xs) - from * each):
             word = bitor(word, shiftleft(bitand(pattern(coded(xs[from * each + k])), allones(wide)), u64(k * wide)))
@@ -55,15 +55,15 @@ extend length(x: Packed[T]) = x.count
 extend at(x: Packed[T], i: Int) -> T:
     check(0 <= i and i < x.count, "this place lies outside the packed list")
     wide = bits(T)
-    each = 64 / wide
-    decoded(T, Int(bitand(shiftright(x.words[i / each], u64(i % each * wide)), allones(wide))))
+    each = div(64, wide)
+    decoded(T, Int(bitand(shiftright(x.words[div(i, each)], u64(i % each * wide)), allones(wide))))
 extend put(x: var Packed[T], i: Int, value: T):
     check(0 <= i and i < x.count, "this place lies outside the packed list")
     wide = bits(T)
-    each = 64 / wide
+    each = div(64, wide)
     by = u64(i % each * wide)
-    old = bitand(x.words[i / each], shiftleft(allones(wide), by))
-    x.words[i / each] = bitor(bitxor(x.words[i / each], old), shiftleft(bitand(pattern(coded(value)), allones(wide)), by))
+    old = bitand(x.words[div(i, each)], shiftleft(allones(wide), by))
+    x.words[div(i, each)] = bitor(bitxor(x.words[div(i, each)], old), shiftleft(bitand(pattern(coded(value)), allones(wide)), by))
 extend items(x: Packed[T]) -> Array[T] = for i in 0..<x.count: x[i]
 extend show(x: Packed[T]) = write(items(x))
 

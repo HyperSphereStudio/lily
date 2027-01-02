@@ -33,9 +33,10 @@ for name, (low, high) in WHOLE.items():
     for a in every:
         for b in every:
             A, B = f"{name}({a})", f"{name}({b})"
-            for op, v in (("+", a + b), ("-", a - b), ("*", a * b), ("/", b and a // b), ("%", b and a % b)):
-                if b or op not in "/%":
-                    ask(f"{A} {op} {B}", v) if low <= v <= high else refused.append((A, op, B))
+            for op, v in (("+", a + b), ("-", a - b), ("*", a * b), ("div", b and a // b), ("%", b and a % b)):
+                said = f"div({A}, {B})" if op == "div" else f"{A} {op} {B}"
+                if b or op not in ("div", "%"):
+                    ask(said, v) if low <= v <= high else refused.append((A, op, B))
             ask(f"wrapadd({A}, {B})", wrapped(a + b, low, high))
             ask(f"wrapmul({A}, {B})", wrapped(a * b, low, high))
             ask(f"bitxor({A}, {B})", wrapped(a ^ b, low, high))

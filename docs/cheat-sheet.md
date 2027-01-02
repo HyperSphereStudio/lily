@@ -12,6 +12,7 @@ Here is most of the language, to look things up. To learn it, take the guide tha
 x = 5                                  # a name, fixed for good
 var total = 0                          # this one may change
 total += x
+print(7 / 2, div(7, 2), 7 % 2, x * 1.5)  # 3.5 3 1 7.5
 half: Real = 0.5                       # with its type: Int Real Bool Text Array[Int] (Int, Text) Int?
 print("total is {total}, half is {half}")
 

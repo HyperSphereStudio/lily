@@ -64,19 +64,19 @@ Numbers with a dot are for measuring, and numbers without are for counting. Divi
 
 ```
 print(7 / 2)
-print(7.0 / 2.0)
+print(div(7, 2))
 print(7 % 2)
 ```
 
 It shows:
 
 ``` text
-3
 3.5
+3
 1
 ```
 
-Seven apples for two people: each gets 3 whole ones, and 1 is left over. That is what `/` and `%` say about counting numbers. With a dot, Lily cuts the last apple in half.
+Seven apples for two people: with `/`, Lily cuts the last apple in half, and each gets 3.5. With `div`, each gets 3 whole ones, and `%` says that 1 is left over.
 
 ## 4. Give things a name
 

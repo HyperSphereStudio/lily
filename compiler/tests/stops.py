@@ -8,10 +8,10 @@ stops = [
     ('x: i32 = 2147483647\nprint("before")\nprint(x + 1)', "does not fit in i32"),
     ("xs = [1, 2, 3]\nfor i in 0..3: print(xs[i])", "outside the list"),
     ("xs = [1]\nprint(xs[0 - 1])", "outside the list"),
-    ("f(a: Int, b: Int) = a / b\nprint(f(1, 0))", "divides by zero"),
+    ("f(a: Int, b: Int) = div(a, b)\nprint(f(1, 0))", "divides by zero"),
     ("f(a: Int, b: Int) = a % b\nprint(f(1, 0))", "divides by zero"),
     ("f(a: i64) = -a\nprint(f(-9223372036854775807 - 1))", "does not fit in Int"),
-    ("f(a: i32, b: i32) = a / b\nprint(f(-2147483648, -1))", "does not fit in i32"),
+    ("f(a: i32, b: i32) = div(a, b)\nprint(f(-2147483648, -1))", "does not fit in i32"),
     ("a: i64 = 300\nprint(u8(a))", "does not fit in u8"),
     ("a: i64 = -1\nprint(u64(a))", "does not fit in u64"),
     ("f(x: Real) where x > 0 = sqrt(x)\nprint(f(-1))", "f needs 'x > 0'"),
@@ -45,7 +45,7 @@ check(
 
 r, why = outcome(
     write(
-        "f(a: i32) = print(a / 8, a % 8, a / 1, a % 1, a / 3, a % 3)\ng(a: u64) = print(a / 16, a % 16)\nfor i in [-17, -16, -8, -1, 0, 7, 9]: f(i32(i))\ng(18446744073709551615)"
+        "f(a: i32) = print(div(a, 8), a % 8, div(a, 1), a % 1, div(a, 3), a % 3)\ng(a: u64) = print(div(a, 16), a % 16)\nfor i in [-17, -16, -8, -1, 0, 7, 9]: f(i32(i))\ng(18446744073709551615)"
     )
 )
 check("dividing by fixed numbers rounds down", r and r[0].split("\n")[0] == "-3 7 -17 0 -6 1", why or "")
@@ -197,8 +197,8 @@ for src, line, want in [
     ("xs = [for x in [1]: x]", 1, "drop the brackets"),
     ("f(x: Int) = x\nprint(f)", 2, "'f' is a function; to see a result, call it"),
     ("x = 3\nprint(x(1))", 2, "x"),
-    ("print(7 / 0)", 1, "always divides by zero"),
-    ("a = 1\nb = 2.5\nprint(a + b)", 3, "write Real(a)"),
+    ("print(div(7, 0))", 1, "always divides by zero"),
+    ("a: i64 = 1\nb: u64 = 2\nprint(a + b)", 3, "convert one of them"),
     ("f(n) -> Array[Int, n] = fill(0, n)\nprint(f(2))", 1, "cannot be promised yet"),
 ]:
     r = sh(CHECKED, "check", write(src))

@@ -62,7 +62,7 @@ public standardize(xs: Array[Real]) -> Array[Real]:
 # the average over `width` values around each place, and over fewer near the ends
 public movingmean(xs: Array[Real], width: Int) -> Array[Real]:
     check(width >= 1, "the width must be at least 1")
-    for i in eachindex(xs): mean(slice(xs, max(i - width / 2, 0), min(i - width / 2 + width, length(xs))))
+    for i in eachindex(xs): mean(slice(xs, max(i - div(width, 2), 0), min(i - div(width, 2) + width, length(xs))))
 # places from 1; equal values share their average place
 public ranks(xs: Array[Real]) -> Array[Real]:
     o = order(xs)
