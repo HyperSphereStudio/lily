@@ -43,8 +43,8 @@ lily: $(ALL:%.c=build/plain/%.o) build/modules.inc
 lily-checked: $(ALL:%.c=build/checked/%.o) build/modules.inc
 	$(CC) $(CHECKS) $(filter %.o,$^) -o $@ -lm $(DL)
 # for Windows, made anywhere mingw is installed
-lily.exe: $(ALL) $(HEADERS) $(LISTS) ../assets/lily.ico
-	echo '1 ICON "../assets/lily.ico"' | x86_64-w64-mingw32-windres -O coff -o build/icon.o
+lily.exe: $(ALL) $(HEADERS) $(LISTS) ../assets/lily.ico ../assets/lily.manifest
+	printf '1 ICON "../assets/lily.ico"\n1 24 "../assets/lily.manifest"\n' | x86_64-w64-mingw32-windres -O coff -o build/icon.o
 	x86_64-w64-mingw32-gcc $(FLAGS) -D__USE_MINGW_ANSI_STDIO=1 $(CFLAGS) $(ALL) build/icon.o -o $@ -static -lm
 liblily.a: $(RUN:%.c=build/shared/%.o)
 	rm -f $@ && $(AR) rcs $@ $^

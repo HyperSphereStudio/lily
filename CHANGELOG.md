@@ -20,6 +20,7 @@ The first version with a number, and the first that is meant to be handed on.
 - **[The short form](docs/short-form.md):** the same program in the least room, with `lily shorter` and `lily longer`.
 - **`use compiler`:** a program can look at the syntax tree, the words and the Core of another one.
 - A loop on the last line of `in context gpu:` is the list that it gives, as everywhere else.
+- On Windows, names of files and folders may have letters of every language: `lily run café.lil`.
 - Text may hold the invisible joiners that Persian, Hindi and emoji need.
 
 **Documents:** [interfaces](docs/interfaces.md) shows what each short form stands for, and how a type of yours joins in. [Contexts](docs/contexts.md) has a page of its own. Examples leave out types that say nothing.

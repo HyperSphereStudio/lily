@@ -81,7 +81,7 @@ Much of Lily was drawn from other languages, above all from [Julia](https://juli
 | `examples` | small programs that run, each with its output |
 | `grammar` | the whole grammar of Lily in one readable file, [`Lily.g4`](grammar/Lily.g4) |
 | `prover` | proves functions marked `proven`. Written in Python |
-| `assets` | the icon |
+| `assets` | the icon, and what Windows needs to know about the program |
 
 ## License
 
