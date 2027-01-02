@@ -70,9 +70,9 @@ kind(t: Text, line: Int) -> Kind or NoDefinition:
     if t == "Address": return Pointer
     if startswith(t, "var Array["): return Changed(before(behind(t, "Array["), "]"), true)
     if startswith(t, "var "): return Changed(behind(t, "var "), false)
-    if startswith(t, "Array["):
-        inner = before(behind(t, "Array["), "]")
-        if not contains(inner, ","): return List(inner)
+    if startswith(t, "Array["): return List(before(behind(t, "Array["), "]"))
+    if startswith(t, "NTuple["):
+        inner = before(behind(t, "NTuple["), "]")
         many = read(Int, behind(inner, ",")) catch return NoDefinition(line, "'{t}' needs a length that is a number")
         return Row(before(inner, ","), many)
     first = letters(t)[0]
