@@ -7,7 +7,7 @@ import re
 
 from common import CHECKED, LILY, check, finish, sh, write
 
-LONG = '''xs = [3, 1, 2, 4]
+LONG = r'''xs = [3, 1, 2, 4]
 var total = 0
 for x in xs:
     total += x * 2 + 1
@@ -48,6 +48,9 @@ more = for x in xs: 2 * x + 1
 print(total, all, n, big, squares, count2, double(2), hasbig(xs), positive(3))
 print(map(x => double(x), xs), map(p => p.age, ps), fold((a, b) => a + b, xs, 0), roots, more)
 if positive(1) == true: print("yes")
+twolines(t: Text) -> Text:
+    return "{t}\n{t}"
+print(twolines("a"))
 '''
 # ---- what has to stay as it is, because the short form would mean something else
 STAYS = [

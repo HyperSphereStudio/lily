@@ -84,6 +84,7 @@ print(greet(Cat), total, n, odd[first])
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |
 | see what you could write shorter | `lily shorter hello.lil`, and [the ladder](ladder.md) |
+| unfold a line that is too dense | `lily longer hello.lil:12` |
 | know what a word or a function does | `lily help for`, `lily help split` |
 | see everything the command can do | `lily help` |
 

@@ -38,7 +38,7 @@ Kenneth Iverson wanted [the same of a notation](https://www.jsoftware.com/papers
 3. **It leaves out a step and keeps the meaning.** Types, failures and powers that somebody would have to know about stay visible.
 4. **It reaches far.** One dot for every function and every operator is one thing to learn. Five special cases are five.
 
-**How it is kept:** `lily shorter` shows the next step in your own program, and its tests put every answer into the program it came from and run both. A dot becomes the same loop that one would have written, so nobody has to choose between short and fast.
+**How it is kept:** `lily shorter` shows the next step in your own program, and `lily longer` the step back, for whoever reads a line that is too dense. Their tests put every answer into the program it came from and run both. A dot becomes the same loop that one would have written, so nobody has to choose between short and fast.
 
 **Cost:** there are several ways to write one thing. That breaks the rule against repetition on purpose, and only here: between two steps of the ladder, never beside each other on the same one.
 

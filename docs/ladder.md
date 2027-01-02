@@ -8,6 +8,14 @@ Lily shows you the next step herself, in your own program:
 lily shorter hello.lil
 ```
 
+And the way down. When somebody further up wrote a line that you can't read yet, she unfolds it, step by step, until only things are left that you know:
+
+``` text
+lily longer hello.lil:12
+```
+
+That is line 12. Without a number you see every line that has a longer form, one step down.
+
 And `lily help for` or `lily help split` tells you what a word or a function does, with something to try.
 
 ## One program at five heights
@@ -88,6 +96,22 @@ All five show 20. The first takes five lines, and five things to keep in mind: a
 | the same function for `Circle` and for `Box` | `larger(a, b) = area(a) > area(b)` | what a type can *do* matters, not what it is |
 
 `lily shorter` knows most of these. It compares text and does not know the types, so look at what it says before you take it: if a list holds `u8`, `sum` adds up in `u8`.
+
+`lily longer` goes through the same table from right to left. It asks the compiler for the types, so it only says what is surely the same, and leaves a line alone when it can't know. This is what it makes of `print(sum(xs[xs .% 2 .== 0] .^ 2))`, the last of the five programs:
+
+``` text
+a dot means: for each of them:
+    print(sum(for x in xs[xs .% 2 .== 0]: x^2))
+
+a list of answers keeps the places where the answer is yes:
+    print(sum(for x in filter(y => y % 2 == 0, xs): x^2))
+
+a step inside a line can have a line and a name of its own:
+    total = sum(for x in filter(y => y % 2 == 0, xs): x^2)
+    print(total)
+```
+
+and so on, down to two loops and an `if`.
 
 ## When not to climb
 

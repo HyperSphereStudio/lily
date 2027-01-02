@@ -6,6 +6,7 @@ The core turns a program into checked Core and stops there. What happens next is
 |---|---|---|
 | `interpreter` | runs Core directly, calls other libraries, and lets programs in C run Lily (`lily.h`) | yes |
 | `shorter` | `lily shorter FILE` shows what can be written shorter and means the same | yes |
+| `longer` | `lily longer FILE` shows what its short forms stand for; `lily longer FILE:12` unfolds line 12 step by step | yes |
 | `export-c` | `lily export FILE` writes a C header and a C file, so that C can call the public functions of a program | no |
 
 Add one by naming it when you build:

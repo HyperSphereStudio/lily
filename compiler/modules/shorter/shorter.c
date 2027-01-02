@@ -5,93 +5,14 @@
    came from and runs both, so a rule that changes the meaning does not stay unnoticed.
 
    An answer is a line: first line, last line, what it replaces if that is not all of these lines, the short form, and why. */
-#include "../../core/module.h"
-#include <string.h>
-
-typedef struct { Ly *ly; Buf *out; const Node *all; const char *within; } Tips; /* within: the statement, if other things stand before it in its line */
-
-/* ---- looking at trees */
-static bool is(const char *a, const char *b) { return a && b && !strcmp(a, b); }
-static bool name(const Node *n) { return n && n->kind == N_NAME; }
-static bool named(const Node *n, const char *s) { return name(n) && is(n->kid[0]->text, s); }
-static const char *word(const Node *n) { return n->kid[0]->text; }
-static bool same(const Node *a, const Node *b) {
-    if (a->kind != b->kind || a->n != b->n || (a->kind == N_STR && !is(a->text, b->text))) return false;
-    for (int i = 0; i < a->n; i++)
-        if (!same(a->kid[i], b->kid[i])) return false;
-    return true;
-}
-enum { HIDDEN = 1000 };
-static int uses(const Node *n, const char *s) { /* how often a name stands in there. In "{s}" it is used too, but not as a node */
-    if (!n) return 0;
-    if (n->kind == N_NAME) return is(word(n), s);
-    if (n->kind == N_TEXT) return strchr(word(n), '{') && strstr(word(n), s) ? HIDDEN : 0;
-    int k = 0;
-    for (int i = 0; i < n->n; i++) k += uses(n->kid[i], s);
-    return k;
-}
-static bool holds(const Node *n, NodeKind k) {
-    if (n->kind == k) return true;
-    for (int i = 0; i < n->n; i++)
-        if (holds(n->kid[i], k)) return true;
-    return false;
-}
-static int last_line(const Node *n) {
-    int k = n->line;
-    for (int i = 0; i < n->n; i++) {
-        int j = last_line(n->kid[i]);
-        if (j > k) k = j;
-    }
-    return k;
-}
-static const Node *only(const Node *block) { return block && block->kind == N_BLOCK && block->kid[0]->n == 1 ? block->kid[0]->kid[0] : NULL; }
-static const Node *given(const Node *s) { return s && s->kind == N_RETURN && s->n && s->kid[0]->kind != N_NONE ? s->kid[0] : NULL; }
-static int yesno(const Node *s) { /* return true, or true as the last value: 1. The same with false: 0. Else -1 */
-    const Node *v = s && s->kind == N_EXPR ? s->kid[0] : given(s);
-    return named(v, "true") ? 1 : named(v, "false") ? 0 : -1;
-}
-/* for x in xs: one statement */
-typedef struct { const Node *x, *xs, *what; } Loop;
-static bool plain_loop(const Node *s, Loop *l) {
-    if (s && s->kind == N_EXPR) s = s->kid[0];
-    if (!s || s->kind != N_FOR || s->kid[0]->n != 1 || s->kid[2]->n) return false;
-    const Node *g = s->kid[0]->kid[0];
-    if (g->kid[0]->n != 1 || !name(g->kid[0]->kid[0]) || g->kid[1]->kind == N_NONE) return false;
-    *l = (Loop){g->kid[0]->kid[0], g->kid[1], only(s->kid[1])};
-    return l->what != NULL;
-}
-static const Node *one_if(const Node *s, const Node **then) { /* if c: one statement. Gives c */
-    if (s && s->kind == N_EXPR) s = s->kid[0];
-    if (!s || s->kind != N_IF || s->kid[0]->n != 1 || s->kid[1]->kind != N_NONE) return NULL;
-    *then = only(s->kid[0]->kid[0]->kid[1]);
-    return *then ? s->kid[0]->kid[0]->kid[0] : NULL;
-}
-static const Node *call_of(const Node *n, const char *f, int k) {
-    if (n && n->kind == N_EXPR) n = n->kid[0];
-    return n && n->kind == N_CALL && n->kid[1]->n == k && (!f || named(n->kid[0], f)) ? n->kid[1] : NULL;
-}
+#include "trees.h"
 
 /* ---- writing */
-static const char *text(const Tips *t, const Node *n) {
-    Buf b = {0};
-    node_show(&b, n);
-    const char *s = arena_text(t->ly->arena, b.data ? b.data : "", b.len);
-    buf_free(&b);
-    return strstr(s, " ...") || strstr(s, "several lines") || strstr(s, "; ") ? NULL : s; /* not in one line */
-}
 static void tip(Tips *t, int from, int to, const char *part, const char *why, const char *shape, const char *a, const char *b, const char *c) {
     if (!a || !b || !c) return;
     buf_fmt(t->out, "%d\t%d\t%s\t", from, to, *part ? part : t->within);
     buf_fmt(t->out, shape, a, b, c);
     buf_fmt(t->out, "\t%s\n", why);
-}
-static const char *line_at(const Tips *t, int line, size_t *n) {
-    const char *s = t->ly->src, *end = s + t->ly->len;
-    for (; --line && (s = memchr(s, '\n', (size_t)(end - s))); s++) {}
-    if (!s) return *n = 0, "";
-    const char *e = memchr(s, '\n', (size_t)(end - s));
-    *n = (size_t)((e ? e : end) - s);
-    return s;
 }
 /* a name that is free everywhere: of `rows` each is a `row` */
 static const char *one_of(const Tips *t, const Node *xs) {
@@ -103,7 +24,6 @@ static const char *one_of(const Tips *t, const Node *xs) {
     }
     return !uses(t->all, "x") ? "x" : !uses(t->all, "each") ? "each" : NULL;
 }
-static Node *new(const Tips *t, NodeKind k, const Node *a, const Node *b) { return node_new(t->ly, k, a->line, a->col, b ? 2 : 1, (Node *)a, (Node *)b); }
 static const char *given_name(const Node *s, const Node **value, const Node **type, bool *var) { /* var s = 0, or var s: Int = 0 */
     *type = NULL;
     if (s->kind == N_DECLARE) {
@@ -221,7 +141,7 @@ static bool by_place(Tips *t, const Node *s) {
             buf_fmt(&b, all == k ? "for %s in %s" : "for (%s, %s) in enumerate(%s)", all == k ? each : i, all == k ? of : each, of);
             c = colon;
         } else {
-            buf_fmt(&b, "\\n");
+            buf_fmt(&b, "\x01");
             const int in = s->col - 1;
             if (n >= (size_t)in) c += in;
         }

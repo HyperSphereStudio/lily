@@ -4,7 +4,7 @@
 
 Lily is a general-purpose programming language that reads like plain language and refuses to hide anything. It is meant to grow from a first program to numerical science to firmware, without changing its rules on the way.
 
-**The more you understand, the less you write.** Lily carries as much meaning per line as a person can take in, stays exact, and can be used from the first hour. Each short form stands for a longer one that you know already, and `lily shorter` shows you the next one in your own program:
+**The more you understand, the less you write.** Lily carries as much meaning per line as a person can take in, stays exact, and can be used from the first hour. Each short form stands for a longer one that you know already, and `lily shorter` shows you the next one in your own program, while `lily longer` unfolds a line that is still too dense for you:
 
 ``` text
 var total = 0                             # everybody can write this on the first day

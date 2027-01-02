@@ -10,7 +10,7 @@ type Tip:
     why: Text
 tip(l: Text) -> Tip:
     w = split(l, "\t")
-    Tip(read(Int, w[0]) catch 0, read(Int, w[1]) catch 0, w[2], replace(w[3], "\\n", "\n"), w[4])
+    Tip(read(Int, w[0]) catch 0, read(Int, w[1]) catch 0, w[2], replace(w[3], "\x01", "\n"), w[4])
 shown(all: Array[Text]): for l in all: print("    " + l)
 indent(t: Text) -> Int = length(t) - length(trim("{t}|")) + 1
 

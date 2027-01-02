@@ -37,13 +37,12 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 
 ## From the first hour to mastery
 
-[The design](design.md#as-much-as-a-person-can-take-in) says that understanding should be rewarded with brevity. What is there: [the ladder](ladder.md), `lily shorter`, `lily help NAME`, messages that show what to write, and guides that build on each other. What is missing:
+[The design](design.md#as-much-as-a-person-can-take-in) says that understanding should be rewarded with brevity. What is there: [the ladder](ladder.md), `lily shorter` and `lily longer`, `lily help NAME`, messages that show what to write, and guides that build on each other. What is missing:
 
-1. **The way down.** `lily longer FILE` would write a dense line out step by step, for whoever reads the program of somebody further up. It needs the same rules in the other direction.
-2. **Exercises that answer.** A `lily learn` that asks what a line will show, comes back to what was wrong after a day and after a week, and goes on at the height where you are.
-3. **Types in `lily shorter`.** It compares text. With the types it could say more, and never has to warn.
-4. **Library names that can be guessed.** `some` and `every` are `any` and `all` nearly everywhere else. Lily answers with the right name, but the best message is the one nobody needs.
-5. **Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
+1. **Types in `lily shorter`.** It compares text. `lily longer` asks the compiler for the types already; with them `lily shorter` could say more, and would never have to warn.
+2. **More steps in `lily longer`.** It leaves grids alone, functions that are used with several types, what stands in a text between { and }, and lines with more than two lists under one dot.
+3. **Library names that can be guessed.** `some` and `every` are `any` and `all` nearly everywhere else. Lily answers with the right name, but the best message is the one nobody needs.
+4. **Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
 
 ## What would help most
 
