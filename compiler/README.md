@@ -81,13 +81,13 @@ See [the design](../docs/design.md#contexts-where-code-runs) for the reasons, an
 
 ## Lists
 
-A list of up to 64 fixed values lives in the frame. Others live on a second stack used only for lists. Every list inside a `var` has memory of its own, at any depth, so a part can grow or change without touching the rest. Reading a list out of a var shares that memory, and the compiler puts in a copy only where the var changes while the reader still needs it.
+A list, and a value of a `mutable type`, is a *thing*: a pointer to its memory with a small head in front, which says how many vars and other things have it. `modules/interpreter/things.c` is all of it. Names that are no var are not counted. What a function has loaded or made is noted in a *pool* instead, and let go when the function, or that pass of a loop, ends. Where only the next instruction looks at it, not even that. Types that can lead back to themselves are looked through for circles now and then.
 
-A function that gives a list back copies it to where its own part of that stack began, and everything above is free again; each pass of a loop does the same. `tests/lists.py` and `tests/nested.py` write random programs that make, grow, change, hand over and drop lists of lists and trees, and compare them with Python, where everything is copied. They run in `lily-checked`, a build that stops at the first wrong step in memory.
+The passes of a parallel loop have things of their own and never count or change those of others. `tests/mutable.py` has the rules one by one. `tests/lists.py` and `tests/nested.py` write random programs that make, grow, change, share and drop lists of lists and trees, and compare them with Python, where lists are shared in the same way. They run in `lily-checked`, a build that stops at the first wrong step in memory.
 
 ## Text
 
-A `Text` is a list of bytes that nobody can change, in UTF-8. Being a list, it is kept, copied and let go like one, and needed almost no code of its own. `"{a} and {b}"` becomes `gather()`, a write for each part, and `Text.written()`.
+A `Text` is a row of bytes that nobody can change, in UTF-8. On its way it lies on a stack of its own; in a var or a thing it has memory of its own. `"{a} and {b}"` becomes `gather()`, a write for each part, and `Text.written()`.
 
 ## The conversation
 

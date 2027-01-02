@@ -1,5 +1,5 @@
 # make                                      builds ./lily
-# make MODULES="interpreter export-c"       the same, with more modules in it: each is a folder in modules/
+# make MODULES="interpreter shorter export-c"       the same, with more modules in it: each is a folder in modules/
 # make liblily.a                            Lily for programs in C: modules/interpreter/lily.h and this
 # make test                                 the quick tests, for after every change (needs python3)
 # make test SET=numbers                     another set: language, numbers, machines, safety. tests/run.py says what is in them
@@ -10,7 +10,7 @@
 # make grammar                              a parser in Python from ../grammar/Lily.g4, for the tests and the prover (needs Java)
 # make format                               lays out the C and Python code
 .DEFAULT_GOAL := lily
-MODULES ?= interpreter
+MODULES ?= interpreter shorter
 CC ?= cc
 CFLAGS ?= -O2 -g
 FLAGS = -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wshadow -Wno-misleading-indentation -Wno-clobbered -Wno-type-limits -Ibuild
@@ -71,7 +71,7 @@ build/modules.inc: always
 SET ?= quick
 ready:
 	@$(MAKE) --no-print-directory -s -j8 lily liblily.a
-	@$(MAKE) --no-print-directory -s -j8 lily-checked MODULES="interpreter export-c"
+	@$(MAKE) --no-print-directory -s -j8 lily-checked MODULES="interpreter shorter export-c"
 test: ready
 	@python3 tests/run.py $(SET)
 ffi: ready

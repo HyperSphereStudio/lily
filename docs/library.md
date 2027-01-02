@@ -14,7 +14,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | Module | What is in it |
 |---|---|
 | base (no `use`) | `copy` for a value of its own; lists, sorting and searching; grids, see [below](#grids); `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
-| base, for keys and sets | `Dict`, `dict`, `get`, `remove`, `keys`, `values`, `merge`, `mapvalues`, `counts`, `groupby`; `Set`, `set`, `add`, `union`, `common`, `without`, `issubset`; `map` and `filter` on both; `numbered`, `pairs`, `sortby`, `takelast`, `insert`, `removeat` |
+| base, for keys and sets | `Dict`, `dict`, `get`, `remove`, `keys`, `values`, `merge`, `mapvalues`, `counts`, `groupby`; `Set`, `set`, `add`, `union`, `common`, `without`, `issubset`; `map` and `filter` on both; `enumerate`, `pairs`, `sortby`, `takelast`, `insert`, `removeat` |
 | `collections` | `Queue` and `Heap`: `queue`, `heap`, `add`, `next`, `take` |
 | base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeat`, `bytes`; `\x1b` for the character with that number; `round(x, digits: 2)` for the closest number with two digits after the dot |
 | base, for reading | `read(Int, "42")`, `read(Real, "2.5")`, `read(Header, bytes)`, `Stream` and `rest` for bytes that are read one thing after another |
@@ -53,7 +53,7 @@ A `Grid[T]` has any number of dimensions, and all of this is in base. [Guide 3](
 | putting together | `[a b; c d]`, `cat(a, b, dims: 1)`, `vcat`, `hcat`, `stack`, `repeat` |
 | another order | `g'`, `transpose`, `permutedims`, `reverse`, `circshift`, `rotl90`, `rotr90`, `rot180` |
 | along a dimension | `sum`, `product`, `min`, `max`, `cumsum`, `cumprod`, `diff`, `sort`, `mapslices`, all with `dims` |
-| searching | `findall`, `argmax`, `argmin`, `count`, `some`, `every`, `x in g` |
+| searching | `findall`, `argmax`, `argmin`, `count`, `some`, `every`, `x in g`. The last three of the functions take a question, `some(x => x > 3, g)`, or the answers, `some(g .> 3)` |
 | products | `a * b`, `outer`, `contract` for any number of dimensions |
 
 What is not as in Julia: counting starts at 0. `size` gives a list. A list is a plain column, so `v' * v` is a list of one value; `dot(v, v)` is the number. `div` rounds down, as `fld` does there, and not towards 0. A part is a copy, never a view.

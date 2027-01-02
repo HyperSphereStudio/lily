@@ -1,0 +1,41 @@
+# lily shorter FILE: what you wrote the long way, and the short way that means exactly the same. Nothing is changed.
+
+use files
+
+type Tip:
+    first: Int
+    final: Int
+    part: Text                                  # what it replaces, if that is not all of these lines
+    short: Text
+    why: Text
+tip(l: Text) -> Tip:
+    w = split(l, "\t")
+    Tip(read(Int, w[0]) catch 0, read(Int, w[1]) catch 0, w[2], replace(w[3], "\\n", "\n"), w[4])
+shown(all: Array[Text]): for l in all: print("    " + l)
+indent(t: Text) -> Int = length(t) - length(trim("{t}|")) + 1
+
+shorter(file: Text) -> nothing or NoFile:
+    source = try read(Text, File(file))
+    answer = host(0, "shorter\n{file}\n{source}")
+    said = lines(answer)
+    if not startswith(answer, "F"): return NoFile(file, slice(answer, 1, length(answer)))
+    have = lines(source)
+    tips = for l in said[1..]: tip(l)
+    for t in tips:
+        place = if t.first == t.final: "line {t.first}" else: "lines {t.first} to {t.final}"
+        print("{place}: {t.why}")
+        deep = indent(have[t.first - 1])
+        if t.part != "": print("    {t.part}\n  is\n    {t.short}\n")
+        else:
+            shown(for l in have[t.first - 1..t.final - 1]: slice(l, min(deep, length(l)), length(l)))
+            print("  is")
+            shown(lines(t.short))
+            print()
+    print(if length(tips) == 0: "I know nothing shorter for {file}." else: "{length(tips)} {if length(tips) == 1: "place" else: "places"}. The long way is just as right; take the short one when you read it as easily.")
+
+match shorter(split(host(2), "\n")[1]):
+    NoFile(name, why):
+        warn(why)
+        host(3, "1")
+        pass()
+    else: pass()

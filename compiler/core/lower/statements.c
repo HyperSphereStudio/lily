@@ -253,7 +253,26 @@ static void assign(L *l, const Node *n) {
     if (t->kind == N_TUPLE) {
         if (*o != '=') AT(l, t, "several names can only be given their first values, with =");
         Atom v = expr(l, e, NULL);
-        if (!l->dead) take_apart(l, t, t->kid[0], v, false);
+        const Node *to = t->kid[0];
+        bool fresh = true;
+        for (int i = 0; i < to->n; i++) fresh = fresh && to->kid[i]->kind == N_NAME && !find(l->env, str(to->kid[i]));
+        if (l->dead) return;
+        if (fresh) {
+            take_apart(l, t, to, v, false);
+            return;
+        }
+        /* (a, b) = (b, a) and (xs[0], xs[1]) = ...: first all the parts, then each goes to its place by an = of its own */
+        Node *parts = node_new(l->ly, N_LIST, t->line, t->col, 0);
+        for (int i = 0; i < to->n; i++) {
+            const Node *m = to->kid[i];
+            node_add(l->ly, parts, is_name(m, "_") ? (Node *)m : word_node(l, m, arena_fmt(l->ly->arena, "part %d %d %d", i, m->line, m->col)));
+        }
+        take_apart(l, t, parts, v, false);
+        for (int i = 0; i < to->n; i++) {
+            const Node *m = to->kid[i];
+            if (is_name(m, "_")) continue;
+            assign(l, node_new(l->ly, N_ASSIGN, m->line, m->col, 4, node_new(l->ly, N_LIST, m->line, m->col, 0), node_str(l->ly, "=", m->line, m->col), (Node *)m, parts->kid[i]));
+        }
         return;
     }
     if (put_several(l, n, t, o, e)) return;

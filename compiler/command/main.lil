@@ -1,7 +1,7 @@
 # The command `lily`. What is typed after it comes in here, and everything Lily says about it is said here.
 # Only the work itself is asked of the C around it: host(0, ...) reads, checks and runs a program.
 
-use files
+use files, know
 
 # ---- modules. Each one that was built into this Lily can bring a command, with a program of its own in Lily
 type Extra:
@@ -16,7 +16,7 @@ added() -> Text:                                # what they say about themselves
     "from modules:\n" + join(for e in found: "  lily {e.command} FILE{repeat(" ", max(1, 9 - length(e.command)))}{e.about}\n", "") + "\n"
 knownmodules = [Extra("export", "export-c", "writing C for other programs to call")]      # known, but not in here
 
-help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nEach of them can act as if it were on another machine: lily check FILE --for=gpu,msp430\n\nYour first program can be one line:  print(\"hello\")\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
+help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nEach of them can act as if it were on another machine: lily check FILE --for=gpu,msp430\n\nYour first program can be one line:  print(\"hello\")\nAsk me about a word or a function:  lily help for    lily help split\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
 
 # what was typed may hold characters that a terminal obeys
 visible(t: Text) -> Text = read(Text, for b in bytes(t): if (b < 32 and b != 10) or b == 127: u8(63) else: b) catch "?"
@@ -110,7 +110,7 @@ lily(words: Array[Text]) -> Int:
     what = words[0]
     var n = length(words)
     if what == "help" or what == "--help" or what == "-h":
-        print(help())
+        print(if length(words) > 1: explained(join(words[1..], " ")) else: help())
         return 0
     if what == "look" and n == 2: return packages(ask("look", words[1], ""))
     if what == "trust" and n >= 3: return trust(words)

@@ -60,7 +60,7 @@ numbers = [5, 12, 8, 20]
 doubled = for n in numbers: 2 * n
 print(doubled, sum(for n in numbers: n * n))
 print(numbers[0], numbers[last], numbers[1..], numbers[..1], numbers[1..<3])
-for (i, n) in numbered(numbers):
+for (i, n) in enumerate(numbers):
     if n == 8: continue
     print("{i}: {n}")
 ```
@@ -103,7 +103,7 @@ It shows:
 
 Any function can do this, also your own. The lists have to be equally long, and a single value is used for all of them. However long the expression is, it becomes one loop, so it is as fast as if you had written the loop yourself.
 
-A list belongs to one name. If you want to change one, mark it `var`. If two names should have their own, make a `copy`. A function that changes what you hand it must say so, and so must you:
+A list is shared. A second name for it means the same list, and a function that you hand it to can change it. If you want another one that starts the same, make a `copy`:
 
 ```
 scores = [3, 1, 2]
@@ -123,7 +123,9 @@ It shows:
 [100, 1, 2, 9] [13, 11, 12]
 ```
 
-So when you read a call without `var`, you know that nothing of yours changes.
+`raiseall` changed `other`, and `scores` is a list of its own. Without `copy`, both names would show the same. To hand out a list that nobody may change, hand out `frozen(scores)`.
+
+`var` is about names, not about lists. `scores[0] = 100` changes the list, and `scores` still means that list. `scores = [1]` would give the *name* another list, and for that it has to be a `var`.
 
 ## Dictionaries and sets
 
@@ -200,6 +202,26 @@ arrives in 2 days
 ```
 
 Every kind needs its line, so Lily tells you if you forget one. `_` is for a part you don't need.
+
+A `type` is a value, like a number: after `q = p`, each has its own. If a change should be seen by everybody who has it, as with a list, say so once, at the type:
+
+```
+mutable type Account:
+    owner: Text
+    balance: Int
+pay(a: Account, amount: Int): a.balance += amount
+
+mine = Account("Ann", 10)
+same = mine
+pay(same, 5)
+print(mine.balance)
+```
+
+It shows:
+
+``` text
+15
+```
 
 ## When something can go wrong
 
@@ -413,6 +435,20 @@ print("run me with: lily test")
 ```
 
 `lily test file.lil` runs every function whose name begins with `test`. `lily check file.lil` looks for mistakes without running anything.
+
+## Shorter, now that you know it
+
+These mean the same, line by line. Cover the right side and say what it will be:
+
+| The long way | The short way |
+|---|---|
+| `for x in xs: sqrt(x)` | `sqrt.(xs)` |
+| `map(p => p.age, people)` | `map(.age, people)` |
+| a loop with `if x > 3: n += 1` | `n = count(xs .> 3)` |
+| `t = a`, `a = b`, `b = t` | `(a, b) = (b, a)` |
+| `print(length(sort(xs)))` | `xs \|> sort \|> length \|> print` |
+
+`lily shorter file.lil` finds such places in what you wrote, and [the ladder](../ladder.md) explains each step.
 
 ## What next
 

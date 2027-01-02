@@ -35,7 +35,7 @@ odd = abs.(squares .* 2 .- 9)          # a dot: value by value, all in one loop
 
 xs = [3, 1, 2]
 add(xs, 9)
-ys = copy(xs)                          # a list that changes has one owner, so a second name needs its own
+ys = xs                                # the same list under another name. copy(xs) is one of its own
 xs[0] = 7
 print(xs[0], xs[last], xs[last - 1], xs[1..], xs[last..0 by -1], length(xs), sum(xs), sort(xs), filter(n => n > 2, xs))
 g = [1 2; 3 4]                         # a grid: a space for the next column, ; for the next row
@@ -43,7 +43,9 @@ print(g[0, 1], g[0, ..], g[.., 1], size(g), g * g, g .* g, g', [g; 5 6], sum(g, 
 ages = dict([("ann", 31), ("bob", 25)])
 print(ages["ann"], "bob" in ages, 3 in set([1, 3]))
 
-type Point:
+mutable type Account:                  # shared, as a list is: whoever has it sees its changes
+    balance: Int
+type Point:                            # a value: every name has its own
     x: Real
     y: Real
 type Figure = Circle(r: Real) or Box(w: Real, h: Real) or Dot
@@ -56,7 +58,7 @@ print(Point(1, 2) + Point(3, 4), area(Box(2, 3)))
 
 n = read(Int, "42") catch 0            # what may fail says so: use this instead, or catch return ..., or try
 if try read(Int, "7", var k): print(k)  # or ask first. k exists only if it worked
-bump(c: var Int): c += 1               # var: the caller's own value is changed, and the call shows it
+bump(c: var Int): c += 1               # var: the caller's name gets another value, and the call shows it
 bump(var total)
 
 concept Named:                         # what a type must be able to do. Its name then works like a type
@@ -81,6 +83,8 @@ print(greet(Cat), total, n, odd[first])
 | give a type another name | `type Meters = Real` |
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |
+| see what you could write shorter | `lily shorter hello.lil`, and [the ladder](ladder.md) |
+| know what a word or a function does | `lily help for`, `lily help split` |
 | see everything the command can do | `lily help` |
 
 [The library](library.md) lists what is ready to use. If a message ever leaves you stuck, that is a fault in the message. Please report it like any other bug.

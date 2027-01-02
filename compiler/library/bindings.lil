@@ -41,7 +41,7 @@ public definitions(name: Text, source: Text) -> Definitions or NoDefinition:
     var library = ""                            # the list that the lines belong to
     var struct = ""                             # or the struct
     var fields: Array[Slot] = []
-    for (i, full) in numbered(join(lines(source), ["end"])):
+    for (i, full) in enumerate(join(lines(source), ["end"])):
         line = split(full, "#")[0]
         said = trim(line)
         if said == "" or startswith(said, "use "): continue

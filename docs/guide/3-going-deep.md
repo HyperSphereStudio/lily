@@ -416,9 +416,11 @@ The result is the same as without `parallel`. Each pass gives one value, and tha
 ## Memory, without surprises
 
 - In a list every number has its true size: a million `i8` are a megabyte.
-- Every value has one owner. There is no garbage collector: memory is let go when its owner is done.
-- A second name for a list that cannot change costs nothing. For one that can, you write `copy`, so copies are visible.
-- `var` at a call means that the function changes your value, in place.
+- A list, and a value of a `mutable type`, is shared. A second name costs nothing. `copy` makes one that shares nothing, and is the only thing that copies a list.
+- There is no garbage collector. A list goes at once when nobody has it any more. Types that can lead back to themselves are also looked through for circles, now and then.
+- `frozen(x)` can be read by everybody and changed by nobody. So can what you wrote with `@`.
+- `var` at a call means that the function gives your name another value.
+- A value of an ordinary type that holds a list shares that list with its copies.
 - A mixed list takes as much room for each item as its largest kind needs. If one kind is huge, put its big part into a list.
 
 Lily is interpreted for now, so a hot loop is many times slower than in C or Julia. What matters for later speed is already decided while compiling: types, which definition is called, and tables worked out beforehand.
@@ -443,4 +445,4 @@ To see what Lily makes of your program, type `lily core file.lil`. That is the l
 - `x^k` needs a whole `k`, except for real numbers.
 - Dividing whole numbers rounds down. A real number divided by zero gives `inf`.
 - If you leave out the result type, Lily works it out, including every way to fail. For others, write it down: they can then see how it can fail.
-- A library function can be handed over as a value, such as `map(sqrt, xs)`. So can an operator: `fold(+, xs, 0)`, `sort(>, xs)`, and with a name `add2 = (+)`. Each has a named function too: `plus`, `minus`, `times`, `divide`, `modulo`, `pow`, `same`, `different`, `less`, `atmost`, `more`, `atleast`, `both` for `and`, `anyof` for `or`, `opposite` for `not`, and `within` for `in`. If several files have one of that name, say which: `base.sqrt`.
+- A library function can be handed over as a value, such as `map(sqrt, xs)`. So can a field: `map(.age, people)`. So can an operator: `fold(+, xs, 0)`, `sort(>, xs)`, and with a name `add2 = (+)`. Each has a named function too: `plus`, `minus`, `times`, `divide`, `modulo`, `pow`, `same`, `different`, `less`, `atmost`, `more`, `atleast`, `both` for `and`, `anyof` for `or`, `opposite` for `not`, and `within` for `in`. If several files have one of that name, say which: `base.sqrt`.

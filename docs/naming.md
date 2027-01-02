@@ -40,7 +40,7 @@ A name is read a hundred times for every time it is written. This page says how 
 | a test | `test` and what is tested | `testarea()` |
 | a file | one word in small letters | `linear.lil` |
 
-Whether a function changes something is **not** part of its name. Julia adds a `!` for that. In Lily, `var` says it at the definition and at the call: `add(xs, 3)`.
+Whether a function changes something is **not** part of its name. Julia adds a `!` for that. In Lily, its type says whether a value is shared, so that a function *can* change it, and its description says whether it does. Where a name gets another value, `var` says it at the definition and at the call: `bump(var n)`.
 
 ## Whole words
 

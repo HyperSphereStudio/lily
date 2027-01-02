@@ -137,7 +137,7 @@ static const char *known(const char *s) { /* the same thing under its name elsew
         {"int", "Int"},         {"integer", "Int"},  {"float", "Real"},   {"double", "Real"},
         {"number", "Real"},     {"bool", "Bool"},    {"boolean", "Bool"}, {"string", "Text"},
         {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"begin", "first"}, {"part", "slice"}, {"Long", "Clong"}, {"Size", "Csize"}, {"size_t", "Csize"}, {"substring", "slice"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
-        {"toString", "\"{x}\""},
+        {"toString", "\"{x}\""}, {"any", "some"}, {"all", "every"}, {"exists", "some"}, {"reduce", "fold"}, {"foldl", "fold"}, {"maximum", "max"}, {"minimum", "min"}, {"append", "add"}, {"push", "add"}, {"pop", "takelast"}, {"reversed", "reverse"}, {"sorted", "sort"}, {"numbered", "enumerate"}, {"indexed", "enumerate"}, {"foreach", "for x in xs: ..."},
         {"dimensions", "ndims"}, {"flatten", "vec"}, {"permute", "permutedims"}, {"tile", "repeat"}, {"roll", "circshift"}, {"row", "g[i, ..]"}, {"column", "g[.., j]"}, {"collapse", "mapslices"}, {"eachline", "mapslices"}, {"runningsum", "cumsum"}, {"runningproduct", "cumprod"}, {"difference", "diff"}, {"repeated", "repeat"}, {"determinant", "det"}, {"trace", "tr"}, {"diagonal", "diag"}, {"kronecker", "kron"}, {"pseudoinverse", "pinv"}, {"condition", "cond"}, {"eigenvalues", "eigvals"}, {"singularvalues", "svdvals"}, {"exponential", "exp"}, {"expm", "exp"}, {"upper", "triu"}, {"lower", "tril"}, {"shape", "size"}, {"concatenate", "[a; b]"}, {"vstack", "vcat"}, {"hstack", "hcat"}, {"dstack", "cat"}, {"argwhere", "findall"}, {"eye", "identity"}};
     for (size_t i = 0; i < sizeof same / sizeof *same; i++)
         if (is_same(same[i][0], s)) return same[i][1];
@@ -167,6 +167,8 @@ static const char *mean(L *l, const char *s, bool values, bool functions, bool t
             for (int i = 0; i < 5; i++) guess(&g, base[i]);
         }
     }
+    const char *in = functions && !g.best ? library_offering(s) : NULL;
+    if (in) return arena_fmt(l->ly->arena, ". The library has one in '%s'; to have it here, write 'use %s' at the top", in, in);
     return g.best ? arena_fmt(l->ly->arena, ". Did you mean '%s'?", g.best) : "";
 }
 static const char *str(const Node *n) { return n->kid[0]->text; }
@@ -219,7 +221,7 @@ void type_say(Buf *b, const Type *t) {
         return;
     }
     if (!can_fail(t)) {
-        buf_fmt(b, "%s", type_said(t));
+        buf_fmt(b, "%s", t->calls && !strncmp(t->name, "in_place", 8) ? "function" : type_said(t));
         return;
     }
     bool maybe = false;

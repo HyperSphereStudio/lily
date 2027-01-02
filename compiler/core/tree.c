@@ -63,6 +63,17 @@ static void list(Buf *b, const Node *l) {
         node_show(b, l->kid[i]);
     }
 }
+static int binds(const Node *n) { /* how strongly it holds together: a + b * c needs no parentheses. 0: always in parentheses */
+    if (n->kind != N_BINARY) return 0;
+    const char *o = n->kid[0]->text;
+    if (*o == '.' && o[1] != '.') o++;
+    return o[1] ? 0 : *o == '+' || *o == '-' ? 1 : *o == '*' || *o == '/' || *o == '%' ? 2 : *o == '^' ? 3 : 0;
+}
+static void wrap(Buf *b, const Node *n);
+static void side(Buf *b, const Node *n, bool alone) { /* of a comparison, or of and */
+    if (alone) node_show(b, n);
+    else wrap(b, n);
+}
 static void wrap(Buf *b, const Node *n) {
     switch (n->kind) {
     case N_NAME:
@@ -163,9 +174,15 @@ void node_show(Buf *b, const Node *n) {
             }
             break;
         }
-        wrap(b, n->kid[1]);
-        buf_fmt(b, " %s ", n->kid[0]->text);
-        wrap(b, n->kid[2]);
+        if (n->kid[0]->text[0] == 'a' || n->kid[0]->text[0] == 'o') { /* and, or */
+            side(b, n->kid[1], n->kid[1]->kind == N_COMPARE);
+            buf_fmt(b, " %s ", n->kid[0]->text);
+            side(b, n->kid[2], n->kid[2]->kind == N_COMPARE);
+            break;
+        }
+        side(b, n->kid[1], binds(n) && binds(n) < 3 && binds(n->kid[1]) >= binds(n));
+        buf_fmt(b, strchr(n->kid[0]->text, '^') ? "%s" : " %s ", n->kid[0]->text);
+        side(b, n->kid[2], binds(n) && binds(n->kid[2]) > binds(n));
         break;
     case N_ARROW:
         wrap(b, n->kid[0]);
@@ -181,11 +198,21 @@ void node_show(Buf *b, const Node *n) {
         wrap(b, n->kid[0]);
         break;
     case N_COMPARE:
-        wrap(b, n->kid[1]->kid[0]);
+        side(b, n->kid[1]->kid[0], binds(n->kid[1]->kid[0]));
         for (int i = 0; i < n->kid[0]->n; i++) {
             buf_fmt(b, " %s ", n->kid[0]->kid[i]->text);
-            wrap(b, n->kid[1]->kid[i + 1]);
+            side(b, n->kid[1]->kid[i + 1], binds(n->kid[1]->kid[i + 1]));
         }
+        break;
+    case N_LAMBDA:
+        if (n->kid[0]->n == 1 && n->kid[0]->kid[0]->kind == N_NAME) node_show(b, n->kid[0]->kid[0]);
+        else {
+            buf_fmt(b, "(");
+            list(b, n->kid[0]);
+            buf_fmt(b, ")");
+        }
+        buf_fmt(b, " => ");
+        node_show(b, n->kid[1]);
         break;
     case N_EXPR: node_show(b, n->kid[0]); break;
     case N_BLOCK: /* of one line, as in for x in xs: f(x) */

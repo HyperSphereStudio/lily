@@ -4,11 +4,45 @@ This page explains how Lily thinks. Read it if you want to change something, or 
 
 ## What it is for
 
-One language for people who usually need several: the beginner, the scientist, the mathematician, the person who trusts no stranger's code, and the person who writes for a chip. Languages that try this tend to grow until nobody knows all of them. So three questions decide every change:
+One language for people who usually need several: the beginner, the scientist, the mathematician, the person who trusts no stranger's code, and the person who writes for a chip. Languages that try this tend to grow until nobody knows all of them. So four questions decide every change:
 
 1. **Can a stranger read it?** A program is read far more often than written. Plain words win over symbols, except in mathematics, where the symbols are the plain words.
 2. **Is it one rule fewer, or one more?** A feature should replace something. Exceptions to rules are the most expensive thing a language can have.
 3. **Is anything hidden?** Costs, failures, changes and powers are visible where they happen.
+4. **Does understanding make it shorter?** Who knows more should have to write less, and lose nothing of what it says.
+
+## As much as a person can take in
+
+**Decided:** Lily is made to carry as much meaning per line as a human can take in, without ever becoming inexact, and so that a beginner can use it from the first hour. The more of the language you understand, the less you have to write. These are not three wishes with a compromise between them. One rule makes them one: **every short form stands for a longer one that you know already, and means exactly the same.** [The ladder](ladder.md) shows all the steps.
+
+**What is known about people.** They do not read as machines do:
+
+| What was found | What follows for Lily |
+|---|---|
+| Attention holds [about four things at once](https://www.cambridge.org/core/journals/behavioral-and-brain-sciences/article/magical-number-4-in-shortterm-memory-a-reconsideration-of-mental-storage-capacity/44023F1147D4A1D44BDC0AD226838496). What a *thing* is depends on the person: a chess master sees a formation where others see ten pieces | Density is meaning per **thing**, not per letter. `sum(xs)` is one thing. The same loop is five |
+| Finding mistakes went [19 % faster with whole words](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf) than with letters or abbreviations as names | Short forms leave out steps. They never shorten words |
+| What helps beginners [gets in the way of experts](https://link.springer.com/article/10.1007/s10648-007-9054-3), and the other way round | Help stands beside a program: in messages, in `lily help`, in the guides. The language has no ceremony that is only there to teach |
+| Spoken languages carry [about the same information per second](https://pmc.ncbi.nlm.nih.gov/articles/PMC6984970): the dense ones are spoken more slowly | There is a limit, and it lies in the reader. A dense line is read slowly, and that is fine. It is too dense when it has to be taken apart first |
+| Certain tiny patterns in C make people [predict the wrong result](https://pure.psu.edu/en/publications/understanding-misunderstandings-in-source-code/) significantly more often than the same thing written plainly | What can be read two ways is refused, however short it is: `a and b or c` needs parentheses, and `=` is never a value |
+| Programmers prefer [the form they expect](https://arxiv.org/pdf/1910.03704) among forms that mean the same | One idea has one name everywhere, so what you have not seen yet can be guessed |
+| Code is understood [mostly with the parts of the brain that solve problems](https://elifesciences.org/articles/58906), not with those for language | Looking like English is not enough. What counts is how many steps have to be followed, and that the shape on the page shows them |
+| [Signs chosen for their history](https://dl.acm.org/doi/10.1145/2534973) were no easier for beginners in one study than words picked at random | A sign has to earn its place: mathematics that everybody knows, or one rule that holds everywhere, such as the dot |
+| Remembering something, again and with time in between, [teaches more than reading it again](https://link.springer.com/article/10.1186/s41235-017-0087-y) | The guides ask before they tell, and come back to what was there before |
+
+Kenneth Iverson wanted [the same of a notation](https://www.jsoftware.com/papers/tottoc.htm): that it suggests the next step, hides detail, and is economical. His own, APL, shows both how far it carries and what happens when the first step is as high as the last.
+
+**What it asks of every feature:**
+
+1. **It has a long form.** If a short form cannot be explained as "the same as this, which you know", it is a new idea and has to be worth one.
+2. **It is never needed to get on.** A beginner can write everything the long way, and gets no message that needs a higher step to be understood.
+3. **It leaves out a step and keeps the meaning.** Types, failures and powers that somebody would have to know about stay visible.
+4. **It reaches far.** One dot for every function and every operator is one thing to learn. Five special cases are five.
+
+**How it is kept:** `lily shorter` shows the next step in your own program, and its tests put every answer into the program it came from and run both. A dot becomes the same loop that one would have written, so nobody has to choose between short and fast.
+
+**Cost:** there are several ways to write one thing. That breaks the rule against repetition on purpose, and only here: between two steps of the ladder, never beside each other on the same one.
+
+**Where it falls short today** is written down in [the roadmap](roadmap.md#from-the-first-hour-to-mastery).
 
 ## Types hold data, functions do the work
 
@@ -65,15 +99,24 @@ One language for people who usually need several: the beginner, the scientist, t
 
 **Mistakes are different.** Overflow or an index outside a list is an error in the program. It stops, with the line. No `catch` sees it, so nobody can sweep it under the rug.
 
-## Memory without a collector and without bookkeeping
+## Memory without a collector, and who sees a change
 
-**Decided:** numbers and structs live in the frame of their function. Lists lie on a second stack and are gone when the function, or that pass of a loop, ends. A list in a `var` can grow, has memory of its own, and has exactly one owner.
+**Decided:** numbers, texts and values of an ordinary type are values: whoever has one has his own. A list is shared, as in Julia. After `ys = xs` both names mean the same list, and a change through one is seen through the other. A type of your own says for itself which it is:
 
-**Why:** a garbage collector stops the program at moments nobody chose and does not fit on a small chip. Freeing by hand is the largest source of security holes there is. Rust solves it with lifetimes, which are exact and hard to learn. Lily takes a simpler rule and copies a little more.
+``` text
+type Point:                     # a value: every name and every place has its own
+mutable type Account:           # shared: a change is seen by everybody who has it
+```
 
-**Changes are visible twice:** `bump(c: var Int)` in the definition and `bump(var n)` at the call.
+`copy(x)` gives one that shares nothing with `x`, at any depth. `frozen(x)` gives one that nobody can change. `var` has nothing to do with it: it says that a *name* may get another value.
 
-**Cost:** some copies that a cleverer system would avoid. Data that many parts share and change, such as a graph, is written as a list and positions in it.
+**Why on the type:** whether an account is one thing that many look at, or a number like 7, is decided once, by whoever writes the type. Before, every function that changed a list and every call of it had to say `var`, so the same fact was written down again and again.
+
+**Why no collector:** one that stops the program at moments nobody chose does not fit on a small chip, and freeing by hand is the largest source of security holes there is. In Lily each shared thing knows how many names and places have it, and goes at once when the last one does. Only types that can lead back to themselves, such as a node with neighbours, are also looked through for circles now and then. What merely passes through a function is not counted at all.
+
+**What several threads may do:** the passes of a parallel loop read what is shared and change only what they made themselves. A change to anything else stops the program with its line.
+
+**Cost:** `add(xs, 3)` does not show at the call that `xs` is changed. Whoever hands a list on and wants to be sure hands on `frozen(xs)` or a copy. And an ordinary type with a list in it is a value whose list is still shared by its copies.
 
 **How things lie in a list:** every number has its true size there, and so has a struct or a choice that is made of nothing but numbers. A million `i8` are a megabyte, and a list of numbers looks exactly as C expects it. Only on its way through a function does a number take 8 bytes, because that is quicker to work with.
 
@@ -155,7 +198,7 @@ concept Context:
     highfirst: Bool
     memory: Int = 0          # bytes for lists; 0 if that is no concern
     constants: Int = 0       # bytes for texts and tables that never change
-    growing: Bool = true     # can a list in a var get longer?
+    growing: Bool = true     # can a list get longer?
     promotion: Bool = true   # does a number become wider where it has to?
     about: Text = "a context"
 ```
@@ -282,7 +325,8 @@ Little in Lily is new by itself. Much of it was drawn from languages that got so
 | [Julia](https://docs.julialang.org/en/v1/manual/arrays/) | the types of all values choose the definition; short functions written `f(x) = ...`; one dot for value by value; matrices, their syntax and their names; `zero` and `one`, `eachindex`, `mapslices` and many other names in the library; names of their own for the types of C; code that is a value |
 | Python | blocks by indentation, counting from 0, and how much can be said without signs; NumPy and SciPy are what the library is measured against |
 | Swift | `..<` for a range without its end, and `T?` for a value that may be missing |
-| Rust | that memory can be safe without a collector. Lily takes simpler rules and copies more |
+| Rust | that memory can be safe without a collector. Lily takes simpler rules and counts |
+| APL | that a notation can carry thought, and that whole lists and grids are single things |
 | ML and Haskell | types that are one thing *or* another, `match`, and saying what a type must be able to do. Algebra adds the laws |
 | F# and Elixir | `x \|> f` |
 | Fortran and LAPACK | the first dimension lies together in memory |
@@ -300,4 +344,5 @@ Nobody there is to blame for what became of it here. If you find an idea whose s
 | a C function written as `f(x: Real) -> Real = foreign("m", "f")` | clumsy beside `library m:`. It remains as Core's way to write it |
 | `copy xs` as a word of the language | `copy(xs)` is an ordinary function that can be handed over and extended |
 | nested lists as grids, `[[1, 2], [3, 4]]` | the same text meant a list or a grid, depending on what was around it |
+| `var` at every call that changes a list | the type says once whether a value is shared |
 | `null` | `T?` means "a `T` or `none`", and `none` cannot be overlooked |

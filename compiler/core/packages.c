@@ -295,6 +295,21 @@ static Unit *read_shelf(Ly *ly, const Script *s) {
     return u;
 }
 bool library_has(const char *name) { return on_shelf(shelf, sizeof shelf / sizeof *shelf, name) != NULL; }
+const Script *library_part(const char *name, size_t i) {
+    return name ? on_shelf(shelf, sizeof shelf / sizeof *shelf, name) : i < sizeof shelf / sizeof *shelf ? &shelf[i] : NULL;
+}
+const char *library_offering(const char *function) {
+    const size_t n = strlen(function);
+    for (size_t i = 0; i < sizeof shelf / sizeof *shelf; i++) {
+        if (!strcmp(shelf[i].name, "base")) continue;
+        for (const char *s = shelf[i].text; (s = strstr(s, "\npublic ")); s++) {
+            const char *at = s + 8;
+            if (!strncmp(at, "open ", 5)) at += 5;
+            if (!strncmp(at, function, n) && at[n] == '(') return shelf[i].name;
+        }
+    }
+    return NULL;
+}
 const Unit *library_unit(const char *name) {
     const Script *s = on_shelf(shelf, sizeof shelf / sizeof *shelf, name);
     if (!s) return NULL;

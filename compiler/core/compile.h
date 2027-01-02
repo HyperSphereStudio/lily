@@ -17,7 +17,7 @@ typedef struct Runner {
     Data *(*value)(Core *, Function *, Buf *failure, long long *steps_left);       /* what a function gives, or NULL and why not */
 } Runner;
 /* what library and command code may ask with host(n, text). The runner answers SYSTEM, LAST_ERROR and CONTEXTS, and Core.host the others */
-enum { WORK, SYSTEM, ARGUMENTS, LEAVE_WITH, LAST_ERROR, MODULES, CONTEXTS };
+enum { WORK, SYSTEM, ARGUMENTS, LEAVE_WITH, LAST_ERROR, MODULES, CONTEXTS, LIBRARY };
 
 struct Contexts;
 /* a program as Core: every function that is needed, one copy for each set of types */

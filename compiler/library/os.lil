@@ -172,7 +172,7 @@ everything(file: i32) -> Array[u8]:             # until the other end is closed
 clist(texts: Array[Text]) -> Address:           # char *list[], with a zero at the end
     width = sizeof(Address)
     list = memory((length(texts) + 1) * width)
-    for (i, t) in numbered(texts):
+    for (i, t) in enumerate(texts):
         at = memory(length(bytes(t)) + 1)
         write(bytes(t), at)
         write(at, after(list, i * width))

@@ -37,6 +37,7 @@ Write down, on one page:
 - **The problem,** as a real program that is hard to write, hard to read or wrong today.
 - **The change,** as the same program afterwards. Take the smallest one that solves it.
 - **The price:** what every reader has to learn. "Nothing" is the best answer, and "one rule less" is better still.
+- **The long form,** if it is a shorter way to write something. It has to mean exactly the same, and goes into [the ladder](docs/ladder.md) and, if it can be recognised, into `compiler/modules/shorter`. Why is in [the design](docs/design.md#as-much-as-a-person-can-take-in).
 
 Three things are not up for trade: what runs is what was written, a security rule never gets weaker, and code marked `proven` stays provable.
 

@@ -4,7 +4,7 @@
 # When it has run, the values its names hold are kept as source, so nothing that took long is ever worked out twice.
 # The compiler helps with one thing that Lily cannot do yet: host(0, "talk\nwhat you typed\n" + program) tries a program. Everything else is here.
 
-use terminal
+use terminal, know
 
 type Value:
     name: Text
@@ -227,7 +227,7 @@ workout(s: Session, piece: Text) -> Bool:
 
 # ---- the conversation
 
-help = "Type or paste anything, and I'll work it out. Some things to try:\n\n    2 + 2\n    x = 20\n    x * 2 + 2\n    area(w, h) = w * h\n    area(3, 4)\n    for i in 1..3: print(i, i * i)\n\nAn empty line ends a function or a loop of several lines. A mistake costs nothing: everything you had is still there.\n\n    names     what you have made so far\n    forget    start again with a clean page\n    bye       close\n\ndocs/cheat-sheet.md shows the whole language on one page."
+help = "Type or paste anything, and I'll work it out. Some things to try:\n\n    2 + 2\n    x = 20\n    x * 2 + 2\n    area(w, h) = w * h\n    area(3, 4)\n    for i in 1..3: print(i, i * i)\n\nAn empty line ends a function or a loop of several lines. A mistake costs nothing: everything you had is still there.\n\n    help for  what a word or a function does, with something to try\n    names     what you have made so far\n    forget    start again with a clean page\n    bye       close\n\ndocs/cheat-sheet.md shows the whole language on one page."
 hello = "Hello, I'm Lily. Type or paste something, and I'll work it out. help gives ideas, bye closes.\n"
 
 listen(s: Session) -> Text:                # the next thing to work out, which may take several lines
@@ -257,6 +257,7 @@ while not s.over:
     word = trim(heard)
     if word != "" and known(s, word): workout(s, word)
     else if word == "help": print(help)
+    else if startswith(word, "help ") or startswith(word, "help("): print(explained(replace(slice(word, 5, length(word)), ")", "")))
     else if word == "names": shownames(s)
     else if word == "forget":
         s = Session([], [], [], s.history, false)

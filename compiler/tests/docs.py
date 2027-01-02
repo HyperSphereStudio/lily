@@ -26,7 +26,7 @@ def blocks(document):
 
 for document in [
     *sorted(glob.glob("../docs/guide/*.md")),
-    *(f"../docs/{x}.md" for x in ("cheat-sheet", "library", "calling-c", "os")),
+    *(f"../docs/{x}.md" for x in ("cheat-sheet", "ladder", "library", "calling-c", "os")),
 ]:
     wrong = []
     for line, program, want in blocks(document):

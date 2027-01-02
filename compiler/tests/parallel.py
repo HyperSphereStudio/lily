@@ -73,7 +73,7 @@ says("two ranges are one too many", "ys = parallel for i in 0..<9, j in 0..<9: i
 # ---- the first mistake is told, whoever finds another one before it
 fails = WORK + "f(i: Int) -> Array[Int]:\n    w = work(i)\n    check(i != 3777 and i < 4000)\n    [w, i]\nprint(length(parallel for i in 0..<9000: f(i)))\nprint(7)\n"
 told = {sh(CHECKED, "run", write(fails)).stderr for _ in range(4)} | {sh(*ONE, CHECKED, "run", write(fails)).stderr}
-check("a mistake in a pass stops the program, always with the same words", len(told) == 1 and "(i != 3777)" in told.pop())
+check("a mistake in a pass stops the program, always with the same words", len(told) == 1 and "i != 3777 and" in told.pop())
 says("so does a division by zero", "xs = [1, 2, 0, 4, 0]\nprint(parallel for x in xs: div(8, x))\n", ":2:", "'div(8, x)' divides by zero")
 says("a pass that calls itself without end", "f(i: Int) -> Int = 1 + f(i + 1)\nprint(length(parallel for i in 0..<4000: if i < 3000: i else: f(i)))\n", "too many times")
 

@@ -58,7 +58,14 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
             else write_value(l, n, p.at[i].a);
         return of(let(l, n, O_WRITTEN, ly_text, ly_text, 0)->out);
     }
-    case N_QUANTITY: AT(l, n, "I can't work with units yet, such as '%s'", show(l, n));
+    case N_ROW_FIELD: { /* .age is the function p => p.age */
+        Node *p = word_at(l->ly, n, "it"), *of_it = node_new(l->ly, N_FIELD, n->line, n->col, 2, p, n->kid[0]);
+        return in_place(l, node_new(l->ly, N_LAMBDA, n->line, n->col, 2, node_new(l->ly, N_LIST, n->line, n->col, 1, p), of_it));
+    }
+    case N_QUANTITY:
+        if (n->kid[1]->kind == N_NAME && n->kid[1]->kid[0]->col == n->col + (int)strlen(n->kid[0]->text)) AT(l, n, "to multiply, write %s * %s", n->kid[0]->text, show(l, n->kid[1]));
+        AT(l, n, "I can't work with units yet, such as '%s'", show(l, n));
+    case N_ARROW: AT(l, n, "a function written in place has '=>' in it, as in x => x + 1; '->' says what type a function gives back");
     case N_UNARY: {
         const char *o = str(n)[0] ? n->kid[0]->text : "";
         if (is_same(o, "try")) {

@@ -4,6 +4,17 @@
 
 Lily is a general-purpose programming language that reads like plain language and refuses to hide anything. It is meant to grow from a first program to numerical science to firmware, without changing its rules on the way.
 
+**The more you understand, the less you write.** Lily carries as much meaning per line as a person can take in, stays exact, and can be used from the first hour. Each short form stands for a longer one that you know already, and `lily shorter` shows you the next one in your own program:
+
+``` text
+var total = 0                             # everybody can write this on the first day
+for x in xs:
+    total += x^2
+
+total = sum(for x in xs: x^2)             # a loop is a value
+total = sum(xs .^ 2)                      # a dot means: for each of them
+```
+
 ``` text
 type Circle:
     radius: Real
@@ -25,7 +36,7 @@ if try read(Int, "42", var n): print(n)   # a failure is an ordinary value, and 
 ## What makes it different
 
 - **Little to learn.** Types hold data, functions do the work, and the types of *all* values choose which function runs. There are no classes, no inheritance, no exceptions and no macros with a language of their own.
-- **No garbage collector.** A list belongs to one name or to the function that made it, and is let go when that ends. You never free anything by hand either.
+- **No garbage collector.** A list goes at the moment when nobody has it any more. You never free anything by hand either. A type says itself whether its values are shared or copied.
 - **Mistakes are caught, and explained.** Overflow, a wrong index or an ignored failure never passes in silence. Messages name your line and show what to write.
 - **Claims are tested.** A type can claim to obey the laws of algebra. If a counterexample is found, the program does not run.
 - **Strangers' code has no powers** until you have approved its exact content and what it may do.
@@ -52,6 +63,7 @@ Much of Lily was drawn from other languages, above all from [Julia](https://juli
 | learn Lily, having never programmed | [Guide 1: first steps](docs/guide/1-first-steps.md) |
 | learn Lily, knowing another language | [Guide 2: everyday Lily](docs/guide/2-everyday.md) |
 | use its full power | [Guide 3: going deep](docs/guide/3-going-deep.md) |
+| write less, and see what the short forms mean | [the ladder](docs/ladder.md) |
 | look something up | [the cheat sheet](docs/cheat-sheet.md), [the library](docs/library.md), [the operating system](docs/os.md), [calling C](docs/calling-c.md) |
 | know **why** it is the way it is | [the design](docs/design.md) |
 | know what comes next | [state and roadmap](docs/roadmap.md) |

@@ -281,6 +281,12 @@ static Buf *host(Core *m, int which, const char *s, size_t n) {
         for (const LilyModule *const *each = lily_modules; *each; each++)
             if ((*each)->command) buf_fmt(&b, "%s\t%s\t%s\n", (*each)->command, (*each)->script, (*each)->about);
         break;
+    case LIBRARY: { /* its modules, or the text of one */
+        const Script *one = *s ? library_part(s, 0) : NULL;
+        if (one) buf_fmt(&b, "%s", one->text);
+        for (size_t i = 0; !*s && (one = library_part(NULL, i)); i++) buf_fmt(&b, "%s\n", one->name);
+        break;
+    }
     }
     return &b;
 }

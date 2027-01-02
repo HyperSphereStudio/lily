@@ -35,7 +35,7 @@ insert(xs, 1, 9)
 print(xs)
 print(removeat(xs, 0))
 print(xs)
-print(numbered(["a", "b"]), pairs([1, 2], [0.5, 1.5]))
+print(enumerate(["a", "b"]), pairs([1, 2], [0.5, 1.5]))
 print(set([set([1, 2]), set([2, 1])]))
 type Graph[T]:
     edges: Dict[T, Set[T]] = Dict()

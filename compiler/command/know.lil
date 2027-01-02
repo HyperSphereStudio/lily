@@ -1,0 +1,79 @@
+# help NAME: what a word of the language does, with a line to try, and what the library says about a function.
+# The words are here. Everything about functions is read from the library itself, so it cannot be out of date: host(7, "") lists
+# its modules and host(7, "base") is the text of one.
+
+type Lesson:
+    word: Text
+    says: Text
+    sample: Text                                # runs as it stands: tests/learning.py tries them all
+
+lessons() -> Array[Lesson] = [
+    Lesson("=", "gives a value a name. The name keeps it for good", "price = 4\nprint(price * 3)"),
+    Lesson("var", "a name that can get another value later", "var points = 0\npoints += 5\nprint(points)"),
+    Lesson("if", "does something only when the answer is yes. As a value, it chooses one", "t = 31\nif t > 30: print(\"hot\")\nelse: print(\"fine\")\nword = if t > 30: \"hot\" else: \"fine\"\nprint(word)"),
+    Lesson("for", "does something for each one. As a value, it is the list of what each pass gives", "for i in 1..3: print(i)\nsquares = for i in 1..3: i^2\nprint(squares)"),
+    Lesson("while", "goes on as long as the answer is yes", "var n = 1\nwhile n < 100: n *= 2\nprint(n)"),
+    Lesson("..", "the numbers from one to another, with both ends. ..< leaves the last one out, and `by` says how far each step goes", "print(for i in 0..<3: i, for i in 10..0 by -5: i)"),
+    Lesson("[]", "a list. Places count from 0, and a space instead of a comma makes a grid", "xs = [3, 1, 2]\nadd(xs, 9)\nprint(xs[0], xs[last], xs[1..])\nprint([1 2; 3 4])"),
+    Lesson("=>", "a small function without a name", "print(filter(x => x > 1, [3, 1, 2]))"),
+    Lesson(".", "behind a function or in front of an operator: for each of them. In front of a field: the function that asks for it", "print(sqrt.([1.0, 4.0]), [1, 2] .+ 10)\ntype Cat:\n    age: Int\nprint(map(.age, [Cat(3), Cat(5)]))"),
+    Lesson("|>", "hands the value on the left to the function on the right", "print([3, 1, 2] |> sort |> length)"),
+    Lesson("type", "a value with parts that have names, or one thing or another", "type Point:\n    x: Real\n    y: Real\nprint(Point(1, 2).x)\ntype Figure = Circle(r: Real) or Dot\nprint(Circle(2))"),
+    Lesson("mutable", "a type whose changes are seen by everybody who has the value, as with a list", "mutable type Account:\n    balance: Int\na = Account(5)\nb = a\nb.balance += 1\nprint(a.balance)"),
+    Lesson("match", "looks at what a value is, and does what stands beside it", "n = 2\nword = match n:\n    1: \"one\"\n    2: \"two\"\n    else: \"many\"\nprint(word)"),
+    Lesson("catch", "what to use if it did not work", "print(read(Int, \"42\") catch 0, read(Int, \"none\") catch 0)"),
+    Lesson("try", "asks whether it worked, or hands the failure on to whoever called", "if try read(Int, \"42\", var n): print(n)"),
+    Lesson("concept", "what a type has to be able to do. Its name then works as a type", "concept Named:\n    name(x: Named) -> Text\ntype Cat\nname(c: Cat) = \"cat\"\nclaim Named[Cat]\ngreet(x: Named) = \"hello, \{name(x)\}\"\nprint(greet(Cat))"),
+    Lesson("use", "brings a part of the library, or another file, in here", "use statistics\nprint(mean([1, 2, 6]))"),
+    Lesson("in context", "runs something as it would run on another machine", "print(in context gpu: context.name)"),
+    Lesson("parallel", "lets the passes of a loop run at the same time", "print(parallel for i in 1..3: i * 10)"),
+    Lesson("@", "works it out now, before the program runs", "print(@sum([1, 2, 3]))"),
+    Lesson("print", "shows values, with a space between them", "print(\"2 + 3 is\", 2 + 3)"),
+    Lesson("length", "how many there are", "print(length([1, 2, 3]), length(\"hello\"))"),
+    Lesson("add", "puts one more at the end of a list, or into a set", "xs = [1]\nadd(xs, 2)\nprint(xs)"),
+]
+same() -> Array[(Text, Text)] = [("..<", ".."), ("by", ".."), ("else", "if"), ("list", "[]"), ("array", "[]"), ("grid", "[]"), ("claim", "concept"), ("function", "=>"), ("context", "in context"), ("loop", "for")]
+
+type Entry:
+    place: Text                                 # the module
+    head: Text                                  # split(t: Text, by: Text) -> Array[Text]
+    says: Text
+before(t: Text, mark: Text) -> Text = split(t, mark)[0]
+# public open sum(xs: Array[T]) -> T:    # what it does     gives the head, and nothing if this line defines something else
+headof(line: Text, name: Text) -> Text:
+    var l = line
+    for w in ["public ", "extend ", "open ", "mutable "]: if startswith(l, w): l = slice(l, length(w), length(l))
+    if not startswith(l, name + "(") and not startswith(l, "type {name}"): return ""
+    if line == l: return ""                     # its own business
+    l = before(before(before(l, "  #"), " = "), " where ")
+    l = trim(l)
+    if endswith(l, ":"): slice(l, 0, length(l) - 1) else if endswith(l, " ="): slice(l, 0, length(l) - 2) else: l
+remark(ls: Array[Text], i: Int) -> Text:        # behind it, or in the line above it
+    if contains(ls[i], "  #"): return trim(split(ls[i], "  #")[1])
+    if i > 0 and startswith(ls[i - 1], "# ") and not startswith(ls[i - 1], "# --"): return slice(ls[i - 1], 2, length(ls[i - 1]))
+    ""
+entries(name: Text) -> Array[Entry]:
+    found: Array[Entry] = []
+    for place in lines(host(7, "")):
+        ls = lines(host(7, place))
+        for (i, l) in enumerate(ls):
+            if contains(l, name):
+                head = headof(l, name)
+                if head != "" and not some(e => e.head == head, found): add(found, Entry(place, head, remark(ls, i)))
+    found
+indented(t: Text) -> Text = join(for l in lines(t): "    {l}", "\n")
+
+public explained(what: Text) -> Text:
+    name = before(trim(what), "(")
+    word = if try find(p => p.first == name, same(), var k): same()[k].second else: name
+    var said = ""
+    for l in filter(x => x.word == word, lessons()): said = "{l.word}  {l.says}:\n\n{indented(l.sample)}\n"
+    found = entries(name)
+    for place in unique(map(.place, found)):
+        here = filter(e => e.place == place, found)
+        said += "{if said == "": "" else: "\n"}{if place == "base": "always there" else: "after  use {place}"}:\n\n"
+        for e in here[..min(length(here), 12) - 1]:
+            said += "    {e.head}\n"
+            if e.says != "": said += "        {e.says}\n"
+        if length(here) > 12: said += "    and {length(here) - 12} more\n"
+    if said == "": "I know no '{name}'. These are words of mine: {join(map(.word, lessons()), "  ")}\nAnd help NAME works for every function of the library; docs/library.md lists them." else: trim(said)

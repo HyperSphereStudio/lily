@@ -385,12 +385,26 @@ and: 2 times
 
 `split` cuts a text into a list of words. `counts` counts them. You did not have to write either: they come with Lily.
 
+## From memory
+
+Before you go on, answer these without looking, and then try them. It feels harder than reading the guide again, and it is what makes things stay.
+
+1. What does `print(7 / 2, div(7, 2), 7 % 2)` show?
+2. What is missing in `points = 0` if `points += 5` comes later?
+3. What does `for i in 1..3: print(i)` show? And with `0..<3`?
+4. `xs = [5, 6, 7]`. What is `xs[0]`, and what is `xs[last]`?
+5. Write a function `half(x)` in one line.
+
+Come back to them tomorrow. Two minutes are enough.
+
 ## What you know now
 
 `print`, names, `var`, `if`, `for`, `while`, lists, and your own functions. That is enough for a great many programs. Good ones to try next:
 
 1. Print the numbers from 1 to 30, but "fizz" for each that can be divided by 3. (Hint: `n % 3 == 0`.)
-2. Make a list of your favourite films, and print them with their number in front. (Hint: `for (i, film) in numbered(films)`.)
+2. Make a list of your favourite films, and print them with their number in front. (Hint: `for (i, film) in enumerate(films)`.)
 3. Write a function that tells whether a word reads the same from both ends. (Hint: `reverse(letters(word))`.)
 
-When you want to do something and don't know how, type `help` in Lily, or go on to [Guide 2: Everyday Lily](2-everyday.md).
+Everything you write from now on can stay as it is. When you are curious whether it could be shorter, type `lily shorter hello.lil`: it shows you the next step, in your own program. [The ladder](../ladder.md) has all of them.
+
+When you want to do something and don't know how, type `help` in Lily, or `help for` to see what a word does, or go on to [Guide 2: Everyday Lily](2-everyday.md).

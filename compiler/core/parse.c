@@ -436,6 +436,7 @@ static Node *args(P *p, const char *close) {
     Node *out = N0(N_LIST);
     while (!take(p, close)) {
         argument(p, out, close);
+        if (at(p, "for")) FAIL(p, "a loop comes first, and is the list by itself: for x in xs: x^2");
         if (!take(p, ",")) {
             need(p, close);
             break;
@@ -495,6 +496,7 @@ static Node *loop(P *p, const Tok *t, NodeKind k) {
             node_add(p->ly, names, N1(N_NAME, name_str(p)));
         }
         node_add(p->ly, groups, N2(N_PAIR, names, take(p, "in") ? expr(p) : NULL));
+        if (at(p, "if")) FAIL(p, "to go through some of them only, write for x in filter(x => x > 1, xs): ...");
     } while (take(p, ","));
     Node *w = where(p);
     if (k == N_FOR_ALL) { /* for all i in 0..<n: xs[i] > 0. A condition follows and no statement, so that a where after it is not taken for a part of it */
@@ -540,6 +542,7 @@ static Node *bracket(P *p, const Tok *t) {
     int *by = NULL, nby = 0, cby = 0;
     bool open = false;
     for (;;) {
+        if (parts->n && at(p, "for")) FAIL(p, "a loop comes first, and is the list by itself: for x in xs: x^2");
         node_add(p->ly, parts, expr(p));
         const Tok *w = cur(p);
         open = false;
