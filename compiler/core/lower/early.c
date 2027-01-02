@@ -247,14 +247,16 @@ static Atom call_value(L *l, const Node *n, Atom f, const Node *args, Type *want
     return call(l, n, t->calls, v, NULL, k + args->n, want, true);
 }
 
+static bool has_place(const L *l, const Type *t) {
+    const int d = field_of(t, "data");
+    return d >= 0 && t->ftype[d]->kind == T_ARRAY && t->home && defines(l->g, t->home, "place", false);
+}
 /* m[i, j] on a type of someone's own: the function place(m, i, j) of the file that made the type says where in m.data it is. */
 static Atom placed(L *l, const Node *n, Atom m, const Node *args) {
-    int d = field_of(m.type, "data");
-    if (d < 0 || m.type->ftype[d]->kind != T_ARRAY || !m.type->home || !defines(l->g, m.type->home, "place", false))
+    if (!has_place(l, m.type))
         AT(l, n,
-           "%s cannot be indexed; a type can if it has a list called data, and its file a function place that says "
-           "where in it to look",
-           type_text(l, m.type));
+           "%s cannot be indexed yet. Its file can say what that means: extend at(x: %s, i) = ..., and extend put(x: %s, i, value) for a new value",
+           type_text(l, m.type), type_text(l, m.type), type_text(l, m.type));
     Atom *v = arena_get(l->ly->arena, ((size_t)args->n + 1) * sizeof *v);
     v[0] = m;
     Bind *env = l->env;

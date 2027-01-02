@@ -408,6 +408,21 @@ static void hold_rules(L *l, const Node *at, Atom v, const char *from, Value *he
     for (int i = 0; i < t->nfield; i++)
         if (has_rules(t->ftype[i])) hold_rules(l, at, get(l, at, v, i), from, held);
 }
+/* x == none asks whether something is there, so it is also the answer to the possibility that nothing is */
+static Atom is_none(L *l, const Node *n, const Node *x) {
+    Atom a = expr(l, x, NULL);
+    if (!a.type || a.type->kind != T_CHOICE) return truth(a.type == &ly_none);
+    Atom r = later(l, n, FLAG);
+    Instr *m = match_on(l, n, a);
+    Block *o = l->out;
+    for (int i = 0; i < m->narm; i++) {
+        arm_begin(l, m, i);
+        set(l, n, r.v, truth(a.type->ftype[i] == &ly_none));
+    }
+    l->out = o;
+    l->dead = false;
+    return r;
+}
 static Atom compare(L *l, const Node *n) {
     const Node *ops = n->kid[0], *xs = n->kid[1];
     Atom r = {0};
@@ -427,6 +442,11 @@ static Atom compare(L *l, const Node *n) {
         Atom lo = op2(l, n, O_LE, t, FLAG, coerce(l, over->kid[1], a, t), v),
              hi = op2(l, n, over->kid[0]->text[2] ? O_LT : O_LE, t, FLAG, v, coerce(l, over->kid[2], b, t));
         return op2(l, n, O_AND, FLAG, FLAG, lo, hi);
+    }
+    const bool equal = is_same(ops->kid[0]->text, "=="), none = is_name(xs->kid[1], "none");
+    if (ops->n == 1 && (equal || is_same(ops->kid[0]->text, "!=")) && (none || is_name(xs->kid[0], "none")) && !find(l->env, "none")) {
+        r = is_none(l, n, xs->kid[!none]);
+        return equal ? r : op1(l, n, O_NOT, FLAG, FLAG, r);
     }
     Atom *v = arena_get(l->ly->arena, (size_t)xs->n * sizeof *v);
     Atom typed = {.kind = A_INT};

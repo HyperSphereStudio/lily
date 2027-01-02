@@ -59,6 +59,7 @@ public isposix() -> Bool = ismacos() or islinux()
 # ---- what programs use
 public now() -> Real = now(here())
 public ticks() -> Real = ticks(here())
+public arguments() -> Array[Text] = for i in 0..<(read(Int, host(8)) catch 0): host(8, "{i}")      # lily run FILE a b: ["a", "b"]
 public sleep(seconds: Real): if seconds > 0.0: sleep(here(), seconds)
 public processors() -> Int = processors(here())
 public memorysize() -> Int = memorysize(here())

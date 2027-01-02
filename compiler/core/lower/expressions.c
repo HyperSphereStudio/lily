@@ -1,7 +1,6 @@
 /* A part of lower.c. One case for each kind of expression. */
 
 /* ---- expressions */
-/* x[i] for a type whose file says extend at(x: Mine, i: Int) = ... */
 static bool at_place(L *l, const Node *n, Atom xs, Type *want, Atom *out) {
     const Node *args = n->kid[1];
     Bind *env = l->env;
@@ -10,18 +9,7 @@ static bool at_place(L *l, const Node *n, Atom xs, Type *want, Atom *out) {
     int before = now->n;
     bool found = false;
     if (args->n <= 8 && takes_as_many(l->g, l->g->base, "at", args->n + 1)) {
-        bool somebody = can_be_several(xs.type);
-        for (const Def *d = defs_of(l->g, "at"); d && !somebody; d = d->next) { /* before the places are worked out */
-            bool var;
-            const Node *p = is_same(d->name, "at") && d->home == l->g->base && d->nparam == args->n + 1
-                                ? pattern(d->params->kid[0], &var)
-                                : NULL;
-            if (!p) continue;
-            Space *here = enter(l->g, d->from);
-            TypeBind *e = d->types;
-            somebody = fits(l, p, xs.type, &e) >= 0;
-            enter(l->g, here);
-        }
+        const bool somebody = can_be_several(xs.type) || says_at(l, xs.type, args->n); /* before the places are worked out */
         for (int i = 0; somebody && i < args->n; i++) {
             say_last(l, args->kid[i], xs, i, args->n);
             v[i + 1] = expr(l, args->kid[i], NULL);

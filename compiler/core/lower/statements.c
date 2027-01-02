@@ -187,8 +187,14 @@ static void change(L *l, const Node *at, const Node *t, const Where *w, Atom a) 
     x->path = way(l, x, &to, 3);
     x->npath = to.n;
 }
-/* d[key] = x, where d is a container whose file has a function put: that may add a place for a new key */
-static bool put_in(L *l, const Node *n, const Node *t, const Node *e) {
+/* A name for what is worked out once and needed twice */
+static Node *once(L *l, const Node *n, int k) {
+    Node *name = word_node(l, n, arena_fmt(l->ly->arena, "once %d %d %d", k, n->line, n->col));
+    bind_atom(l, str(name), settle(l, n, expr(l, n, NULL), NULL));
+    return name;
+}
+/* d[key] = x, where the file of d has a function put: put(d, key, x). And d[key] += x is put(d, key, d[key] + x) */
+static bool put_in(L *l, const Node *n, const Node *t, const char *op, const Node *e) {
     const Node *r = root_of(t);
     Bind *b = r->kind == N_NAME ? find(l->env, str(r)) : NULL;
     if (!b || !b->v || l->fn->proven || (is_list(b->v->type) && t->kid[0]->kind == N_NAME)) return false;
@@ -212,15 +218,24 @@ static bool put_in(L *l, const Node *n, const Node *t, const Node *e) {
         enter(l->g, here);
         if (takes) home = d->home, asks = var;
     }
-    if (!takes) return false;
+    if (!takes || (*op != '=' && has_place(l, w))) return false;
     Ly *ly = l->ly;
-    Node *args = node_new(ly, N_LIST, n->line, n->col, 1,
-                          asks ? node_new(ly, N_UNARY, t->line, t->col, 2, node_str(ly, "var", t->line, t->col), t->kid[0]) : t->kid[0]);
     Bind *env = l->env;
+    Node *of_it = *op != '=' && !asks && t->kid[0]->kind != N_NAME ? once(l, t->kid[0], -1) : t->kid[0];
+    Node *args = node_new(ly, N_LIST, n->line, n->col, 1,
+                          asks ? node_new(ly, N_UNARY, t->line, t->col, 2, node_str(ly, "var", t->line, t->col), of_it) : of_it);
+    Node *places = node_new(ly, N_LIST, n->line, n->col, 0);
+    bool last = false;
     for (int i = 0; i < t->kid[1]->n; i++) {
-        node_add(ly, args, t->kid[1]->kid[i]);
-        if (says_last(t->kid[1]->kid[i]) && l->env == env) say_last(l, t->kid[1]->kid[i], expr(l, t->kid[0], NULL), i, t->kid[1]->n);
+        const Node *p = t->kid[1]->kid[i];
+        if (says_last(p) && !last) say_last(l, p, expr(l, of_it, NULL), i, t->kid[1]->n), last = true;
+        Node *at = *op == '=' ? (Node *)p : once(l, p, i);
+        node_add(ly, args, at);
+        node_add(ly, places, at);
     }
+    if (*op != '=')
+        e = node_new(ly, N_BINARY, n->line, n->col, 3, node_str(ly, arena_text(ly->arena, op, 1), n->line, n->col),
+                     node_new(ly, N_INDEX, t->line, t->col, 2, of_it, places), (Node *)e);
     node_add(ly, args, (Node *)e);
     call_with(l, n, "put", home, args, NULL, true);
     l->env = env;
@@ -281,7 +296,7 @@ static void assign(L *l, const Node *n) {
             e = node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, arena_text(l->ly->arena, o, 2), n->line, n->col), (Node *)t, (Node *)e);
         o = "=";
     }
-    if (*o == '=' && t->kind == N_INDEX && put_in(l, n, t, e)) return;
+    if (t->kind == N_INDEX && put_in(l, n, t, o, e)) return;
     Where w;
     find_place(l, t, &w);
     Atom a;

@@ -22,6 +22,10 @@ class Refuse(ErrorListener):
         fail(line, msg)
 
 
+# They end in a block, so none of them can stand where a type goes
+WITH_BLOCK = ("if", "match", "for each", "for all", "parallel", "try", "with", "in_context", "trusted")
+
+
 def typed(e):  # does a name with a type, (x: T), appear on this side?
     k = e[0]
     if k == "named":
@@ -73,7 +77,10 @@ class Tree(LilyVisitor):
         return ("context", first, [("name", x) for x in on], s.maybe(n.block()))
 
     def visitKindOfThing(s, n):
-        return (n.kind.text, s.marks(n) + (['mutable'] if n.mutable else []), s.visit(n.postfix()), s.wheres(n), s.body(n))
+        head = s.visit(n.postfix())
+        if head[0] in WITH_BLOCK:
+            fail(n.start.line, "a name goes here, as in type Point:")
+        return (n.kind.text, s.marks(n) + (['mutable'] if n.mutable else []), head, s.wheres(n), s.body(n))
 
     def visitLibrary(s, n):
         return ("library", s.marks(n), s.suffixes(("name", s.visit(n.name())), n), s.wheres(n), s.body(n))
@@ -98,6 +105,8 @@ class Tree(LilyVisitor):
         line, marks, e = n.start.line, s.marks(n), s.visit(n.head())
         gives, wheres, body = s.maybe(n.expression()), s.wheres(n), s.body(n)
         says = gives or wheres or body
+        if gives and gives[0] in WITH_BLOCK:
+            fail(line, "after '->' stands a type")
         if says and e[0] == "compare" and len(e[1]) == 1 and any(map(typed, e[2])):
             if e[1][0] not in ("<", "=="):  # (a: Card) < (b: Card) = ... is short for extend before(a: Card, b: Card) = ...
                 fail(line, f"tell me only what < and == mean; then {e[1][0]} follows by itself")
@@ -182,6 +191,8 @@ class Tree(LilyVisitor):
         return s.stepped(("binary", n.getChild(1).getText(), *xs), n) if len(xs) > 1 else xs[0]
 
     def visitUnary(s, n):
+        if n.start.text == "any" and n.unary() and n.unary().start.text[0] in "0123456789\"":
+            fail(n.start.line, "a function takes its values in parentheses, as in any(3)")
         return s.visit(n.power()) if n.power() else ("unary", n.start.text, s.visit(n.unary()))
 
     def visitPower(s, n):

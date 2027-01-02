@@ -274,6 +274,12 @@ static Buf *host(Core *m, int which, const char *s, size_t n) {
     case ARGUMENTS:
         for (int i = 0; i < nargument; i++) buf_fmt(&b, "%s%s", i ? "\n" : "", argument[i]);
         break;
+    case GIVEN: { /* to the program, after its file: how many there are, or one of them */
+        const int from = nargument > 2 && !strncmp(argument[2], "--for=", 6) ? 3 : 2, k = *s ? from + atoi(s) : 0;
+        if (!*s) buf_fmt(&b, "%d", nargument > from ? nargument - from : 0);
+        else if (k >= from && k < nargument) buf_fmt(&b, "%s", argument[k]);
+        break;
+    }
     case LEAVE_WITH:
         if (atoi(s) > leaving) leaving = atoi(s);
         break; /* the worst thing that happened counts */

@@ -269,18 +269,34 @@ static void say_last(L *l, const Node *n, Atom xs, int which, int many) {
     bind_atom(l, "last", z);
     l->env->ours = true;
 }
-/* xs[2..<5], xs[last..0 by -1]: a part of a list or a text, as a copy */
+/* Does somebody say what x[i] is for this type, as in extend at(x: Mine, i) = ...? */
+static bool says_at(L *l, Type *t, int places) {
+    bool somebody = false;
+    for (const Def *d = defs_of(l->g, "at"); d && !somebody; d = d->next) {
+        bool var;
+        const Node *p = is_same(d->name, "at") && d->home == l->g->base && d->nparam == places + 1 ? pattern(d->params->kid[0], &var) : NULL;
+        if (!p) continue;
+        Space *here = enter(l->g, d->from);
+        TypeBind *e = d->types;
+        somebody = fits(l, p, t, &e) >= 0;
+        enter(l->g, here);
+    }
+    return somebody;
+}
+/* xs[2..<5], xs[last..0 by -1]: a part of a list or a text, as a copy. Of a type with an at it is the list for i in range: x[i] */
 static Atom part_of(L *l, const Node *n, Atom xs, Type *want) {
     const Node *range = n->kid[1]->kid[0];
     Span s;
     is_range(range, &s);
-    if (!is_text(xs.type) && !is_list(xs.type) && !in_base(l, xs.type, "Range") && !in_base(l, xs.type, "Spaced"))
+    const bool range_of_base = in_base(l, xs.type, "Range") || in_base(l, xs.type, "Spaced"); /* a part of a range is a range */
+    const bool own = xs.type && xs.type->kind == T_STRUCT && !range_of_base && says_at(l, xs.type, 1);
+    if (!own && !is_text(xs.type) && !is_list(xs.type) && !range_of_base)
         AT(l, range, "a range takes a part of a list or of a text, and '%s' is %s", show(l, n->kid[0]),
            type_text(l, xs.type));
     Bind *env = l->env;
     say_last(l, range, xs, 0, 1);
     Atom v[3] = {xs};
-    if (s.by) v[1] = range_value(l, range, NULL);
+    if (s.by || own) v[1] = range_value(l, range, NULL);
     else { /* without steps, two places say it all */
         v[1] = index_atom(l, s.from, xs);
         v[2] = index_atom(l, s.to, xs);
@@ -288,5 +304,5 @@ static Atom part_of(L *l, const Node *n, Atom xs, Type *want) {
     }
     l->env = env;
     l->via = l->g->base;
-    return call(l, n, "slice", v, NULL, s.by ? 2 : 3, want, true);
+    return call(l, n, own ? "eachat" : "slice", v, NULL, s.by || own ? 2 : 3, want, true);
 }

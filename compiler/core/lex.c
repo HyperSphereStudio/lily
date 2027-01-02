@@ -50,6 +50,7 @@ static int peek(const Lexer *x, size_t k) { return x->at + k < x->len ? (unsigne
 /* Text must be valid UTF-8 without characters that make code look different from what it is. */
 static void check_text(Ly *ly, const char *s, size_t len, int line) {
     const unsigned char *p = (const unsigned char *)s, *end = p + len, *start = p;
+    uint32_t before = 0;
     ly->unsafe_text = true;
     while (p < end) {
         int col = (int)(p - start) + 1;
@@ -66,17 +67,19 @@ static void check_text(Ly *ly, const char *s, size_t len, int line) {
                         "there is a hidden control character here (%d), which can make text look different on a "
                         "screen; please delete it",
                         *p);
-            p++;
+            before = *p++;
             continue;
         }
         uint32_t c;
         int length = utf8_letter(p, (size_t)(end - p), &c);
         if (!length) ly_fail(ly, line, col, "I can't read this as UTF-8 text; saving the file as UTF-8 should fix it");
-        if (utf8_hidden(c) || (c >= 0x80 && c < 0xA0))
+        const bool joins = (c == 0x200C || c == 0x200D) && before >= 0x590; /* Persian, Hindi and emoji are written with these. In a name they are refused below */
+        if ((utf8_hidden(c) && !joins) || (c >= 0x80 && c < 0xA0))
             ly_fail(ly, line, col,
                     "there is a hidden character here, U+%04X, which can make code look different from what it does; "
                     "please delete it",
                     (unsigned)c);
+        before = c;
         p += length;
     }
     ly->unsafe_text = false;

@@ -1,6 +1,6 @@
-step(c: u32, k: Int) -> u32 = if k == 0: c else: step(if c % 2 == 1: u32.bitxor(div(c, 2), 0xEDB88320) else: div(c, 2), k - 1)
+step(c: u32, k) -> u32 = if k == 0: c else: step(if c % 2 == 1: u32.bitxor(div(c, 2), 0xEDB88320) else: div(c, 2), k - 1)
 table = for i in 0..<256: step(u32(i), 8)
-crc(bytes: Array[Int]) -> u32:
+crc(bytes):
     var c: u32 = 0xFFFFFFFF
     for b in bytes: c = u32.bitxor(table[Int(u32.bitand(u32.bitxor(c, u32(b)), 255))], div(c, 256))
     u32.bitxor(c, 0xFFFFFFFF)

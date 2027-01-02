@@ -1,10 +1,10 @@
 # The passes of a parallel loop run at the same time, on every processor there is. Each gives one value, and the list has them in order.
 
 # how long does it take until this many steps of z = z^2 + c leave the circle? One row of the picture for each pass
-row(y: Int, wide: Int, high: Int) -> Text:
+row(y, wide, high):
     letters = " .:-=+*#%@"
     "{join(for x in 0..<wide: slice(letters, depth(x, y, wide, high), depth(x, y, wide, high) + 1), "")}"
-depth(x: Int, y: Int, wide: Int, high: Int) -> Int:
+depth(x, y, wide, high):
     a = 3.0 * Real(x) / Real(wide) - 2.1
     b = 2.4 * Real(y) / Real(high) - 1.2
     var p = 0.0
@@ -19,5 +19,5 @@ picture = parallel for y in 0..<21: row(y, 64, 21)
 for line in picture: print(line)
 
 # what the passes give is joined afterwards
-inside(n: Int) -> Int = sum(for k in 1..n: if n % k == 0: k else: 0)
+inside(n) = sum(for k in 1..n: if n % k == 0: k else: 0)
 print(sum(parallel for n in 1..300: inside(n)), max(parallel for n in 1..300: inside(n)))

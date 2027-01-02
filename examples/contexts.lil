@@ -1,10 +1,10 @@
 # One program, several machines. `in context gpu:` runs a part of it as a GPU would: with its numbers, and its choice of functions.
 
-blur(image: Array[Real]) -> Array[Real] = for i in eachindex(image):
+blur(image) = for i in eachindex(image):
     from = max(i - 1, 0)
     to = min(i + 1, length(image) - 1)
     mean(slice(image, from, to + 1))
-mean(xs: Array[Real]) -> Real = sum(xs) / Real(length(xs))
+mean(xs) = sum(xs) / Real(length(xs))
 
 image = [0.0, 0.0, 1.0, 0.0, 0.0]
 print(blur(image))

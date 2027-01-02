@@ -27,9 +27,9 @@ bad = [
     ("f(x: Int) -> Int:\n    return 1\n    print(x)", 3, "nothing gets this far"),
     ("f(a: Int, b) = 1\nf(a, b: Int) = 2\nprint(f(1, 2))", 3, "they fit equally well"),
     (
-        "fact(n) = if n < 2: 1 else: n * fact(n - 1)\nprint(fact(5))",
+        "fact(n) = fact(n - 1)\nprint(fact(5))",
         1,
-        "'fact' calls itself, so I can't work out what it gives back",
+        "'fact' calls itself, and I can't work out what it gives back",
     ),
     ("proven f(x: i32) -> (y: i32): g(x)\ng(x: i32) = x", 1, "proven"),
     ("proven f(x: i32) -> (y: i32):\n    a = 1\n    a", 2, "leaves nothing out"),

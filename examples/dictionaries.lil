@@ -44,7 +44,7 @@ connect(g: var Graph[T], a: T, b: T):
     if not (b in g.edges): g.edges[b] = Set()
     add(g.edges[a], b)
     add(g.edges[b], a)
-reach(g: Graph[T], from: T) -> Set[T]:
+reach(g: Graph[T], from) -> Set[T]:
     seen = set([from])
     todo = [from]
     while length(todo) > 0:

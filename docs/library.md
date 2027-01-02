@@ -16,12 +16,12 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | base (no `use`) | `copy` for a value of its own; lists, sorting and searching; grids, see [below](#grids); `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
 | base, for keys and sets | `Dict`, `dict`, `get`, `remove`, `keys`, `values`, `merge`, `mapvalues`, `counts`, `groupby`; `Set`, `set`, `add`, `union`, `common`, `without`, `issubset`; `map` and `filter` on both; `enumerate`, `pairs`, `sortby`, `takelast`, `insert`, `removeat` |
 | `collections` | `Queue` and `Heap`: `queue`, `heap`, `add`, `next`, `take` |
-| base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeat`, `bytes`; `\x1b` for the character with that number; `round(x, digits: 2)` for the closest number with two digits after the dot |
+| base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeat`, `uppercase`, `lowercase`, `bytes`; `\x1b` for the character with that number; `round(x, digits: 2)` for the closest number with two digits after the dot |
 | base, for reading | `read(Int, "42")`, `read(Real, "2.5")`, `read(Header, bytes)`, `Stream` and `rest` for bytes that are read one thing after another |
 | base, for whole numbers | `bitand`, `bitor`, `bitxor`, `shiftleft`, `shiftright`, `wrapadd`, `wrapmul` |
 | base, for a fixed dot | `Fixed`: real numbers for chips that have only whole ones, with 16 bits after the dot, and `sin`, `exp`, `sqrt` and others made by shifting and adding. `Fixed8`, `Fixed4`, `Fixed2`: from -1 to just below 1 in 8, 4 or 2 bits, for machine learning. `fixed(x)`, `fixed8(x)`, `fixed4(x)`, `fixed2(x)` make them; `nearest(Fixed4, x)` never stops, but takes the closest there is |
 | `terminal` | colours and styles, `moveto`, `clearscreen`, `screensize`, `read(Key, Keyboard)`, `ask`, `editline`, `typedwithin`, `width` |
-| `os` | time, programs, settings, folders and the computer: `now`, `ticks`, `sleep`, `run`, `setting`, `set`, `home`, `processors`, `memorysize`, `iswindows`, `exit`. See [the operating system](os.md) |
+| `os` | time, programs, settings, folders and the computer: `now`, `ticks`, `sleep`, `arguments`, `run`, `setting`, `set`, `home`, `processors`, `memorysize`, `iswindows`, `exit`. See [the operating system](os.md) |
 | `libc`, `posix`, `linux`, `macos`, `windows` | what each system offers, as numbers, structs and functions. `os` is built on them |
 | `bindings` | writes such definitions down for C, Python, Julia, C# and Rust |
 | `files` | `read(Text, File(name))`, `write(x, File(name))`, `add(File(name), text)`, `exists`, `islink`, `remove`, `rename`, `replace` (writes beside it first, so a file is never half there), `make(Folder(name))`, `contents(Folder(name))`, `warn` |

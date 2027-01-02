@@ -4,7 +4,7 @@
 
 Lily is a general-purpose programming language that reads like plain language and refuses to hide anything. It is meant to grow from a first program to numerical science to firmware, without changing its rules on the way.
 
-**The more you understand, the less you write.** Lily carries as much meaning per line as a person can take in, stays exact, and can be used from the first hour. Each short form stands for a longer one that you know already, and [the ladder](docs/ladder.md) leads from one to the next:
+**The more you understand, the less you write.** Lily carries as much meaning per line as a person can take in, stays exact, and can be used from the first hour. Types are left out wherever Lily can find them out. Each short form stands for a longer one, and means exactly the same:
 
 ``` text
 var total = 0                             # everybody can write this on the first day
@@ -22,7 +22,7 @@ type Box:
     width: Real
     height: Real
 
-area(c: Circle) = pi * c.radius^2
+area(c: Circle) = pi * c.radius^2         # the type says which definition this is
 area(b: Box) = b.width * b.height
 
 larger(a, b) = area(a) > area(b)          # works for everything that has an area
@@ -31,7 +31,7 @@ print(larger(Circle(1), Box(2, 2)))       # false
 if try read(Int, "42", var n): print(n)   # a failure is an ordinary value, and nobody can forget it
 ```
 
-> **This is a first draft.** The language runs, has a standard library and is heavily tested, but nobody uses it for real work yet. It is interpreted, so heavy calculations are slow, and its details may still change. [What works and what is missing](docs/roadmap.md) is written down without decoration.
+> **This is version 0.1.0.** The language is complete as the guides describe it, has a standard library and is heavily tested. It is interpreted, so heavy calculations are slow, and details may still change before 1.0. [What works and what is missing](docs/roadmap.md) is written down without decoration, and [CHANGELOG.md](CHANGELOG.md) says what is new.
 
 ## What makes it different
 
@@ -63,7 +63,8 @@ Much of Lily was drawn from other languages, above all from [Julia](https://juli
 | learn Lily, having never programmed | [Guide 1: first steps](docs/guide/1-first-steps.md) |
 | learn Lily, knowing another language | [Guide 2: everyday Lily](docs/guide/2-everyday.md) |
 | use its full power | [Guide 3: going deep](docs/guide/3-going-deep.md) |
-| write less, and see what the short forms mean | [the ladder](docs/ladder.md) |
+| make your own types work with `for`, `+`, `print` and the rest | [interfaces](docs/interfaces.md) |
+| write for a GPU or a chip | [contexts](docs/contexts.md) |
 | fit even more on a screen, once you know Lily well | [the short form](docs/short-form.md) |
 | look something up | [the cheat sheet](docs/cheat-sheet.md), [the library](docs/library.md), [the operating system](docs/os.md), [calling C](docs/calling-c.md) |
 | know **why** it is the way it is | [the design](docs/design.md) |

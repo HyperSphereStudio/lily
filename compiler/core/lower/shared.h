@@ -28,6 +28,9 @@ typedef struct Instance {
     Type *gives; /* what it gives, if that depends on what the caller wanted */
     int state;
     bool queued; /* somebody needs its body */
+    struct Instance *busy; /* while it is not known what it gives: the one that is worked out around it */
+    Type *guess; /* what it seems to give, because it calls itself: see recursion.c */
+    bool guessing, told, dry; /* told: another function relies on the guess. dry: no way out of it gives anything */
 } Instance;
 struct Def {
     TypeBind *types;
@@ -142,6 +145,8 @@ typedef struct {
     Instance **queue;
     int nq, cq;
     int line;
+    Instance *busy; /* those of which nobody knows yet what they give, the innermost first */
+    bool sides; /* see recursion.c */
     Def **order;
     int norder, corder; /* definitions as written */
     const Def *general; /* the general function being checked by itself */
@@ -228,6 +233,7 @@ static Atom condition(L *, const Node *);
 static Atom attempt(L *, const Node *, Mode, Type *want);
 static Function *instance(G *, Def *, Type **arg, TypeBind *, const Node *at, L *from);
 static void body(G *g, Instance *in);
+static void gives_for_now(G *, Instance *, const Node *at, L *from);
 static Function *new_function(G *, const char *name, int nparam, int line);
 static Atom make(L *, const Node *, Type *, Atom *);
 static bool has_rules(const Type *);

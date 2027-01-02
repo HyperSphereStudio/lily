@@ -16,6 +16,7 @@
 #include "lower/tuples.c"         /* (1, "a") and NTuple[3, Int], and numbers as a part of a type. */
 #include "lower/values.c"         /* What a number, a name or a choice stands for. */
 #include "lower/failing.c"        /* A failure is an ordinary value on its way out. */
+#include "lower/names.c"          /* Which functions a name means, before any value is looked at. */
 #include "lower/loops.c"          /* Every loop becomes one kind: count from a to b. */
 #include "lower/machine.c"        /* What depends on the machine, and is put in now that it is known. */
 #include "lower/choices.c"        /* if and match. */
@@ -23,7 +24,10 @@
 #include "lower/text.c"           /* Building text, and printing. */
 #include "lower/layouts.c"        /* Where C keeps the fields of a struct: saying it with where, and asking. */
 #include "lower/operators.c"      /* + and its friends, comparing, and the conditions a type puts on its fields. */
-#include "lower/calls.c"          /* Fields and calls: which definition a call means, and what the built-in functions become. */
+#include "lower/making.c"         /* Making a value from its parts, and getting at them. */
+#include "lower/builtins.c"       /* What becomes of the functions that the compiler itself knows. */
+#include "lower/calls.c"          /* What a call in the source means: a function, a type, a value that can be called. */
+#include "lower/choosing.c"       /* Which of many definitions a call means. */
 #include "lower/early.c"          /* Functions as values, and running things while compiling. */
 #include "lower/ranges.c"         /* a..b by c: what stays of it in a loop, and as a value. */
 #include "lower/quotes.c"         /* Code as a value: quote(a + 1). */
@@ -33,6 +37,7 @@
 #include "lower/expressions.c"    /* One case for each kind of expression. */
 #include "lower/statements.c"     /* One case for each kind of statement. */
 #include "lower/functions.c"      /* One copy of a function for each set of types, and what it gives back. */
+#include "lower/recursion.c"      /* What a function gives that calls itself, if it does not say so. */
 #include "lower/elsewhere.c"      /* in context gpu: ... becomes a function of another context. */
 #include "lower/parallel.c"       /* parallel for: every pass becomes a function that only computes. */
 #include "lower/room.c"           /* Does it fit into the memory of the context? */

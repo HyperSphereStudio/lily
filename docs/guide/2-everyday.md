@@ -20,10 +20,10 @@ Short ones take one line. Longer ones use a colon, and the last line is the resu
 
 ```
 area(w, h) = w * h
-describe(w: Real, h: Real) -> Text:
+describe(w, h):
     a = area(w, h)
-    if a > 100.0: "large" else: "small"
-print(area(3, 4), describe(20.0, 30.0))
+    if a > 100: "large" else: "small"
+print(area(3, 4), describe(20, 30))
 ```
 
 It shows:
@@ -32,7 +32,7 @@ It shows:
 12 large
 ```
 
-You may say which types go in and come out, or leave it to Lily. Without types, `area` works for everything that can be multiplied. The usual types are `Int` (whole numbers), `Real` (numbers with a dot), `Bool` (`true` or `false`) and `Text`.
+You need not say what kind of values go in. `area` works for everything that can be multiplied, and Lily finds out what comes back. Where it matters, you can say it: `area(w: Real, h: Real) -> Real`. The usual types are `Int` (whole numbers), `Real` (numbers with a dot), `Bool` (`true` or `false`) and `Text`.
 
 Functions are values. You can hand one to another function, and write a small one on the spot with `=>`:
 
@@ -111,7 +111,7 @@ other = copy(scores)
 add(scores, 9)
 scores[0] = 100
 
-raiseall(xs: Array[Int], by: Int):
+raiseall(xs, by):
     for i in eachindex(xs): xs[i] += by
 raiseall(other, 10)
 print(scores, other)
@@ -209,7 +209,7 @@ A `type` is a value, like a number: after `q = p`, each has its own. If a change
 mutable type Account:
     owner: Text
     balance: Int
-pay(a: Account, amount: Int): a.balance += amount
+pay(a, amount): a.balance += amount
 
 mine = Account("Ann", 10)
 same = mine
@@ -230,7 +230,7 @@ Some things can fail: a file may be missing, a text may not be a number. In Lily
 ```
 type TooYoung:
     age: Int
-checkin(answer: Text) -> Text or TooYoung:
+checkin(answer) -> Text or TooYoung:
     age = read(Int, answer) catch return "'{answer}' is not a number"
     if age < 18: return TooYoung(age)
     "welcome"
@@ -251,7 +251,7 @@ come back in 6 years
 Often you only want to go on if it worked. Then ask with `if try`. The result gets the name after `var`, and that name exists only where there is a result:
 
 ```
-addup(a: Text, b: Text) -> Text:
+addup(a, b):
     if try read(Int, a, var x) and try read(Int, b, var y): "{a} + {b} = {x + y}"
     else: "I can't add '{a}' and '{b}'"
 
@@ -448,7 +448,7 @@ These mean the same, line by line. Cover the right side and say what it will be:
 | `t = a`, `a = b`, `b = t` | `(a, b) = (b, a)` |
 | `print(length(sort(xs)))` | `xs \|> sort \|> length \|> print` |
 
-[The ladder](../ladder.md) has all such steps, and explains each.
+[Interfaces](../interfaces.md) shows what each short form stands for, and how to make them work for types of your own.
 
 ## What next
 

@@ -32,6 +32,7 @@ there is no no_such_program here
 | to know the system | `here()`, which is `Linux`, `MacOS` or `Windows`; `iswindows()`, `ismacos()`, `islinux()`, `isposix()` |
 | the time | `now()`, in seconds since 1970; `ticks()` for measuring; `sleep(seconds)` |
 | to know the computer | `processors()`, `memorysize()`, `pagesize()`, `hostname()` |
+| what was typed after the file | `arguments()`: for `lily run FILE a b` it is `["a", "b"]` |
 | to start a program | `run(["git", "status"])` gives `Finished(code, output)` or `NoProgram(name, why)` |
 | a variable of the environment | `setting("PATH")`, `set("NAME", "value")` |
 | folders | `home()`, `temporary()`, `workingfolder()`, `enter("folder")` |
@@ -68,7 +69,7 @@ your program      files      terminal
 
 ### The larger picture
 
-An operating system is one kind of surrounding that a program can have. A microchip has none, and a GPU has another. Each is a [context](design.md#contexts-where-code-runs), and they get contracts of their own beside `System`, built in the same three layers. `system` is the context that loads `files` and the others, so `use files` on a chip is refused with the reason. Code that only computes needs none of them and runs in every one.
+An operating system is one kind of surrounding that a program can have. A microchip has none, and a GPU has another. Each is a [context](contexts.md), and they get contracts of their own beside `System`, built in the same three layers. `system` is the context that loads `files` and the others, so `use files` on a chip is refused with the reason. Code that only computes needs none of them and runs in every one.
 
 ## Taking the definitions to other languages
 

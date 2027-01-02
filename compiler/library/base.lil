@@ -153,6 +153,35 @@ nextplace(raw: Array[u8], wanted: Array[u8], from: Int) -> Int:      # length(ra
         if raw[i] == b and standsat(raw, wanted, i): return i
         i += 1
     i
+# ß is written SS in capitals, and a Σ at the end of a word is ς in small letters
+public uppercase(t: Text) -> Text = join(for c in letters(t): if c == "ß": "SS" else if c == "ς": "Σ" else: cased(c, true), "")
+public lowercase(t: Text) -> Text:
+    all = letters(t)
+    join(for i in eachindex(all): if all[i] == "Σ" and i > 0 and wordy(all[i - 1]) and (i == length(all) - 1 or not wordy(all[i + 1])): "ς" else: cased(all[i], false), "")
+wordy(c: Text) = cased(c, true) != cased(c, false)
+# a letter of the Latin, Greek or Cyrillic alphabet, large or small. Every other one stays as it is
+cased(c: Text, large: Bool) -> Text:
+    b = bytes(c)
+    if length(b) > 2: return c
+    n = if length(b) == 1: Int(b[0]) else: (Int(b[0]) - 192) * 64 + Int(b[1]) - 128
+    small = n in 97..122 or (n in 0xE0..0xFE and n != 0xF7) or n in 0x3B1..0x3CB or n in 0x430..0x44F
+    big = n in 65..90 or (n in 0xC0..0xDE and n != 0xD7) or n in 0x391..0x3AB or n in 0x410..0x42F
+    odd = n in 0x139..0x148 or n in 0x179..0x17E          # here the large ones are the odd numbers, and elsewhere the even ones
+    paired = odd or (n in 0x100..0x177 and not (n in 0x130..0x131) and n != 0x138 and n != 0x149) or n in 0x460..0x481 or n in 0x48A..0x4BF
+    accents = [(0x386, 0x3AC), (0x388, 0x3AD), (0x389, 0x3AE), (0x38A, 0x3AF), (0x38C, 0x3CC), (0x38E, 0x3CD), (0x38F, 0x3CE), (0x178, 0xFF)]
+    var m = n
+    if small and large and n != 0x3C2: m = n - 32
+    else if big and not large: m = n + 32
+    else if n in 0x450..0x45F and large: m = n - 80
+    else if n in 0x400..0x40F and not large: m = n + 80
+    else if paired:
+        first = if (n % 2 == 1) == odd: n else: n - 1
+        m = if large: first else: first + 1
+    else if n > 127:
+        for (up, low) in accents: if n == up or n == low: m = if large: up else: low
+    if m == n: c
+    else if m < 128: cut([u8(m)], 0, 1)
+    else: cut([u8(192 + div(m, 64)), u8(128 + m % 64)], 0, 2)
 public startswith(t: Text, start: Text) = standsat(bytes(t), bytes(start), 0)
 public endswith(t: Text, end: Text) = standsat(bytes(t), bytes(end), length(bytes(t)) - length(bytes(end)))
 # where `wanted` begins, counted in letters
@@ -422,7 +451,7 @@ extend put(xs: Array[T], i: Int, value: T): xs[i] = value
 public bitand(a: T, b: T) -> T = T.bitand(a, b)
 public bitor(a: T, b: T) -> T = T.bitor(a, b)
 public bitxor(a: T, b: T) -> T = T.bitxor(a, b)
-public shiftleft(a: T, by: T) -> T = T.shiftleft(a, by)
+public shiftleft(a: T, by: T) -> T = T.shiftleft(a, by)          # bits that are pushed out at the top are gone
 public shiftright(a: T, by: T) -> T = T.shiftright(a, by)
 public wrapadd(a: T, b: T) -> T = T.wrapadd(a, b)
 public wrapmul(a: T, b: T) -> T = T.wrapmul(a, b)
@@ -916,6 +945,7 @@ public slice(r: Spaced[T], at: Range[Int]) -> Array[T] = for i in at: r[i]
 public slice(xs: Array[T], at: Range[Int]) -> Array[T]:
     if length(at) > 0: check(min(at.first, at.last) >= 0 and max(at.first, at.last) < length(xs), "this part lies outside the list")
     for i in at: xs[i]
+eachat(x, places: Range[Int]) = for i in places: x[i]          # x[1..2] for a type that says what x[i] is
 public slice(t: Text, at: Range[Int]) -> Text = join(slice(letters(t), at), "")
 public reverse(r: Range[T]) -> Range[T] = if length(r) < 2: r else: Range(r.last, r.first, T(0) - r.by)
 extend sum(r: Range[T]) -> T:                 # half the number of values times the first and last together, and one of the two is even

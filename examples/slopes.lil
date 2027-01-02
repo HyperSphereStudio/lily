@@ -11,7 +11,7 @@ type Dual[F]:
 
 cubic(x) = x^3 - 2.0 * x - 5.0
 
-root(guess: Real) -> Real:                  # Newton's method
+root(guess):                  # Newton's method
     var x = guess
     for i in 0..<20:
         y = cubic(Dual(x, 1.0))

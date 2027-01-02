@@ -2,6 +2,7 @@
 
 NumPy counts from 0 as Lily does, and keeps a grid in another order, which must not show."""
 
+import concurrent.futures
 import random
 import re
 
@@ -66,7 +67,10 @@ def places(shape):
     return ", ".join(s for s, _ in each), np.ix_(*[[p] if isinstance(p, int) else p for _, p in each]), tuple(d for d, (_, p) in enumerate(each) if isinstance(p, int))
 
 
+starts = []
 for k in range(60 if QUICK else 400):
+    if k % 40 == 0:  # a program of its own, because one with all of them would need more memory than there may be to spare
+        starts.append((len(lines), len(names)))
     shape = [R.randint(1, 4) for _ in range(R.choice([2, 2, 3, 4]))]
     a, g = made(*shape), f"g{k}"
     lines.append(f"{g} = {lit(a)}")
@@ -120,10 +124,19 @@ for k in range(60 if QUICK else 400):
         same(f"rotr90({g})", np.rot90(a, -1))
         same(f"rot180({g})", np.rot90(a, 2))
 
-r = sh(CHECKED, "run", write("\n".join(lines) + "\n"))
-got = r.stdout.split()
-bad = [n for n, g in zip(names, got) if g != "true"]
-check(f"{len(names)} random uses of grids agree with NumPy", r.returncode == 0 and len(got) == len(names) and not bad, f"{bad[:3]} {r.stdout[-200:] if r.returncode else ''}{r.stderr[:600]}")
+
+
+def part(k):
+    (line, name), (line_end, name_end) = starts[k], [*starts, (len(lines), len(names))][k + 1]
+    r, mine = sh(CHECKED, "run", write("\n".join(lines[line:line_end]) + "\n", f"part{k}.lil")), names[name:name_end]
+    got = r.stdout.split()
+    bad = [n for n, g in zip(mine, got) if g != "true"]
+    return "" if r.returncode == 0 and len(got) == len(mine) and not bad else f"{bad[:3]} {r.stdout[-200:] if r.returncode else ''}{r.stderr[:600]}"
+
+
+with concurrent.futures.ThreadPoolExecutor(3) as pool:
+    wrong = [w for w in pool.map(part, range(len(starts))) if w]
+check(f"{len(names)} random uses of grids agree with NumPy", not wrong, " ".join(wrong[:1]))
 
 # ---- what is printed can be read back, and the numbers stand below each other
 shapes = [[2, 3], [3, 1], [1, 3], [2, 2, 2], [2, 1, 3], [1, 1, 2], [2, 2, 1, 2], [2, 1, 2, 2], [2, 2, 1]]

@@ -116,6 +116,15 @@ typedef struct { /* kept in an arena, because a mistake jumps past everything th
     int depth;
     Function *made;
 } Visit;
+/* The same lines, where a loop on the last one is the list that it gives: xs = in context gpu: for ... */
+static Node *list_at_the_end(Ly *ly, Node *lines) {
+    const Node *xs = lines->kind == N_BLOCK ? lines->kid[0] : NULL, *end = xs && xs->n ? xs->kid[xs->n - 1] : NULL;
+    if (!end || end->kind != N_EXPR || end->kid[0]->kind != N_FOR) return lines;
+    Node *all = node_new(ly, N_LIST, xs->line, xs->col, 0);
+    for (int i = 0; i < xs->n - 1; i++) node_add(ly, all, xs->kid[i]);
+    node_add(ly, all, node_new(ly, N_RETURN, end->line, end->col, 1, end->kid[0]));
+    return node_new(ly, N_BLOCK, lines->line, lines->col, 1, all);
+}
 static Atom on_place(L *l, const Node *n, Mode mode) {
     enum { MOST = 32 };
     if (l->fn->proven) AT(l, n, "proven code stays in one context");
@@ -155,7 +164,7 @@ static Atom on_place(L *l, const Node *n, Mode mode) {
             Def *d = arena_get(g->keep, sizeof *d);
             *d = (Def){.name = symbol(ly, arena_fmt(g->keep, "in_%s", str(n->kid[0]))), .from = home, .home = home, .params = params, .nparam = k, .over = true};
             d->node = node_new(ly, N_DEFINE, line, col, 5, node_new(ly, N_LIST, line, col, 0), n->kid[0], NULL,
-                               node_new(ly, N_LIST, line, col, 0), n->kid[1]);
+                               node_new(ly, N_LIST, line, col, 0), mode == VALUE ? list_at_the_end(ly, n->kid[1]) : n->kid[1]);
             c = arena_get(g->keep, sizeof *c);
             *c = (Crossing){g->crossings, n, d};
             g->crossings = c;

@@ -47,7 +47,7 @@ Types hold data and nothing else. Functions stand on their own, and all of the a
 
 ## Which definition runs
 
-Functions are chosen by the types of **all** values, while compiling, and each combination of types gets its own copy. The rule, in `core/lower/loops.c`:
+Functions are chosen by the types of **all** values, while compiling, and each combination of types gets its own copy (`core/lower/functions.c`). What such a copy gives back is worked out from its body, also if it calls itself (`core/lower/recursion.c`). The rule, in `core/lower/choosing.c`:
 
 1. A definition in your own file that fits comes first.
 2. Otherwise all definitions that can be seen are compared, in the files you use and in the library. The one whose types say most wins.
@@ -66,7 +66,7 @@ Where a value can be one of several things, as in `Array[Shape]`, which one it i
 - `core/contexts.c` keeps the ones that a program opens itself with `library/contexts.lil`.
 - `core/mirror.c` gives programs the structs in `syntax.h` and `ir.h`, for `library/compiler.lil`. A new field there goes into its tables, or `tests/compiler.py` says so.
 
-See [the design](../docs/design.md#contexts-where-code-runs) for the reasons, and `tests/contexts.py` for what must hold.
+See [contexts](../docs/contexts.md) for what they can say, and `tests/contexts.py` for what must hold.
 
 ## Calling C
 
@@ -100,7 +100,7 @@ The `value` of a `Runner` runs a finished function and gives its result as `Data
 
 ## The base library
 
-`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `Grid`, `catall`, `part` and others for `[1 2; 3 4]` and `g[0, ..]` (see `core/lower/grids.c`), `show` for printing, `Pair` and `Triple` for `(a, b)`, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `place` in the file of a type makes `x[i, j]` work, and `put` lets `x[i] = v` add something new. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
+`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `Grid`, `catall`, `part` and others for `[1 2; 3 4]` and `g[0, ..]` (see `core/lower/grids.c`), `show` for printing, `Pair` and `Triple` for `(a, b)`, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `at` and `put` make `x[i]` and `x[i] = v` work for any type ([interfaces](../docs/interfaces.md)). `place` is a quicker way for a type that keeps its values in a list called `data`: it says where in that list to look. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
 
 ## Packages and laws
 

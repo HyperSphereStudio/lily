@@ -36,9 +36,10 @@ static Type *worked_out(L *l, const Node *n) {
     for (int i = 0; i < l->nfail; i++) add_type(l, &bad, &nb, &cb, l->fails[i]);
     for (int i = 0; i < ng; i++)
         if (g[i]->kind != T_STRUCT && g[i]->kind != T_CHOICE) {
-            if (plain)
+            Type *both = plain && promotes(l) ? wider(plain, g[i]) : NULL; /* x or 0, for a Real x, is a Real */
+            if (plain && !both)
                 AT(l, n, "%s gives %s in one place and %s in another", who, type_text(l, plain), type_text(l, g[i]));
-            plain = g[i];
+            plain = both ? both : g[i];
         } /* a number is never a way to fail; a type of its own may be */
     for (int i = 0; i < ng && !plain; i++) {
         Type *more = made ? both_are(l, made, g[i], n) : NULL;
@@ -53,7 +54,7 @@ static Type *worked_out(L *l, const Node *n) {
     }
     Type *r = plain ? plain : made ? made : NOTHING;
     for (int i = 0; i < ng; i++)
-        if (g[i] != r && !(r->kind == T_CHOICE && r->named && accepts(r, g[i]))) add_type(l, &bad, &nb, &cb, g[i]);
+        if (g[i] != r && !(plain && is_num(g[i])) && !(r->kind == T_CHOICE && r->named && accepts(r, g[i]))) add_type(l, &bad, &nb, &cb, g[i]);
     if (!nb) return r;
     Type **all = arena_get(l->ly->arena, ((size_t)nb + 1) * sizeof *all);
     all[0] = r;
@@ -121,9 +122,10 @@ static bool one_body(G *g, Instance *in, bool open) { /* false: the result type 
         give_back(l, n->kid[4], a);
     } else {
         l->where = n->kid[3]->n ? n->kid[3] : NULL;
-        block(l, n->kid[4], RETURN, f->ret);
+        block(l, n->kid[4], RETURN, open ? NOTHING : f->ret);
     }
     if (open) {
+        in->dry = l->dead && !l->ngiven && !l->nfail;
         if (!l->dead) add_type(l, &l->given, &l->ngiven, &l->cgiven, NOTHING);
         f->ret = worked_out(l, n);
         bool right = !l->nfail;
@@ -164,12 +166,31 @@ static void body(G *g, Instance *in) {
     const Making *up = ly->making;
     in->making.up = up == &in->making ? NULL : (Making *)up;
     if (in->def->nparam && in->def != g->general && !in->def->pass && in->making.line) ly->making = &in->making;
-    if (!one_body(g, in, in->def->node->kid[2]->kind == N_NONE && f->ret->kind == T_NOTHING)) {
+    const bool open = in->def->node->kid[2]->kind == N_NONE && f->ret->kind == T_NOTHING;
+    if (open) {
+        in->busy = g->busy;
+        g->busy = in;
+    }
+    bool again = !one_body(g, in, open);
+    for (int i = 0; open && in->guess && in->guess != f->ret; i++) { /* it called itself, and gives something else than it seemed */
+        if (i || in->told) {
+            L l0 = {.g = g, .ly = ly}, *l = &l0;
+            AT(l, in->def->node, "'%s' calls itself, and gives %s in one place and %s in another; please say which, as in %s(...) -> %s", in->def->name, type_text(l, in->guess),
+               type_text(l, f->ret), in->def->name, type_text(l, f->ret));
+        }
+        in->guess = f->ret;
+        ly->arena = was;
+        core_forget(f);
+        f->nvalue = values;
+        again = !one_body(g, in, true);
+    }
+    if (again) {
         ly->arena = was;
         core_forget(f);
         f->nvalue = values;
         one_body(g, in, false);
     }
+    if (open) g->busy = in->busy;
     ly->arena = was;
     in->state = 2;
     if (!g->now->unit->package) advise(g, in);
@@ -305,8 +326,7 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
         for (int k = 0; k < d->nparam; k++) same &= i->arg[k] == arg[k];
         if (same) {
             if (i->state == 1 && d->node->kid[2]->kind == N_NONE)
-                AT(from, at, "'%s' calls itself, so I can't work out what it gives back; tell me, as in %s(...) -> f64",
-                   d->name, d->name);
+                gives_for_now(g, i, at, from);
             if (i->state == 0 && !i->queued) { /* so far only a claim has asked whether it is there */
                 PUSH(g->keep, g->queue, g->nq, g->cq, i);
                 i->queued = true;

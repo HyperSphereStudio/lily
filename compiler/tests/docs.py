@@ -14,7 +14,7 @@ lily = os.path.abspath(LILY)
 
 def blocks(document):
     """line, program, and what it should show (or None)"""
-    text = open(document).read()
+    text = open(document, encoding="utf-8").read()
     found = list(BLOCK.finditer(text))
     for i, m in enumerate(found):
         if "text" in m[1]:
@@ -26,7 +26,7 @@ def blocks(document):
 
 for document in [
     *sorted(glob.glob("../docs/guide/*.md")),
-    *(f"../docs/{x}.md" for x in ("cheat-sheet", "ladder", "library", "calling-c", "os")),
+    *(f"../docs/{x}.md" for x in ("cheat-sheet", "interfaces", "contexts", "library", "calling-c", "os")),
 ]:
     wrong = []
     for line, program, want in blocks(document):

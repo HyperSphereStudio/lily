@@ -5,7 +5,7 @@ print(prices .> 3)
 print(round.(sqrt.(prices), digits: 2))
 
 # any function can have a dot, also your own
-label(price: Real, count: Int) = "{count} for {price * Real(count)}"
+label(price, count) = "{count} for {price * Real(count)}"
 print(label.(prices, [1, 2, 3]))
 
 # in a grid, a length of 1 is stretched: here a row against a column makes a table. A list is a column

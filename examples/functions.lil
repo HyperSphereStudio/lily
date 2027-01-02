@@ -8,7 +8,7 @@ type Dual:
 slopeof(f) = x => f(Dual(x, 1)).slope
 twice(f) = x => f(f(x))
 
-areaunder(f: Real -> Real, from: Real, to: Real, steps: Int) -> Real:
+areaunder(f: Real -> Real, from, to, steps) -> Real:
     h = (to - from) / Real(steps)
     h * sum(for i in 0..<steps: f(from + (Real(i) + 0.5) * h))
 

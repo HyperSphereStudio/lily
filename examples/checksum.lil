@@ -1,5 +1,5 @@
 # Whole numbers of an exact size, and arrays handed over to be changed.
-fletcher(bytes: Array[u8, n]) -> u32:
+fletcher(bytes):
     var a: u32 = 0
     var b: u32 = 0
     for x in bytes:

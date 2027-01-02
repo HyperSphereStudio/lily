@@ -6,16 +6,16 @@ type Body:
     vy: Real
     mass: Real
 
-pull(bodies: Array[Body, n], i: Int, vertical: Bool) =
+pull(bodies: Array[Body, n], i, vertical) =
     sum(for j in 0..<n: if i == j: 0.0 else: strength(bodies[i], bodies[j], vertical))
 
-strength(a: Body, b: Body, vertical: Bool) -> Real:
+strength(a: Body, b: Body, vertical) -> Real:
     dx = b.x - a.x
     dy = b.y - a.y
     d = dx^2 + dy^2 + 0.01
     b.mass * (if vertical: dy else: dx) / (d * sqrt(d))
 
-step(bodies: Array[Body, n], dt: Real):
+step(bodies: Array[Body, n], dt):
     for i in 0..<n:
         ax = pull(bodies, i, false)
         ay = pull(bodies, i, true)

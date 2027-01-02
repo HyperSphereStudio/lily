@@ -39,7 +39,7 @@ print(xs, c, bins, rows)
 type Tree:
     value: Int
     kids: Array[Tree]
-total(t: Tree) -> Int = t.value + sum(for k in t.kids: total(k))
+total(t) = t.value + sum(for k in t.kids: total(k))
 t = Tree(1, [Tree(2, []), Tree(3, [Tree(4, [])])])
 add(t.kids[0].kids, Tree(10, []))
 print(total(t), t, t == t, t == Tree(1, []))
@@ -50,7 +50,7 @@ length(l: List) -> Int = match l:
 var l: List = End
 for i in 0..5: l = Link(i, l)
 print(length(l), l)
-make(d: Int) -> Tree:
+make(d):
     if d == 0: return Tree(0, [])
     Tree(d, [make(d - 1), make(d - 1)])
 print(total(make(8)))

@@ -1,7 +1,7 @@
 # Three ways to deal with something that may fail. A failure is an ordinary value, so none of this needs exceptions.
 type TooHot:
     degrees: Int
-measure(raw: Int) -> Int or TooHot: if raw > 100: TooHot(raw) else: 2 * raw
+measure(raw) -> Int or TooHot: if raw > 100: TooHot(raw) else: 2 * raw
 
 # ask: go on with the result if there is one
 for raw in [20, 150]:
@@ -9,20 +9,20 @@ for raw in [20, 150]:
     else: print("no answer")
 
 # several in a row, and a condition on what was found
-addup(a: Text, b: Text) -> Text:
+addup(a, b):
     if try read(Int, a, var x) and try read(Int, b, var y) and x + y >= 0: "{a} + {b} = {x + y}"
     else: "I can't add '{a}' and '{b}'"
 print(addup("3", "4"))
 print(addup("3", "four"))
 
-kind(t: Text) -> Text:
+kind(t):
     if try read(Int, t, var n): "whole number {n}"
     else if try read(Real, t, var r): "real number {r}"
     else: "text"
 print(kind("7"), kind("7.5"), kind("seven"))
 
 # as long as there is another one
-next(at: var Int, xs: Array[Text]) -> Text?:
+next(at: var Int, xs) -> Text?:
     if at == length(xs): return none
     at += 1
     xs[at - 1]

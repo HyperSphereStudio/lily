@@ -1,6 +1,6 @@
 # State and roadmap
 
-Lily is a first draft. This page says what you can rely on, what you cannot, and what would help most.
+This is about version 0.1.0. It says what you can rely on, what you cannot, and what would help most.
 
 ## What works
 
@@ -34,16 +34,11 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 - Only a few functions can be proven, and the prover is a separate program.
 - The numbers in `macos.lil` were never compared with the headers of a real Mac.
 - No outside expert has looked at the security.
-
-## From the first hour to mastery
-
-[The design](design.md#as-much-as-a-person-can-take-in) says that understanding should be rewarded with brevity. What is there: [the ladder](ladder.md), [the short form](short-form.md), `lily help NAME`, messages that show what to write, and guides that build on each other. What is missing:
-
-**Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
+- Nobody was ever watched while learning it. What the guides do is taken from research about other languages.
 
 ## What would help most
 
-1. **CSV, JSON and dates,** and upper and lower case. Small modules in Lily, good first contributions.
+1. **CSV, JSON and dates.** Small modules in Lily, good first contributions.
 2. **A module for machine code,** with LLVM. It reads `core/ir.h`; nothing in the core has to change. Then each context can choose how its code runs, and `in context gpu:` can use a real GPU.
 3. **Sizes in types:** `Matrix[T, rows, columns]`.
 4. **Handing Lily functions to C,** for libraries that call back.

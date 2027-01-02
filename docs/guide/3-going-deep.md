@@ -24,7 +24,7 @@ It shows:
 9 c Box(content: 3, label: new) (x, 1)
 ```
 
-`T` stands for one type, whichever it is, and it must be the same one everywhere in that definition. Lily makes an exact copy of the function for each type you use it with. So general code costs nothing when it runs, and everything is checked.
+`T` stands for one type, whichever it is, and it must be the same one everywhere in that definition. Lily makes a copy of the function for each type you use it with. So general code costs nothing when it runs, and everything is checked.
 
 ## How Lily picks a definition
 
@@ -35,7 +35,7 @@ Every function can have many definitions, in many files. For each call, Lily loo
 3. If two say equally much, nobody could know, so Lily asks you to write `helpers.f(x)` or `base.f(x)`.
 4. A package by somebody else cannot quietly replace something of Lily's for types that are not its own. Then Lily asks as well.
 
-If the types are known, all this happens while compiling and costs nothing later. If a value can be several things, such as an item of an `Array[Shape]`, one jump at run time leads to the right definition, however many there are. Lily sees the whole program before it starts, so it always knows every type that is possible.
+If the types are known, all this happens while compiling and costs nothing later. If a value can be several things, such as an item of an `Array[Shape]`, one jump at run time leads to the right definition, however many there are. Lily has read the whole program by then, so it knows every type that is possible.
 
 ## Interfaces
 
@@ -59,7 +59,7 @@ sound(f: Fish) = "nothing"
 speak(f: Fish) = "..."                      # its own, instead of the usual one
 claim Animal[Fish]
 
-greet(a: Animal, b: Animal) = "{speak(a)} / {speak(b)}"
+greet(a, b) = "{speak(a)} / {speak(b)}"
 zoo: Array[Animal] = [Dog("Rex"), Fish]
 print(greet(Dog("Rex"), Fish), for a in zoo: speak(a))
 ```
@@ -70,7 +70,7 @@ It shows:
 Rex says woof / ... [Rex says woof, ...]
 ```
 
-`greet(a: Animal)` is made once for each type, so it is as fast as if you had written it for a dog. `Array[Animal]` holds a mix. If a concept and its types are in different files, each type writes `extend name(d: Dog) = ...` to add to it.
+`greet` is made once for each type, so it is as fast as if you had written it for a dog. With `greet(a: Animal, b: Animal)` it would take animals and nothing else. `Array[Animal]` holds a mix. If a concept and its types are in different files, each type writes `extend name(d: Dog) = ...` to add to it.
 
 You can write a type bit by bit. A claim may stand before everything is there, and only a line that needs the missing part is a mistake:
 
@@ -89,42 +89,25 @@ print(area(Square(2)))      # fine. title(Square(2)) is still to be written, and
 
 ### Make your type behave like a built-in one
 
-Lily has a small set of functions that everything else is built on. Define the ones that make sense for your type, and the rest follows:
-
-| Define | And this works |
-|---|---|
-| `extend items(x: Mine) = ...`, which gives a list | `for v in x`, `sum(x)`, `max(x)`, `map`, `filter`, `sort`, `length(x)`, `contains`, and any function that takes a list |
-| `extend at(x: Mine, i: Int) = ...` | `x[i]`, `x[last]`. With more places, `x[i, j]` |
-| `extend put(x: var Mine, i: Int, v: T)` | `x[i] = v` |
-| `extend show(x: Mine) = write("...")` | `print(x)` and `"{x}"` |
-| `(a: Mine) < (b: Mine) = ...` | `<`, `>`, `sort`, `max`, `Heap` |
-| `(a: Mine) == (b: Mine) = ...` with `extend hash(x: Mine) -> u64` | `==`, and your type as a key |
-| `(a: Mine) + (b: Mine) = ...` and `extend zero(x: Mine)` | `a + b`, `sum` of a list of them |
-| `(a: Mine) * (b: Mine) = ...` and `extend one(x: Mine)` | `a * b`, `x^k`, `product` |
-| `extend convert(as: Type[Mine], x: Int) = ...` | `x + 1`, `x < 0`: a number that is written down becomes one of yours |
-| `extend convert(as: Type[Real], x: Mine) = ...` | `Real(x)` |
-| `extend read(as: Type[Mine], from: Text) = ...` | `read(Mine, "...")` |
-| `extend write(x: Mine, to: File) = ...` | `write(x, File("a.txt"))` |
+`for`, `d[i]`, `+`, `print` and `sort` are interfaces as well. Each asks for one small function, and works for your type as soon as that is there:
 
 ```
 type Ring:
     values: Array[Int]
 extend items(r: Ring) = r.values
-extend at(r: Ring, i: Int) = r.values[i % length(r.values)]
-extend put(r: var Ring, i: Int, v: Int): r.values[i % length(r.values)] = v
+extend at(r: Ring, i) = r.values[i % length(r)]
 
-var r = Ring([10, 20, 30])
-r[4] = 99
-print(r[0], r[3], r[4], sum(r), sort(r), for v in r: v + 1)
+r = Ring([10, 20, 30])
+print(r[4], r[last], sum(r), sort(r), for v in r: v + 1)
 ```
 
 It shows:
 
 ``` text
-10 10 99 139 [10, 30, 99] [11, 100, 31]
+20 30 60 [10, 20, 30] [11, 21, 31]
 ```
 
-`==`, `hash` and `print` work for every type without a word from you, part by part. An order does not: Lily won't guess whether a big circle comes after a small one.
+[Interfaces](../interfaces.md) has all of them, with what Lily makes of each short form.
 
 ## Laws
 
@@ -230,7 +213,7 @@ Any function that only computes can run while the program is being compiled. `@`
 ```
 crcstep(c: u32, k: Int) -> u32 = if k == 0: c else: crcstep(if c % 2 == 1: bitxor(div(c, 2), 0xEDB88320) else: div(c, 2), k - 1)
 table = for i in 0..<256: crcstep(u32(i), 8)
-lookup(i: Int) = table[i]                  # the table becomes a part of the program
+lookup(i) = table[i]                       # the table becomes a part of the program
 print(lookup(1), @crcstep(2, 8))
 ```
 
@@ -356,15 +339,7 @@ about() = "{context.name}: Int has {8 * sizeof(Int)} bits"
 print(about(), in context gpu: about())
 ```
 
-`context` is the place where this code is running. Ask it for `name`, `system` or anything that is public in its file. After `where` it gives one context a version of its own:
-
-```
-dot(a: Array[Real], b: Array[Real]) = sum(for i: a[i] * b[i])
-dot(a: Array[Real], b: Array[Real]) where context.name == "gpu" = sum(for i: b[i] * a[i])
-print(in context gpu: dot([1.0, 2.0], [3.0, 4.0]))
-```
-
-Values are copied there, and the last line comes back. A number that is too long for the other place stops the program there, so nothing is lost silently. For now every context is run by the interpreter on your computer, so you see what a GPU would compute, but not its speed. `examples/contexts.lil` shows more, and [the design](../design.md#contexts-where-code-runs) has the reasons.
+Values are copied there, and the last line comes back. A whole number that is too long for the other place stops the program, and a real number keeps as many digits as fit there. For now every context is run by the interpreter on your computer, so you see what a GPU would compute, but not its speed.
 
 A device of your own is a block that says what it stands on and what differs there:
 
@@ -375,26 +350,14 @@ context mychip on chip:
 print(in context mychip: (sizeof(context.Pointer), context.lanes))
 ```
 
-What you leave out comes from `chip`. What `chip` calls `open` can be replaced with `extend`, and the rest is settled. The block can also be in a file `mychip.lil` beside your program.
-
-A context can also say how little room there is. An Arduino has 2048 bytes, and lists cannot grow there:
-
-``` text
-xs = [1, 2]
-in context avr:
-    ys = [1, 2]
-    add(ys, 3)        # a list cannot get longer in the context 'avr' ...
-    zs = fill(0, 3000)    # the lists ... take 12000 bytes, and the context 'avr' has room for 2048
-```
-
-In your own context you write `memory = 8192`, `constants = 65536` and `growing = false`, or leave them out if they are no concern.
+A context can also say how little memory there is, and then Lily refuses what would not fit. [Contexts](../contexts.md) explains all of it, and `examples/contexts.lil` shows more.
 
 ## Many things at the same time
 
 Put `parallel` in front of a `for` that makes a list, and its passes run on all processors at once:
 
 ```
-steps(start: Int) -> Int:
+steps(start):
     var n = start
     var k = 0
     while n != 1:

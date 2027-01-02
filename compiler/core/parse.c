@@ -196,6 +196,13 @@ static Node *where(P *p) {
         } while (take(p, ","));
     return out;
 }
+/* An if, a loop and the like: they end in a block, so none of them can stand where a type goes */
+static bool has_block(const Node *n) {
+    switch (n->kind) {
+    case N_IF: case N_MATCH: case N_FOR: case N_FOR_ALL: case N_PARALLEL: case N_TRY: case N_WITH: case N_ON: case N_TRUSTED: return true;
+    default: return false;
+    }
+}
 static bool typed(const Node *e) { /* does a typed slot, (x: T), appear on this side? */
     if (e->kind == N_NAMED) return true;
     if (e->kind == N_BINARY) return typed(e->kid[1]) || typed(e->kid[2]);
@@ -243,7 +250,9 @@ static Node *stmt_inner(P *p) {
                                     : N_NONE;
     if (k != N_NONE) {
         p->i++;
-        Node *head = postfix(p), *w = where(p);
+        Node *head = postfix(p);
+        if (has_block(head)) ly_fail(ly, head->line, head->col, "a name goes here, as in type Point:");
+        Node *w = where(p);
         Node *b = take(p, "=") ? value(p) : at(p, ":") ? block(p) : NULL;
         return N4(k, marks, head, w, b);
     }
@@ -252,7 +261,10 @@ static Node *stmt_inner(P *p) {
         Node *b = block(p);
         return N3(N_WHILE, c, b, w);
     }
-    if (take(p, "return")) return N1(N_RETURN, cur(p)->kind == K_NL ? NULL : expr(p));
+    if (take(p, "return")) { /* alone also in f(x catch return) */
+        const bool alone = cur(p)->kind == K_NL || at(p, ")") || at(p, "]") || at(p, ",");
+        return N1(N_RETURN, alone ? NULL : expr(p));
+    }
     if (take(p, "break")) return N0(N_BREAK);
     if (take(p, "continue")) return N0(N_CONTINUE);
     if (at(p, "var") && ahead(p, 1)->kind == K_NAME && is(ahead(p, 2), ":")) {
@@ -281,7 +293,10 @@ static Node *stmt_inner(P *p) {
         ly_fail(ly, t->line, t->col, "say only what the operator without the dot means; with the dot it then works for many values by itself");
     if ((e->kind == N_CALL || typed(e)) &&
         (marks->n || typed(e) || at(p, "->") || at(p, "where") || at(p, "=") || at(p, ":"))) {
-        Node *ret = take(p, "->") ? expr(p) : NULL, *w = where(p);
+        Node *ret = take(p, "->") ? expr(p) : NULL;
+        if (ret && has_block(ret))
+            ly_fail(ly, ret->line, ret->col, "after '->' stands a type, as in -> Int");
+        Node *w = where(p);
         Node *b = take(p, "=") ? value(p) : at(p, ":") ? block(p) : NULL;
         if (order && b) node_add(ly, marks, STR("extend"));
         return node_new(ly, N_DEFINE, t->line, t->col, 5, marks, e, ret, w, b);

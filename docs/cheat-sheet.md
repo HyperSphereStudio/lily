@@ -13,11 +13,11 @@ x = 5                                  # a name, fixed for good
 var total = 0                          # this one may change
 total += x
 print(7 / 2, div(7, 2), 7 % 2, x * 1.5)  # 3.5 3 1 7.5
-half: Real = 0.5                       # with its type: Int Real Bool Text Array[Int] (Int, Text) Int?
+half: Real = 0.5                       # you can say the type: Int Real Bool Text Array[Int] (Int, Text) Int?
 print("total is {total}, half is {half}")
 
 double(x) = 2 * x                      # a function; after = one expression
-area(w: Real, h: Real) -> Real:        # after : several steps, and the last value is the result
+area(w, h):                            # after : several steps, and the last value is the result
     a = w * h
     a
 
@@ -49,7 +49,7 @@ type Point:                            # a value: every name has its own
     x: Real
     y: Real
 type Figure = Circle(r: Real) or Box(w: Real, h: Real) or Dot
-area(f: Figure) = match f:
+area(f) = match f:
     Circle(r): pi * r^2
     Box(w, h): w * h
     Dot: 0.0
@@ -62,28 +62,28 @@ bump(c: var Int): c += 1               # var: the caller's name gets another val
 bump(var total)
 
 concept Named:                         # what a type must be able to do. Its name then works like a type
-    name(x: Named) -> Text
+    name(x: Named) -> Text             # a type stands where it decides which definition is meant
 type Cat
 name(c: Cat) = "cat"
 claim Named[Cat]
-greet(x: Named) = "hello, {name(x)}"
+greet(x) = "hello, {name(x)}"
 print(greet(Cat), total, n, odd[first])
 ```
 
 | When you want to | Write |
 |---|---|
-| run a program | `lily run hello.lil` |
+| run a program | `lily run hello.lil`, and with words for it: `lily run hello.lil a b`, which `arguments()` of `os` gives |
 | look for mistakes without running it | `lily check hello.lil` |
 | the same for other machines | `lily check hello.lil --for=gpu,msp430` |
 | run it as if it were on one | `lily run hello.lil --for=gpu` |
 | run a part of it there | `soft = in context gpu: blur(image)` |
 | let the passes of a loop run at the same time | `ys = parallel for x in xs: work(x)` |
 | ask where this code is running | `context.name`, `context.system`, also after `where` |
-| describe a chip of your own | `context mychip on chip:` with what differs under it, such as `open memory = 8192`, then `in context mychip: ...` |
+| describe a chip of your own | `context mychip on chip:` with what differs under it, such as `open memory = 8192`, then `in context mychip: ...`; see [contexts](contexts.md) |
 | give a type another name | `type Meters = Real` |
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |
-| write less and say the same | [the ladder](ladder.md) |
+| make `for`, `x[i]`, `+` or `print` work for a type of yours | [interfaces](interfaces.md) |
 | fit more on a screen: `ret`, `{ }`, no spaces | `lily shorter hello.lil`, and back with `lily longer hello.lils`; see [the short form](short-form.md) |
 | look into a program from a program: its syntax tree, its words, its Core | `use compiler`, `parse(text)`, `sourceof(tree)` |
 | know what a word or a function does | `lily help for`, `lily help split` |

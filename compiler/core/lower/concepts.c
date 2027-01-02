@@ -379,6 +379,8 @@ static void verify(L *l, Claim *k) {
         }
         const Node *h = n->kind == N_DEFINE ? n->kid[1] : NULL;
         if (h && h->kind == N_CALL && n->kid[4]->kind != N_NONE) continue; /* this one the concept brings along */
+        if (n->kind == N_EXPR && n->kid[0]->kind == N_CALL)
+            AT(l, n, "say what this gives, as in %s(...) -> Int, or -> nothing", show(l, n->kid[0]->kid[0]));
         if (!h || n->kid[4]->kind != N_NONE ||
             (h->kind != N_BINARY && !(h->kind == N_CALL && h->kid[0]->kind == N_NAME)))
             AT(l, n, "a concept has lines like (a: T) + (b: T) -> T, unit: T, and laws that start with 'for all'");
@@ -393,6 +395,8 @@ static void verify(L *l, Claim *k) {
         for (int j = 0; j < np; j++) {
             const Node *p = m->kind == N_BINARY ? m->kid[j + 1] : m->kid[1]->kid[j];
             if (p->kind != N_NAMED) AT(l, p, "this needs a type");
+            if (p->kid[1]->kind == N_UNARY && is_same(p->kid[1]->kid[0]->text, "var"))
+                AT(l, p, "a concept cannot ask for a var. Leave 'var' out, and make the types that it is about mutable: mutable type Stack");
             v[j] = later(l, n, resolve(l, p->kid[1], true));
         }
         enter(l->g, was);

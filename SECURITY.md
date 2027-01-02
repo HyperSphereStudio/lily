@@ -35,7 +35,7 @@ Every rule has tests in `compiler/tests/security.py`, with the same number. `mak
 | 7 | **What comes from outside is checked at the door**: lengths, number ranges, text, names with a zero byte, and every rule a type has. Bytes that break a rule are a failure, `BadBytes`, which the program has to deal with. That holds for results from C, for bytes, and for C calling Lily | `from_c.c`, `embed.c`, `library/files.lil` |
 | 8 | **A claim cannot hide its own failure.** What a law writes does not reach the verdict | `core/lower/laws.c` |
 | 9 | **Compiling comes to an end**, and takes at most half of the memory | `core/lower`, `core/base.c` |
-| 10 | **Nobody takes over a name.** Your own definitions come first. A package can add to a name of Lily's for its own types; for any others, Lily asks which you mean. The order of `use` changes nothing | `core/packages.c`, `core/lower/calls.c`, `loops.c` |
+| 10 | **Nobody takes over a name.** Your own definitions come first. A package can add to a name of Lily's for its own types; for any others, Lily asks which you mean. The order of `use` changes nothing | `core/packages.c`, `core/lower/choosing.c`, `names.c` |
 | 11 | **Lily writes only its own files.** `lily export` follows no link, replaces nothing that it did not write itself, and puts no text of yours into C unchecked | `modules/export-c` |
 | 12 | **What you see is what is there.** Hidden characters, letters of two alphabets in one name, and commands to the terminal are refused or shown as such | `core/lex.c`, `core/base.c`, `command/main.lil` |
 

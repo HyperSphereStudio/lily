@@ -20,7 +20,7 @@ for x in big: print(x)
 print(queue([1]) == queue([1]), heap([2, 1]) == heap([1, 2]))
 # shortest way through a graph, with dictionaries and a heap
 roads = dict([("A", [("B", 7), ("C", 3)]), ("B", [("D", 2)]), ("C", [("B", 1), ("D", 8)]), ("D", [])])
-shortest(roads: Dict[T, Array[(T, Int)]], from: T) -> Dict[T, Int]:
+shortest(roads: Dict[T, Array[(T, Int)]], from) -> Dict[T, Int]:
     far: Dict[T, Int] = Dict()
     waiting = heap((a, b) => a.second < b.second, [(from, 0)])
     while length(waiting) > 0:

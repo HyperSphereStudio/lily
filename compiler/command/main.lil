@@ -3,6 +3,8 @@
 
 use files, know
 
+version = "0.1.0"                               # the newest in CHANGELOG.md
+
 # ---- modules. Each one that was built into this Lily can bring a command, with a program of its own in Lily
 type Extra:
     command: Text
@@ -16,7 +18,7 @@ added() -> Text:                                # what they say about themselves
     "from modules:\n" + join(for e in found: "  lily {e.command} FILE{repeat(" ", max(1, 9 - length(e.command)))}{e.about}\n", "") + "\n"
 knownmodules = [Extra("export", "export-c", "writing C for other programs to call")]      # known, but not in here
 
-help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nEach of them can act as if it were on another machine: lily check FILE --for=gpu,msp430\n\nYour first program can be one line:  print(\"hello\")\nAsk me about a word or a function:  lily help for    lily help split\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR"
+help() -> Text = "Hello, I'm Lily. Type  lily  by itself and we can try things together, line by line.\n\nWith a program in a file such as hello.lil, I can:\n\n  lily run FILE      run it; words after FILE are for the program, which finds them in arguments() of os\n  lily check FILE    look for mistakes without running it, and give tips on public functions\n  lily test FILE     run its tests, and try the laws of its claims on made-up values\n\nEach of them can act as if it were on another machine: lily check FILE --for=gpu,msp430\n\nYour first program can be one line:  print(\"hello\")\nAsk me about a word or a function:  lily help for    lily help split\ndocs/cheat-sheet.md shows the whole language on one page.\n\n{added()}code from other people:\n  lily look NAME          show what packages/NAME contains and wants, without running it\n  lily trust NAME HASH    approve exactly that code (--allow=print, terminal, files or foreign, --version=TEXT)\n\nfor the curious:\n  lily tree FILE...    how I read it: the syntax tree\n  lily core FILE       Core, my own IR\n  lily version         which Lily this is"
 
 # what was typed may hold characters that a terminal obeys
 visible(t: Text) -> Text = read(Text, for b in bytes(t): if (b < 32 and b != 10) or b == 127: u8(63) else: b) catch "?"
@@ -87,13 +89,13 @@ workon(what: Text, name: Text, machines: Text) -> Int:
 # lily trust NAME HASH --allow=print --version=1.2
 trust(words: Array[Text]) -> Int:
     allow: Array[Text] = []
-    var version = "unnamed"
+    var called = "unnamed"
     for w in slice(words, 3, length(words)):
         power = replace(w, "--allow=", "")
         if startswith(w, "--allow=") and contains(["print", "terminal", "files", "foreign"], power): add(allow, power)
-        else if startswith(w, "--version="): version = replace(w, "--version=", "")
+        else if startswith(w, "--version="): called = replace(w, "--version=", "")
         else: return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
-    packages(ask("trust", words[1], "{words[2]}\n{join(allow, " ")}\n{version}"))
+    packages(ask("trust", words[1], "{words[2]}\n{join(allow, " ")}\n{called}"))
 packages(got: Text) -> Int:
     if startswith(got, "F"): 0
     else:
@@ -112,15 +114,20 @@ lily(words: Array[Text]) -> Int:
     if what == "help" or what == "--help" or what == "-h":
         print(if length(words) > 1: explained(join(words[1..], " ")) else: help())
         return 0
+    if what == "version" or what == "--version":
+        print("Lily {version}")
+        return 0
     if what == "look" and n == 2: return packages(ask("look", words[1], ""))
     if what == "trust" and n >= 3: return trust(words)
     if not contains(["run", "check", "core", "tree", "test"], what) and not any(e => e.command == what, extras()): return nothere(what)
     if n < 2: return refuse("which file? For example: lily {what} hello.lil")
     var machines = ""                           # lily check FILE --for=gpu,msp430: as if it were there
-    if startswith(words[n - 1], "--for=") and contains(["run", "check", "core", "test"], what):
-        machines = replace(words[n - 1], "--for=", "")
+    at = if what == "run": min(n - 1, 2) else: n - 1
+    if startswith(words[at], "--for=") and contains(["run", "check", "core", "test"], what):
+        machines = replace(words[at], "--for=", "")
         if contains(machines, ",") and what != "check": return refuse("lily {what} works for one machine at a time; lily check takes several")
         n -= 1
+    if what == "run": n = min(n, 2)             # the rest is for the program
     for w in slice(words, 1, n): if startswith(w, "-"): return refuse("I don't know what to do with '{w}' here; lily help lists what I can do")
     if what == "tree": return tree(slice(words, 1, n))
     if n > 2: return refuse("I don't know what to do with '{words[2]}' here; lily help lists what I can do")

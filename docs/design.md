@@ -13,40 +13,22 @@ One language for people who usually need several: the beginner, the scientist, t
 
 ## As much as a person can take in
 
-**Decided:** Lily is made to carry as much meaning per line as a human can take in, without ever becoming inexact, and so that a beginner can use it from the first hour. The more of the language you understand, the less you have to write. These are not three wishes with a compromise between them. One rule makes them one: **every short form stands for a longer one that you know already, and means exactly the same.** [The ladder](ladder.md) shows all the steps.
+**Decided:** a line of Lily carries as much meaning as a person can take in, stays exact, and a beginner can use the language from the first hour. One rule makes these three into one: **every short form stands for a longer one, and means exactly the same.** So nobody learns a program twice, and nothing that was learned first turns out to be wrong later. [Interfaces](interfaces.md) shows what each short form stands for.
 
-**What is known about people.** They do not read as machines do:
+**What is known about people:**
 
-| What was found | What follows for Lily |
-|---|---|
-| Attention holds [about four things at once](https://www.cambridge.org/core/journals/behavioral-and-brain-sciences/article/magical-number-4-in-shortterm-memory-a-reconsideration-of-mental-storage-capacity/44023F1147D4A1D44BDC0AD226838496). What a *thing* is depends on the person: a chess master sees a formation where others see ten pieces | Density is meaning per **thing**, not per letter. `sum(xs)` is one thing. The same loop is five |
-| Finding mistakes went [19 % faster with whole words](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf) than with letters or abbreviations as names | Short forms leave out steps. They never shorten words |
-| What helps beginners [gets in the way of experts](https://link.springer.com/article/10.1007/s10648-007-9054-3), and the other way round | Help stands beside a program: in messages, in `lily help`, in the guides. The language has no ceremony that is only there to teach |
-| Spoken languages carry [about the same information per second](https://pmc.ncbi.nlm.nih.gov/articles/PMC6984970): the dense ones are spoken more slowly | There is a limit, and it lies in the reader. A dense line is read slowly, and that is fine. It is too dense when it has to be taken apart first |
-| Certain tiny patterns in C make people [predict the wrong result](https://pure.psu.edu/en/publications/understanding-misunderstandings-in-source-code/) significantly more often than the same thing written plainly | What can be read two ways is refused, however short it is: `a and b or c` needs parentheses, and `=` is never a value |
-| Programmers prefer [the form they expect](https://arxiv.org/pdf/1910.03704) among forms that mean the same | One idea has one name everywhere, so what you have not seen yet can be guessed |
-| Code is understood [mostly with the parts of the brain that solve problems](https://elifesciences.org/articles/58906), not with those for language | Looking like English is not enough. What counts is how many steps have to be followed, and that the shape on the page shows them |
-| [Signs chosen for their history](https://dl.acm.org/doi/10.1145/2534973) were no easier for beginners in one study than words picked at random | A sign has to earn its place: mathematics that everybody knows, or one rule that holds everywhere, such as the dot |
-| Remembering something, again and with time in between, [teaches more than reading it again](https://link.springer.com/article/10.1186/s41235-017-0087-y) | The guides ask before they tell, and come back to what was there before |
+- Attention holds [about four things at once](https://www.cambridge.org/core/journals/behavioral-and-brain-sciences/article/magical-number-4-in-shortterm-memory-a-reconsideration-of-mental-storage-capacity/44023F1147D4A1D44BDC0AD226838496), and what a *thing* is depends on what one knows. So density is meaning per thing, not per letter: `sum(xs)` is one thing, and the same loop is five.
+- Mistakes were found [19 % faster with whole words](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf) than with abbreviations. So short forms leave out steps, and never shorten words.
+- What helps beginners [gets in the way of experts](https://link.springer.com/article/10.1007/s10648-007-9054-3). So help stands beside a program, in messages and in `lily help`, and not in the language.
+- Certain tiny patterns make people [predict the wrong result](https://pure.psu.edu/en/publications/understanding-misunderstandings-in-source-code/). So what can be read two ways is refused, however short it is: `a and b or c` needs parentheses.
 
-Kenneth Iverson wanted [the same of a notation](https://www.jsoftware.com/papers/tottoc.htm): that it suggests the next step, hides detail, and is economical. His own, APL, shows both how far it carries and what happens when the first step is as high as the last.
+**What it asks of a new short form:** it has a long form that people know. Nobody needs it to get on. It leaves out a step and keeps the meaning. And it reaches far: one dot for every function and operator is one thing to learn, and five special cases are five.
 
-**What it asks of every feature:**
+**Types are left out too.** `larger(a, b) = area(a) > area(b)` works for everything with an area, and Lily finds out the rest. A type is written where it decides something: in the fields of a type, where one of several definitions is meant, and where a number has to have a certain size.
 
-1. **It has a long form.** If a short form cannot be explained as "the same as this, which you know", it is a new idea and has to be worth one.
-2. **It is never needed to get on.** A beginner can write everything the long way, and gets no message that needs a higher step to be understood.
-3. **It leaves out a step and keeps the meaning.** Types, failures and powers that somebody would have to know about stay visible.
-4. **It reaches far.** One dot for every function and every operator is one thing to learn. Five special cases are five.
+**Cost:** there are several ways to write one thing. That is allowed only where one of them is shorter.
 
-**How it is kept:** [the ladder](ladder.md) has every short form beside its long one. A dot becomes the same loop that one would have written, so nobody has to choose between short and fast.
-
-**And a second spelling, for those who want it.** [The short form](short-form.md) has `ret` for `return`, braces for indentation, and no space that isn't needed. It is not a second language: a file in it becomes the same words, one for one, before anything else looks at it, and `lily longer` writes it in the usual form again. The usual form is the one for people who learn, for the documents and for packages, and nothing was added to it or taken from its names for the sake of the other.
-
-**Cost:** some people will meet two spellings of one language. They can always ask for the one they know.
-
-**Cost:** there are several ways to write one thing. That breaks the rule against repetition on purpose, and only here: between two steps of the ladder, never beside each other on the same one.
-
-**Where it falls short today** is written down in [the roadmap](roadmap.md#from-the-first-hour-to-mastery).
+**A second spelling:** [the short form](short-form.md) has `ret` for `return` and braces for indentation. It is the same language, word for word, and `lily longer` turns it back. The usual form is for learning, for documents and for packages.
 
 ## Types hold data, functions do the work
 
@@ -136,11 +118,11 @@ mutable type Account:           # shared: a change is seen by everybody who has 
 
 ## Counting from zero, and indentation
 
-Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets need no `+ 1`. In a loop, a range costs one register for the counter and one for the end, and none for what is written down as a number, so it suits small chips. It stops when it has reached the last number, which is worked out once; so one comparison is enough in both directions, and `250..255` works for a `u8`. Real numbers come from the count and not from adding up steps, which would add up their mistakes: `0.0..1.0 by 0.1` has `0.3` in it, and not `0.30000000000000004`. Where you do not need positions, you do not see them: `for x in xs`, `xs[last]`, `sum(xs)`. Blocks are indented, because people read the indentation anyway. There are no braces and no `;`, so there is one way to write a block. **Cost:** inside `( )` a block has room for one step only.
+Positions start at 0, and `0..<n` leaves out the end, so lengths and offsets need no `+ 1`. In a loop, a range costs one register for the counter and one for the end, and none for what is written down as a number, so it suits small chips. It stops when it has reached the last number, which is worked out once; so one comparison is enough in both directions, and `250..255` works for a `u8`. Real numbers come from the count and not from adding up steps, which would add up their mistakes: `0.0..1.0 by 0.1` has `0.3` in it, and not `0.30000000000000004`. Where you do not need positions, you do not see them: `for x in xs`, `xs[last]`, `sum(xs)`. Blocks are indented, because people read the indentation anyway. **Cost:** inside `( )` a block has room for one step only.
 
 **A dot means value by value,** as in Julia: `sqrt.(xs .* 2 .+ 1)`. `*` between grids stays the matrix product, so a reader sees which one is meant, and `+` without a dot never hides that lists are stretched. Everything with a dot in one expression becomes one loop without lists in between, so it needs the memory of the result and nothing else. Parts without a dot are worked out once, before the loop. Two lists must be equally long; only with grids is a length of 1 stretched, because there it can be seen in the shape. **Cost:** `xs .+ [5]` is a mistake here, where Julia allows it. `xs .+= 1` changes what is there; for now it still makes one list on the way.
 
-**Grids are Julia's,** in how they are written, in their names and in nearly all rules, because few things in scientific programming are so well thought out, and because people who know one should know the other. `[1 2; 3 4]` is a grid, `g[0, ..]` a part of it, and a list of lists stays a list of lists. What differs, differs for a reason: places count from 0 as everywhere in Lily, `..` stands where Julia has `:`, and whole numbers and reals are not mixed silently. **Cost:** inside of `[ ]` a space has a meaning, so `[1 -2]` has two values and `[1 - 2]` one. And a part is a copy and never a view, since nothing in Lily has two owners; a large part costs its memory.
+**Grids are Julia's,** in how they are written, in their names and in nearly all rules, because few things in scientific programming are so well thought out, and because people who know one should know the other. `[1 2; 3 4]` is a grid, `g[0, ..]` a part of it, and a list of lists stays a list of lists. What differs, differs for a reason: places count from 0 as everywhere in Lily, `..` stands where Julia has `:`, and whole numbers and reals are not mixed silently. **Cost:** inside of `[ ]` a space has a meaning, so `[1 -2]` has two values and `[1 - 2]` one. And a part is a copy and never a view, so changing it does not change the whole; a large part costs its memory.
 
 **A second way needs a reason.** There is no `for 3 times` beside `for _ in 1..3`, because it could do nothing else. But every operator has a function of the same meaning, `a + b` and `plus(a, b)`, so that it can be handed over: `fold(plus, xs, 0)`, or just `fold(+, xs, 0)`. `first(x)` works for a set or a queue too, where `x[first]` has no meaning. And `Int or none` is there beside `Int?`, because `or` works the same for every type.
 
@@ -156,112 +138,17 @@ Whole numbers stop the program when they overflow. Wrapping around is there by n
 
 ## Contexts: where code runs
 
-**Decided:** a program is read once and stays a syntax tree that knows of no machine: `Int` is a word in it, not a number of bits. Only when something is to run does a **context** turn it into functions. A context is a place to run in, complete in itself: what `Int` and an address are there; its names; and for every function its own table of definitions to choose from.
+**Decided:** a program is read once and stays a syntax tree that knows of no machine: `Int` is a word in it, not a number of bits. Only when something is to run does a **context** turn it into functions. The context is all that the compiler knows. How wide `Int` is, which libraries there are and how `sqrt` is done comes from there, and from nowhere else. [Contexts](contexts.md) describes them.
 
-| | A module | A context |
-|---|---|---|
-| is | a file of definitions, `linear.lil` | a block of definitions, `context gpu on chip:`, that says what the place is like |
-| depends on a machine | no | it describes one |
-| comes in with | `use linear`, if the context there loads it | `in context gpu:`, or `--for=gpu` for the whole program |
-| may replace functions of others | no, only add ways for its own types | those marked `open`, in the contexts it stands on |
+**Why:** the compiler itself knows only how Lily is written, so it stays small, and a new machine is a page of definitions in Lily. Nothing in the compiler lists the machines, so one for your own chip is as good as those that came with Lily.
 
-**The context is all that the compiler knows.** The compiler knows how Lily is written. What there is to use, it has from the context, and from nowhere else: how wide `Int` is, and which libraries exist. Whatever you run or type, you are in one.
+**What a context replaces is replaced only there,** and only what is marked `open`. If a module could replace things, the meaning of `sqrt` in your file would depend on a line in somebody else's.
 
-```
-context digital on computer:
-    public use base                      # every file here sees the names of base
-    use linear, statistics               # these are ready for a file that says: use linear
-```
+**Going there is a block,** `in context gpu: blur(image)`. It looks like nothing else in Lily, so neither a reader nor the compiler can mistake it.
 
-A library that no line loads does not exist there. `use files` on a GPU is refused with the contexts that do have it, and nothing comes along unseen: if `fitting` is made with `linear`, both have to be loaded. Without `base` only the language itself is left: numbers, `if`, loops and your own functions, and not even `print`.
+**Why `Int` is not the same everywhere:** on computers `Int` and `Real` have 64 bits. On a GPU and on small chips they have 32, because 64 are slow there or missing. Who needs a size everywhere writes it: `i64`, `f32`. `lily check FILE --for=gpu,msp430,windows` finds a number that does not fit while you are still at the desk.
 
-**Contexts stand on each other,** and each says what all above it share:
-
-| Context | What it says |
-|---|---|
-| `computer` | nothing. A quantum computer has no bytes and cannot copy a value, so no library and no number is common to all |
-| `digital` on `computer` | has bits: the base library, and all that only computes |
-| `system` on `digital` | has an operating system: files, a terminal. `Int` and `Real` have 64 bits |
-| `chip` on `digital` | has none, and `Int` and `Real` have 32 |
-| `linux`, `macos`, `windows` on `system`; `gpu`, `avr`, `msp430`, `cortex_m` on `chip` | what is different there |
-
-A layer that would say almost nothing is not made. Nothing in the compiler lists them, so one for your own chip is as good as those that came with Lily.
-
-**The one you run in is not written anywhere.** Lily makes the context `here` when it starts, and asks the computer instead of guessing: which system it is, how long an address and C's `long` are, in which order bytes lie. Written ones are for machines that are not here. A program around Lily can make its own and hand over the text, where a name could stand: `lily_open_in("context board on chip: ...", ...)` in C, or `newcontext(code, "context board on chip: ...")` in Lily.
-
-**A context reads like a module.** It is a block, as a type and a concept are, with ordinary definitions in it, so there is no second language for describing machines. What they may say is written down in one concept:
-
-```
-concept Context:
-    type Int                 # whole numbers, if nobody says how wide
-    type Real                # numbers with a dot
-    type Pointer             # a whole number that can hold any address
-    type Clong               # what C calls long there
-    system: Text             # the operating system, or "bare"
-    alignment: Int
-    highfirst: Bool
-    memory: Int = 0          # bytes for lists; 0 if that is no concern
-    constants: Int = 0       # bytes for texts and tables that never change
-    growing: Bool = true     # can a list get longer?
-    promotion: Bool = true   # does a number become wider where it has to?
-    about: Text = "a context"
-```
-
-Each context fills in what the one below it left out, and says only what differs:
-
-```
-context mychip on chip:
-    extend type Pointer = u16            # chip left this open
-    open memory = 8192                   # and whoever stands on mychip may change this
-    public lanes = 8                     # context.lanes
-    extend sqrt(x: Real) -> Real = x     # its better way for a function that is open
-print(in context mychip: context.lanes)
-```
-
-**It is closed, as a module is.** What a context says holds for all that stand on it, unless it says `open`. To change something open, a context writes `extend`, so nobody does it by accident. `public` makes a name readable from outside, as `context.lanes`.
-
-It can be written in the program itself, or in a file `mychip.lil` beside it. With nothing to add, one line is enough: `context board on mychip`. The other direction works as with modules: a module that uses the names of `gpu` says `use gpu`, and then it is refused elsewhere, with the reason.
-
-**It may have gaps.** Only `Int` and `Real` are needed to run anything. If `Pointer` is missing, that is a mistake at the line that asks for the size of an address, and nowhere else.
-
-**Going there is a block:** `soft = in context gpu: blur(image)`. Nothing else in Lily begins with `in`, and `context` is a word that no program can use as a name, so neither a reader nor the compiler can take it for something else. Values are copied there and back. A number that does not fit there stops the program at that line. What the block uses is compiled there when it is first needed.
-
-**`context` is where this code is running.** It reads like the name of a module: `context.name`, `context.system`, `sizeof(context.Pointer)`, and whatever else is public there, as in `context.lanes`. Plain values are known while compiling, so an `if` about them leaves only the branch for this context. In a `where` they decide which definitions exist: `dot(a, b) where context.name == "gpu" = ...` is there for the GPU alone, and is chosen before one that says nothing.
-
-**A context can say how much room there is.** An Arduino has 2048 bytes for everything that changes, and no way to hand out memory while a program runs. So `avr` says `memory = 2048` and `growing = false`, and Lily refuses what cannot work there, as early as possible:
-
-| What | When it is refused |
-|---|---|
-| `add(xs, 1)` where lists cannot grow | while compiling |
-| lists whose lengths are written in the program, along the worst way through all calls | while compiling |
-| texts and tables that never change, against `constants` | while compiling |
-| lists whose length is only known later | while running, at the line that wanted too much |
-
-Only lists are counted. Which numbers a chip keeps in registers and how deep its calls go is known only to a module that makes code for it, so leave some room. With `growing = false` the loop `for x in xs: ...` can still make a list, because its length is known before it starts.
-
-**What a context replaces is replaced only there,** also for library code that runs there. So no context can change what another one does. A function that is not `open` cannot be replaced at all.
-
-**Why not let a module replace things:** then the meaning of `sqrt` in your file would depend on a line in someone else's. **Why must a module say `use gpu`** before it uses names that only the GPU has? Because without that line it is known to work everywhere.
-
-**A program can open contexts itself,** with the module `contexts`: give it a text, and it is compiled and run in as many as you like, each with definitions of its own.
-
-**Memory:** syntax trees, names and the library are there once for all contexts. Each makes only the functions it really uses. Forty that are open together take about half a megabyte each.
-
-**Cost:** copying a long list there and back takes time. Adding definitions to an open context compiles it again.
-
-**Settings are lines of a context too.** `promotion` says whether numbers become wider by themselves. It is on, and a context can say no:
-
-```
-context strict on here:
-    extend promotion = false
-print(in context strict: div(7, 2))
-```
-
-In there, `7 / 2` and `n * 1.5` are refused, with what to write instead. A setting reaches everything that is lowered for the block, so also the functions it calls. What was lowered before is not touched, because it cannot be changed any more. Each context has its own copy of every function, so nothing depends on which part ran first. Lily's own library works with either setting.
-
-**Not yet:** a context can load only libraries that came with Lily, and not one of yours. The arithmetic of the built-in numbers, `Text` and `Array` are still made by the compiler itself and not by a library. And every context has the same interpreter underneath. `gpu` has the numbers, sizes and functions of a GPU, but runs on your processor, and not faster. A context that makes machine code for its device is the next step. Functions cannot be handed from one context to another, and contexts of a program's own cannot stand on others that are already open, only on files.
-
-**Why `Int` is not the same everywhere:** on computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32, because 64 are slow there or missing. Who needs a size everywhere writes it: `i64`, `f32`. `lily check FILE --for=gpu,msp430,windows` finds a number that does not fit while you are still at the desk.
+**Cost:** values are copied there and back. Each context makes its own copy of the functions it uses.
 
 ## Code is lowered when it is needed
 

@@ -70,4 +70,4 @@ A file whose name ends in `.lils` is in the short form. It runs, and other files
 
 ## When to write shorter, and when shorter words
 
-The short form leaves out letters. It does not leave out steps. A loop is still a loop there, and `sum(xs .^ 2)` says more in less room than any spelling of that loop. That way of writing less is [the ladder](ladder.md), and it comes first.
+The short form leaves out letters. It does not leave out steps. A loop is still a loop there, and `sum(xs .^ 2)` says more in less room than any spelling of that loop. That way of writing less comes first, and [interfaces](interfaces.md) shows it.

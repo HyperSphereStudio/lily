@@ -1,5 +1,5 @@
 # n bodies in any number of dimensions, from one definition. Row i of x and v belongs to body i.
-accelerations(x: Grid[Real], m: Array[Real], soft: Real) -> Grid[Real]:
+accelerations(x, m, soft):
     n = x.shape[0]
     d = x.shape[1]
     a = zeros([n, d])
@@ -15,7 +15,7 @@ type Bodies:
     x: Grid[Real]
     v: Grid[Real]
 # leapfrog
-move(b: Bodies, m: Array[Real], dt: Real, steps: Int) -> Bodies:
+move(b, m, dt, steps):
     var x = b.x
     var v = b.v
     var a = accelerations(x, m, 0.01)
@@ -25,7 +25,7 @@ move(b: Bodies, m: Array[Real], dt: Real, steps: Int) -> Bodies:
         a = accelerations(x, m, 0.01)
         v = v + 0.5 * dt * a
     Bodies(x, v)
-start(d: Int) = build(3, d, (i, k) => sin(Real(3 * i + k)))
+start(d) = build(3, d, (i, k) => sin(Real(3 * i + k)))
 for d in 2..5: print(d, move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0.001, 1000).x)
 
 testmomentum():
