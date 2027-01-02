@@ -448,7 +448,7 @@ These mean the same, line by line. Cover the right side and say what it will be:
 | `t = a`, `a = b`, `b = t` | `(a, b) = (b, a)` |
 | `print(length(sort(xs)))` | `xs \|> sort \|> length \|> print` |
 
-`lily shorter file.lil` finds such places in what you wrote, and [the ladder](../ladder.md) explains each step.
+[The ladder](../ladder.md) has all such steps, and explains each.
 
 ## What next
 

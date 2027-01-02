@@ -1,76 +1,12 @@
 use files
 
-type Step:
-    first: Int
-    final: Int
-    new: Array[Text]                            # the lines that take their place
-    why: Text
-
-steps(answer: Text) -> Array[Step]:
-    said = lines(answer)
-    found: Array[Step] = []
-    var at = 1
-    while at < length(said) and said[at] != "":
-        w = split(said[at], "\t")
-        many = read(Int, w[2]) catch 0
-        add(found, Step(read(Int, w[0]) catch 0, read(Int, w[1]) catch 0, said[at + 1..at + many], w[3]))
-        at += many + 1
-    found
-indent(t: Text) -> Int = length(t) - length(trim("{t}|")) + 1
-# without the spaces that all of them begin with
-shown(all: Array[Text]):
-    deep = indent(all[0])
-    for l in all: print("    " + slice(l, min(deep, length(l)), length(l)))
-place(s: Step) -> Text = if s.first == s.final: "line {s.first}" else: "lines {s.first} to {s.final}"
-ask(file: Text, have: Array[Text]) -> Text = host(0, "longer\n{file}\n" + join(have, "\n"))
-
-# every place, one step down
-overview(file: Text, have: Array[Text]) -> nothing or NoFile:
-    answer = ask(file, have)
-    if not startswith(answer, "F"): return NoFile(file, slice(answer, 1, length(answer)))
-    found = steps(answer)
-    for s in found:
-        print("{place(s)}: {s.why}")
-        shown(have[s.first - 1..s.final - 1])
-        print("  is")
-        shown(s.new)
-        print()
-    if length(found) == 0: print("I know nothing longer for {file}.")
-    else: print("{length(found)} {if length(found) == 1: "place" else: "places"}, one step each. To see one go all the way down, name its line:  lily longer {file}:{found[0].first}")
-
-# one place, all the way down
-deeper(file: Text, source: Array[Text], line: Int) -> nothing or NoFile:
-    if line < 1 or line > length(source): return NoFile(file, "{file} has {length(source)} lines, so there is no line {line}")
-    var have = source
-    var until = line                            # what the line has become ends here
-    var taken = 0
-    var going = true
-    while going and taken < 40:
-        answer = ask(file, have)
-        if not startswith(answer, "F"): return NoFile(file, slice(answer, 1, length(answer)))
-        near = filter(s => s.first <= until and s.final >= line, steps(answer))
-        if length(near) == 0: going = false
-        else:
-            s = near[0]
-            if taken == 0:
-                shown(have[s.first - 1..s.final - 1])
-                print()
-            from = min(line, s.first)
-            until = max(until, s.final) + length(s.new) - (s.final - s.first + 1)
-            have = join(join(have[0..<s.first - 1], s.new), have[s.final..])
-            print("{s.why}:")
-            shown(have[from - 1..until - 1])
-            print()
-            taken += 1
-    print(if taken == 0: "I know nothing longer for line {line} of {file}." else: "{taken} {if taken == 1: "step" else: "steps"}, and it means the same after each of them.")
-
-# hello.lil:12 is line 12 of hello.lil
-longer(asked: Text) -> nothing or NoFile:
-    parts = split(asked, ":")
-    line = if length(parts) > 1: read(Int, parts[last]) catch -1 else: -1
-    file = if line < 0: asked else: join(parts[0..<length(parts) - 1], ":")
-    have = split(try read(Text, File(file)), "\n")
-    if line < 0: overview(file, have) else: deeper(file, have, line)
+# the program, and nothing else, so that it can go straight into a file:  lily longer hello.lils > hello.lil
+longer(file: Text) -> nothing or NoFile:
+    source = try read(Text, File(file))
+    answer = host(0, "longer\n{file}\n{source}")
+    said = Text.words(bytes(answer)[1..])
+    if not startswith(answer, "F"): return NoFile(file, said)
+    write(Text.words(bytes(said)[1..]))
 
 match longer(split(host(2), "\n")[1]):
     NoFile(name, why):

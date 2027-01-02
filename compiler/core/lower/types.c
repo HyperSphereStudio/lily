@@ -108,22 +108,20 @@ static Space *enter(G *g, Space *s) { /* go to another file: its names, and its 
     g->ly->len = s->unit->len;
     return was;
 }
-/* Does a value of type t hold one of type in, without a list between them? A type that is still being made may. */
-static bool contains(const Type *t, const Type *in) {
-    if (t->mutable && t != in) return false; /* only where it is */
-    if (t == in || ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->nfield < 0)) return true;
-    if (t->kind == T_STRUCT || t->kind == T_CHOICE)
-        for (int i = 0; i < t->nfield; i++)
-            if (contains(t->ftype[i], in)) return true;
-    return false;
-}
-static bool leads(const Type *t, const Type *to, int deep) {
-    if (deep > 30) return false;
-    if (t == to || ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->nfield < 0)) return true;
-    if (t->kind == T_ARRAY) return leads(t->elem, to, deep + 1);
-    if (t->kind == T_STRUCT || t->kind == T_CHOICE)
-        for (int i = 0; i < t->nfield; i++)
-            if (leads(t->ftype[i], to, deep + 1)) return true;
+/* Does a value of type t hold one of type in? A type that is still being made may. Without lists: only directly, and not where a mutable
+   one lies elsewhere. Types can lead in circles, so each is looked at once. */
+typedef struct { const Type **at; int n, cap; } TypesSeen;
+static bool leads(Arena *a, TypesSeen *seen, const Type *t, const Type *in, bool lists) {
+    if (!lists && t->mutable && t != in) return false;
+    if (t == in) return true;
+    if (lists && t->kind == T_ARRAY) return leads(a, seen, t->elem, in, lists);
+    if (t->kind != T_STRUCT && t->kind != T_CHOICE) return false;
+    if (t->nfield < 0) return true;
+    for (int i = 0; i < seen->n; i++)
+        if (seen->at[i] == t) return false;
+    PUSH(a, seen->at, seen->n, seen->cap, t);
+    for (int i = 0; i < t->nfield; i++)
+        if (leads(a, seen, t->ftype[i], in, lists)) return true;
     return false;
 }
 static Type *part_type(const Type *t, int i) {
@@ -224,7 +222,7 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
         t->field[i] = f->kid[1]->text;
         t->ftype[i] = resolve(l, f->kid[2], true);
         if (t->ftype[i]->kind >= T_STRUCT &&
-            contains(t->ftype[i], t)) { /* a tree: the part is kept as a list of one, which has a size */
+            leads(l->ly->arena, &(TypesSeen){0}, t->ftype[i], t, false)) { /* a tree: the part is kept as a list of one, which has a size */
             if (t->ftype[i]->kind == T_STRUCT)
                 AT(l, f,
                    "'%s' would always contain itself, so none could ever be made; use %s? if it may be missing, or a "
@@ -238,7 +236,7 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
     }
     l->ly->depth--;
     t->nfield = n;
-    for (int i = 0; i < n; i++) t->loops |= leads(t->ftype[i], t, 0);
+    for (int i = 0; i < n; i++) t->loops |= leads(l->ly->arena, &(TypesSeen){0}, t->ftype[i], t, true);
     note_layout(l, t, d->node->kid[2], fields);
     if (core_cells(t) > MOST_CELLS)
         AT(l, t->def,

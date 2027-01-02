@@ -1,133 +1,143 @@
-"""lily shorter: every short form it shows is put into the program it came from, and both have to print the same. Again and again,
-until it knows nothing shorter, so what one answer gives is understood by the next."""
+"""The short form: lily shorter writes a program in it, lily longer writes it as before, and both mean the same. Every program there is goes
+there and back here."""
 
-import glob
-import os
-import re
+import glob, os, re
+from concurrent.futures import ThreadPoolExecutor
 
 from common import CHECKED, LILY, check, finish, sh, write
 
-LONG = r'''xs = [3, 1, 2, 4]
+here = os.path.dirname(os.path.abspath(__file__))
+LONG = """# Totals
+use statistics
+
+xs = [3, 1, 2, 4]  # some
 var total = 0
 for x in xs:
-    total += x * 2 + 1
-var all = 0
-for x in xs: all += x
-var n = 0
-for x in xs:
-    if x > 1 and x < 4: n += 1
-var big: Array[Int] = []
-for x in xs:
-    if x % 2 == 0:
-        add(big, x)
-var squares: Array[Int] = []
-for i in 0..<5: add(squares, i^2)
-squares[0] = 7
-var count2 = 1
-count2 = count2 + 5
-for i in 0..<length(xs):
-    print(xs[i])
-for i in 0..<length(xs):
-    print(i, xs[i] + 1)
-double(x: Int) -> Int:
-    return x * 2
-hasbig(ys: Array[Int]) -> Bool:
-    for y in ys:
-        if y > 3: return true
-    return false
-positive(x: Int) -> Bool:
-    if x > 0:
-        return true
+    # each
+    if x > 1 and not (x == 3):
+        total += x * 2 - -1
+        continue
+    else if x == 3: total -= 1
     else:
-        return false
+        total = total^2
+    # after
+m = [1 -2; 3 4]
+
+public half(x: Real, ret: Int) -> Real where x > 0:
+    return x / 2
+
+bump(k: var Int):
+    while k < 3: k += 1
 type P:
     age: Int
-ps = [P(4), P(2)]
-roots = for x in xs: sqrt(x)
-more = for x in xs: 2 * x + 1
-print(total, all, n, big, squares, count2, double(2), hasbig(xs), positive(3))
-print(map(x => double(x), xs), map(p => p.age, ps), fold((a, b) => a + b, xs, 0), roots, more)
-if positive(1) == true: print("yes")
-twolines(t: Text) -> Text:
-    return "{t}\n{t}"
-print(twolines("a"))
-'''
-# ---- what has to stay as it is, because the short form would mean something else
-STAYS = [
-    "xs = [1, 2]\nvar s = 0\nfor x in xs: s += x + s\nprint(s)\n",  # each pass needs the sum so far
-    "xs = [1, 2]\nfor i in 0..<length(xs): xs[i] = 5 - xs[i]\nprint(xs)\n",  # the list changes
-    "xs = [1, 2]\nvar s = 0.0\nfor x in xs: s += x\nprint(s)\n",  # 3.0, and the sum would be 3
-    "xs = [1, 2]\nfor i in 1..<length(xs): print(xs[i])\n",  # not from the start
-    "f(x: Int) -> Int:\n    if x > 0: return 1\n    return 0\nprint(f(1))\n",
-    "g(x: Int):\n    for i in 1..x: print(i)\ng(2)\n",  # as a value this would make a list
-]
+    name: Text
+ps = [P(1, "a"), P(2, "{length(xs)}")]
+chosen(p: P) -> Text? =
+    match p.age:
+        1: "one"
+        2 where length(p.name) == 1:
+            p.name
+        else: none
+n = try read(Int, "4") catch 0
+bump(var total)
+print(map(.age, ps), fold(+, xs, 0), xs[1..<3], m', n, total, sqrt.([4, 9]), 0..n by 2, half(3.0, 2), chosen(ps[1]) catch "-")
+"""
+SHORT = """# Totals
+use statistics
+
+xs=[3,1,2,4] # some
+var total=0
+for x in xs{
+ # each
+ if x>1&!(x==3){total+=x*2- -1;cnt}el if x==3:total-=1
+ el{total=total^2}
+ # after
+}
+m=[1 -2;3 4]
+
+pub half(x:Real,`ret:Int)->Real whr x>0{ret x/2}
+
+bump(k:var Int){whl k<3:k+=1}
+typ P{age:Int;name:Text}
+ps=[P(1,"a"),P(2,"{length(xs)}")]
+chosen(p:P)->Text?={mat p.age{1:"one";2 whr length(p.name)==1{p.name}el:none}}
+n=try read(Int,"4")cch 0
+bump(var total)
+print(map(.age,ps),fold(+,xs,0),xs[1..<3],m',n,total,sqrt.([4,9]),0..n by 2,half(3.0,2),chosen(ps[1])cch "-")
+"""
 
 
-def tips(path):
-    r = sh(CHECKED, "shorter", path)
-    if r.returncode or r.stderr:
-        return None, r.stdout + r.stderr
-    found = []
-    for part in r.stdout.split("\n\n")[:-1]:
-        head, *rest = part.split("\n")
-        m = re.match(r"lines? (\d+)(?: to (\d+))?: ", head)
-        at = rest.index("  is")
-        cut = lambda ls: [line[4:] for line in ls]
-        found.append((int(m[1]), int(m[2] or m[1]), cut(rest[:at]), cut(rest[at + 1 :])))
-    return found, r.stdout
+def other(command, source, name, lily=CHECKED):
+    r = sh(lily, command, write(source, name))
+    return r.stdout if r.returncode == 0 else r.stdout + r.stderr
 
 
-def shortened(source, tip):
-    """The program with that one place written shorter, or None if what is shown there is not what the file says to the letter."""
-    first, last, old, new = tip
-    lines = source.split("\n")
-    there = lines[first - 1 : last]
-    if old != [line[len(there[0]) - len(there[0].lstrip()) :] for line in there]:  # a part of a line
-        if len(old) != 1 or len(new) != 1 or "\n".join(there).count(old[0]) != 1:
-            return None
-        return source.replace("\n".join(there), "\n".join(there).replace(old[0], new[0]))
-    room = there[0][: len(there[0]) - len(there[0].lstrip())]
-    return "\n".join(lines[: first - 1] + [room + line for line in new] + lines[last:])
+brief = other("shorter", LONG, "a.lil")
+check("the short form is this", brief == SHORT, brief)
+back = other("longer", SHORT, "a2.lils")
+check("and back it is the same, to the letter", back == LONG, back)
+a, b = (sh(CHECKED, "run", write(s, n)) for s, n in ((LONG, "a.lil"), (SHORT, "a.lils")))
+check("both run, and say the same", a.returncode == b.returncode == 0 and a.stdout == b.stdout != "", a.stderr + b.stderr)
+check("what is short already stays", other("shorter", SHORT, "a.lils") == SHORT and other("longer", LONG, "a.lil") == LONG)
+doc = open(here + "/../../docs/short-form.md", encoding="utf8").read()
+long, short = re.search(r"This program\n\n```\n(.*?)```", doc, re.S)[1], re.search(r"in the short form:\n\n``` text\n(.*?)```", doc, re.S)[1]
+check("the example in the docs", other("shorter", long, "doc.lil") == short and other("longer", short, "doc.lils") == long, other("shorter", long, "doc.lil"))
+words = dict(re.findall(r"`(\w+)` `([^`]+)`", re.search(r"\| \| \| \| \|.*?\n\n", doc, re.S)[0].replace("\\|", "|")))
+table = dict(re.findall(r'{"(\w+)", "([^"]+)"}', open(here + "/../core/lex.c").read()))
+check("the words in the docs", words == table, set(words.items()) ^ set(table.items()))
+write("pub double(x)=2*x\n", "brieftools.lils")
+r = sh(CHECKED, "run", write("use brieftools\nprint(double(4))\n", "uses.lil"))
+check("a file in the short form can be used", r.stdout == "8\n", r.stdout + r.stderr)
+for source, want in [
+    ("x = 1 + 2;print(x)", "3\n"),
+    ("if true { print(1); print(2) }\nprint(3)", "1\n2\n3\n"),
+    ("f(x){\n  if x>1{ret 1}\n  el{ret 2}\n}\nprint(f(1),f(2));", "2 1\n"),
+    ("var x=1\nx+={2}\nprint(x)", "3\n"),
+    ("`typ=1\nprint(`typ)", "1\n"),
+    ("xs=[1,2,\n 3]\nprint(xs\n |>length)", "3\n"),
+]:
+    r = sh(CHECKED, "run", write(source + "\n", "one.lils"))
+    check(f"read: {source!r}", r.returncode == 0 and r.stdout == want, r.stdout + r.stderr)
+for source, line, want in [
+    ("x=1\nreturn 2", 2, "'ret'"),
+    ("if true:\n print(1)", 2, "{ ... }"),
+    ("if true{\nprint(1)", 1, "still open"),
+    ("x=1}", 1, "nothing to close"),
+    ("x=", 2, "missing"),
+    ("`=2", 1, "a name goes after"),
+    ("`return=2", 1, "cannot be a name"),
+    ("if true{}", 1, "empty"),
+]:
+    r = sh(CHECKED, "run", write(source + "\n", "one.lils"))
+    check(f"refused: {source!r}", r.returncode == 1 and f".lils:{line}:" in r.stderr and want in r.stderr, r.stdout + r.stderr)
+for source in ("x = 1; y = 2", "if true {print(1)}", "ret = 1\nprint(ret)", "a = true & false"):
+    r = sh(CHECKED, "run", write(source + "\n", "usual.lil"))
+    check(f"the usual form is as it was: {source!r}", (r.returncode == 0) == source.startswith("ret"), r.stdout + r.stderr)
 
 
-def outcome(source):
-    r = sh(LILY, "run", write(source))
-    return r.returncode, r.stdout, r.stderr
+def tree(path):
+    r = sh(LILY, "tree", path)
+    return r.stdout if r.returncode == 0 else None
 
 
-def settles(name, source, least=0):
-    want, steps = outcome(source), 0
-    while True:
-        found, said = tips(write(source))
-        if found is None:
-            return check(name, False, said[:400])
-        for tip in found:
-            new = shortened(source, tip)
-            if new is None:
-                continue
-            got = outcome(new)
-            if got != want:
-                return check(name, False, f"{tip}\n{got[1][-300:]}{got[2][-300:]}")
-            source, steps = new, steps + 1
-            break
-        else:
-            break
-    check(name, steps >= least, f"{steps} places, and the program means the same")
-    return source
+def both_ways(path):
+    source, name = open(path, encoding="utf8").read(), os.path.basename(path)[:-4]
+    want = tree(path)
+    if want is None:
+        return name, True, "it has a mistake on purpose"
+    short = other("shorter", source, f"t_{name}.lil", LILY)
+    at = write(short, f"s_{name}.lils")
+    if tree(at) != want:
+        return name, False, sh(LILY, "tree", at).stderr or "another tree"
+    full = other("longer", short, f"s_{name}.lils", LILY)
+    if tree(write(full, f"f_{name}.lil")) != want:
+        return name, False, full[:500]
+    remarks = lambda t: sorted(x.strip() for x in re.findall(r"(?m)(?:^|\s)#[^\"\n]*$", t))
+    return name, other("shorter", full, f"f_{name}.lil", LILY) == short and remarks(source) == remarks(full), "the second time is not as the first, or a remark is gone"
 
 
-short = settles("a program with every long form in it", LONG, 17)
-check("gets much shorter", short and len(short.split()) < 0.75 * len(LONG.split()), short and f"{len(LONG.split())} words, then {len(short.split())}")
-for s in STAYS:
-    found, said = tips(write(s))
-    check(f"leaves {s.splitlines()[-2]!r} alone", found == [], said[:300])
-for path in sorted(glob.glob("../examples/*.lil")):
-    with open(path) as f:
-        source = f.read()
-    if outcome(source)[0] == 0:
-        settles(os.path.basename(path), source)
-r = sh(CHECKED, "shorter", write("x = \n"))
-check("a mistake is shown as anywhere else", r.returncode == 1 and ".lil:" in r.stderr and "missing" in r.stderr, r.stdout + r.stderr)
-
-if __name__ == "__main__":
-    finish()
+files = [f for d in ("grammar/*", "../library/*", "../contexts/*", "../command/*", "../../examples/*") for f in sorted(glob.glob(f"{here}/{d}.lil"))]
+with ThreadPoolExecutor(8) as pool:
+    for name, good, said in pool.map(both_ways, files):
+        check(f"there and back: {name}", good, said)
+finish()

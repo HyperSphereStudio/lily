@@ -1,0 +1,156 @@
+# The compiler's own structs, as values of Lily: the syntax tree, the words of a source, and Core.
+#
+#     use compiler
+#     tree = try parse("area(r: Real) = 3 * r^2")
+#     for n in findall(tree, N_CALL): print(sourceof(n))
+#
+# The types Node, Tok, Type, Value, Atom, Param, Instr, Block, Function and Core, and the kinds N_NAME, T_STRUCT, I_CALL, O_ADD ..., have the
+# names and the fields that they have in C. They are not written down here: core/mirror.c makes them from the structs in core/syntax.h and
+# core/ir.h, which also say what each field is for. Only type, var and where have a _ behind them, as they are words of Lily. What you
+# get is a copy, so change it as you like. A tree that you changed or built becomes a program again with sourceof(tree).
+use contexts
+
+mutable type Parts:
+    numbers: Array[Int]
+    texts: Array[Text]
+    at: Int
+next(r: Parts) -> Int:
+    r.at += 1
+    r.numbers[r.at - 1]
+linked(all: Array[T], n: Int) -> T? = if n == 0: none else: all[n - 1]
+plain(t: Text) -> Text = if contains(t, "\x02"): replace(replace(t, "\x02\x03", "\x01"), "\x02\x04", "\x02") else: t
+received(what: Text, name: Text, text: Text) -> Everything or Mistake:
+    if contains(name, "\n"): return Mistake("the name of a program is one line")
+    got = host(6, "{what} {name}\n{text}")
+    words = Text.words(bytes(got)[1..])
+    if not startswith(got, "F"): return Mistake(words)
+    halves = split(words, "\n")
+    numbers = for w in split(trim(halves[0]), " "): read(Int, w) catch 0
+    texts = map(plain, split("\x01" + join(halves[1..], "\n"), "\x01"))
+    together(Parts(numbers, texts, 0))
+
+# The syntax tree of a program. Nothing is compiled, so its names need not exist
+public parse(text: Text, name: Text) -> Node or Mistake = (try received("tree", name, text)).allNode[0]
+public parse(text: Text) -> Node or Mistake = parse(text, "a program")
+# Its words, before anybody has looked at what they say
+public tokens(text: Text) -> Array[Tok] or Mistake = (try received("words", "a program", text)).allTok
+# The program as Core: every function with its types, as `lily core` prints it
+public compiled(text: Text, name: Text) -> Core or Mistake = (try received("parts", name, text)).allCore[0]
+public compiled(text: Text) -> Core or Mistake = compiled(text, "a program")
+
+# ---- working with a tree
+# Every node of this kind in there, from the outside in
+public findall(n: Node, kind: NodeKind) -> Array[Node]:
+    found: Array[Node] = []
+    gather(n, kind, found)
+    found
+gather(n: Node, kind: NodeKind, into: Array[Node]) -> nothing:
+    if n.kind == kind: add(into, n)
+    for k in n.kid: gather(k, kind, into)
+# A tree prints as the program it is, and the others by their names, because they lead in circles
+extend show(n: Node): write(sourceof(n))
+extend show(t: Type): write(t.name)
+extend show(v: Value): write(v.name)
+extend show(f: Function): write(f.name)
+
+# A tree as a program in Lily: parse(sourceof(tree)) is the same tree again. Remarks are not in a tree, so they are gone.
+# Which children a node has is best seen here: n.kid[0], n.kid[1] ... in the order in which C puts them.
+public sourceof(n: Node) -> Text:
+    if n.kind == N_PROGRAM: join(for s in n.kid[0].kid: statement(s, 0, false) + "\n", "") else: statement(n, 0, false)
+words(n: Node) -> Text = n.kid[0].text
+there(n: Node) -> Bool = n.kind != N_NONE
+margin(depth: Int) -> Text = repeat("    ", depth)
+marks(n: Node) -> Text = join(for m in n.kid: m.text + " ", "")
+conditions(n: Node, d: Int) -> Text = if length(n.kid) == 0: "" else: " where " + listed(n, d)
+listed(n: Node, d: Int) -> Text = join(for x in n.kid: value(x, d, true), ", ")
+# tight: it stands in ( ) or [ ], where a block has one step, in the same line
+block(b: Node, d: Int, tight: Bool) -> Text:
+    if tight: return ": " + statement(b.kid[0].kid[0], d, true)
+    ":" + join(for s in b.kid[0].kid: "\n" + margin(d + 1) + statement(s, d + 1, false), "")
+given(n: Node, d: Int, tight: Bool) -> Text =
+    if n.kind == N_NONE: "" else if n.kind == N_BLOCK: block(n, d, tight) else: " = " + value(n, d, tight)
+statement(n: Node, d: Int, tight: Bool) -> Text:
+    k = n.kid
+    if n.kind == N_USE: return marks(k[1]) + "use " + listed(k[0], d)
+    if n.kind == N_CONTEXT: return "context " + k[0].text + (if length(k[1].kid) == 0: "" else: " on " + listed(k[1], d)) + given(k[2], d, tight)
+    if n.kind == N_LIBRARY or n.kind == N_TYPE or n.kind == N_CONCEPT or n.kind == N_CLAIM:
+        word = if n.kind == N_LIBRARY: "library " else if n.kind == N_TYPE: "type " else if n.kind == N_CONCEPT: "concept " else: "claim "
+        return marks(k[0]) + word + value(k[1], d, tight) + conditions(k[2], d) + given(k[3], d, tight)
+    if n.kind == N_WHILE: return "while " + value(k[0], d, true) + conditions(k[2], d) + block(k[1], d, tight)
+    if n.kind == N_RETURN: return if there(k[0]): "return " + value(k[0], d, tight) else: "return"
+    if n.kind == N_BREAK: return "break"
+    if n.kind == N_CONTINUE: return "continue"
+    if n.kind == N_DECLARE: return marks(k[0]) + k[1].text + ": " + value(k[2], d, true) + conditions(k[3], d) + given(k[4], d, tight)
+    if n.kind == N_DEFINE: return marks(k[0]) + value(k[1], d, true) + (if there(k[2]): " -> " + head(k[2], d) else: "") + conditions(k[3], d) + given(k[4], d, tight)
+    if n.kind == N_ASSIGN: return marks(k[0]) + value(k[2], d, true) + " " + k[1].text + " " + value(k[3], d, tight)
+    if n.kind == N_EXPR: return value(k[0], d, tight)
+    value(n, d, tight)
+# a part of something larger: in parentheses, unless it holds together by itself
+part(n: Node, d: Int) -> Text:
+    whole = n.kind == N_NAME or n.kind == N_NUM or n.kind == N_TEXT or n.kind == N_CALL or n.kind == N_EACH or n.kind == N_INDEX or n.kind == N_FIELD or n.kind == N_ARRAY or n.kind == N_GRID or n.kind == N_TUPLE
+    if whole: value(n, d, true) else: "(" + value(n, d, true) + ")"
+holder(n: Node, d: Int) -> Text = if n.kind == N_NUM: "(" + words(n) + ")" else: part(n, d)
+# with a name for it, as in catch (e: NoFile)
+head(n: Node, d: Int) -> Text = if n.kind == N_NAMED: "(" + value(n, d, true) + ")" else: value(n, d, true)
+arms(all: Node, d: Int, tight: Bool) -> Text:
+    each = for a in all.kid: (if there(a.kid[0]): head(a.kid[0], d) else: "else") + conditions(a.kid[1], d) + block(a.kid[2], if tight: d else: d + 1, tight)
+    if tight: ": " + each[0] else: ":" + join(for a in each: "\n" + margin(d + 1) + a, "")
+passes(n: Node, d: Int, tight: Bool) -> Text:
+    groups = for g in n.kid[0].kid: listed(g.kid[0], d) + (if there(g.kid[1]): " in " + part(g.kid[1], d) else: "")
+    (if n.kind == N_FOR: "for " else: "for all ") + join(groups, ", ") + conditions(n.kid[2], d) + block(n.kid[1], d, tight)
+value(n: Node, d: Int, tight: Bool) -> Text:
+    k = n.kid
+    if n.kind == N_STR: return n.text
+    if n.kind == N_NAME or n.kind == N_NUM or n.kind == N_TEXT or n.kind == N_CONST or n.kind == N_OPERATOR: return words(n)
+    if n.kind == N_CALL: return holder(k[0], d) + "(" + listed(k[1], d) + ")"
+    if n.kind == N_EACH: return holder(k[0], d) + ".(" + listed(k[1], d) + ")"
+    if n.kind == N_INDEX: return holder(k[0], d) + "[" + listed(k[1], d) + "]"
+    if n.kind == N_FIELD: return holder(k[0], d) + "." + k[1].text
+    if n.kind == N_SPLICE_FIELD: return holder(k[0], d) + ".$" + k[1].text
+    if n.kind == N_MAYBE: return holder(k[0], d) + "?"
+    if n.kind == N_ROW_FIELD: return "." + words(n)
+    if n.kind == N_NAMED: return k[0].text + ": " + value(k[1], d, true)
+    if n.kind == N_ARROW: return part(k[0], d) + " -> " + value(k[1], d, true)
+    if n.kind == N_QUANTITY: return words(n) + " [" + value(k[1], d, true) + "]"
+    if n.kind == N_ARRAY: return "[" + listed(k[0], d) + "]"
+    if n.kind == N_TUPLE: return "(" + listed(k[0], d) + (if length(k[0].kid) == 1: ",)" else: ")")
+    if n.kind == N_GRID:
+        direction = read(Int, k[0].text) catch 0
+        between = if direction == 1 and length(k[1].kid) > 1: " " else: repeat(";", direction + 1) + " "
+        inside = join(for x in k[1].kid: part(x, d), between)
+        return "[" + inside + (if length(k[1].kid) == 1: between else: "") + "]"
+    if n.kind == N_LAMBDA:
+        one = length(k[0].kid) == 1 and k[0].kid[0].kind == N_NAME
+        return (if one: words(k[0].kid[0]) else: "(" + listed(k[0], d) + ")") + " => " + value(k[1], d, tight)
+    if n.kind == N_BINARY:
+        o = k[0].text
+        if o == "by": return value(k[1], d, true) + " by " + part(k[2], d)
+        return part(k[1], d) + (if startswith(o, "..") or endswith(o, "^"): o else: " " + o + " ") + part(k[2], d)
+    if n.kind == N_COMPARE:
+        var t = part(k[1].kid[0], d)
+        for (i, o) in enumerate(k[0].kid): t += " " + o.text + " " + part(k[1].kid[i + 1], d)
+        return t
+    if n.kind == N_NOT: return "not " + part(k[0], d)
+    if n.kind == N_UNARY: return k[0].text + (if k[0].text == "-": "" else: " ") + (if k[0].text == "any": value(k[1], d, true) else: part(k[1], d))
+    if n.kind == N_COMPILE_TIME: return "@" + holder(k[0], d)
+    if n.kind == N_SPLICE: return "$(" + value(k[0], d, true) + ")"
+    if n.kind == N_QUOTE: return if k[0].kind == N_BLOCK: "quote" + block(k[0], d, tight) else: "quote(" + value(k[0], d, true) + ")"
+    if n.kind == N_FOR or n.kind == N_FOR_ALL: return passes(n, d, tight)
+    if n.kind == N_PARALLEL: return "parallel " + passes(k[0], d, tight)
+    if n.kind == N_ON: return "in context " + words(k[0]) + block(k[1], d, tight)
+    if n.kind == N_TRUSTED: return "trusted " + k[0].text + block(k[1], d, tight)
+    if n.kind == N_WITH: return "with " + join(for p in k[0].kid: p.kid[0].text + " = " + value(p.kid[1], d, true), ", ") + block(k[1], d, tight)
+    line = if tight: " " else: "\n" + margin(d)
+    if n.kind == N_IF:
+        var t = ""
+        for (i, a) in enumerate(k[0].kid): t += (if i == 0: "if " else: line + "else if ") + value(a.kid[0], d, true) + block(a.kid[1], d, tight)
+        return t + (if there(k[1]): line + "else" + block(k[1], d, tight) else: "")
+    if n.kind == N_MATCH: return "match " + value(k[0], d, true) + arms(k[1], d, tight)
+    if n.kind == N_TRY and k[0].kind == N_BLOCK:
+        var t = "try" + block(k[0], d, tight)
+        for a in k[1].kid: t += line + "catch" + (if there(a.kid[0]): " " + head(a.kid[0], d) else: "") + conditions(a.kid[1], d) + block(a.kid[2], d, tight)
+        return t + (if there(k[2]): line + "finally" + block(k[2], d, tight) else: "")
+    if n.kind == N_TRY:
+        a = k[1].kid[0]
+        return part(k[0], d) + " catch" + (if there(a.kid[0]): " " + head(a.kid[0], d) else: "") + (if a.kid[2].kind == N_BLOCK: block(a.kid[2], d, tight) else: " " + part(a.kid[2], d))
+    "?"

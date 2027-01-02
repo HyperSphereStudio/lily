@@ -405,6 +405,6 @@ Come back to them tomorrow. Two minutes are enough.
 2. Make a list of your favourite films, and print them with their number in front. (Hint: `for (i, film) in enumerate(films)`.)
 3. Write a function that tells whether a word reads the same from both ends. (Hint: `reverse(letters(word))`.)
 
-Everything you write from now on can stay as it is. When you are curious whether it could be shorter, type `lily shorter hello.lil`: it shows you the next step, in your own program. [The ladder](../ladder.md) has all of them. And when a line in somebody else's program is too much at once, `lily longer FILE:12` unfolds line 12, step by step, into things you know.
+Everything you write from now on can stay as it is. When you are curious how it could be shorter, [the ladder](../ladder.md) shows the next step for each thing you can write.
 
 When you want to do something and don't know how, type `help` in Lily, or `help for` to see what a word does, or go on to [Guide 2: Everyday Lily](2-everyday.md).

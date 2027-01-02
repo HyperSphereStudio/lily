@@ -10,6 +10,7 @@ struct Unit { const char *name, *file, *src; size_t len; Node *tree; Unit **use;
 const Unit *library_unit(const char *name);              /* a module of the library, read once for all programs; NULL if there is none */
 const char *library_offering(const char *function);          /* the module that offers a function of this name to everyone, or NULL */
 const Script *library_part(const char *name, size_t i);    /* the module of this name; or, for NULL, number i. NULL if there is none */
+void mirror_types(Buf *);                                /* mirror.c: the types of the module `compiler`, written from the structs in C */
 bool library_has(const char *name);                       /* is there one? Nothing is read */
 Unit **units_load(Ly *, Node *program, int *count);       /* the program first, then everything it uses */
 void pack_scripts(const Script *, size_t n);              /* Lily's own, which only Lily may use */

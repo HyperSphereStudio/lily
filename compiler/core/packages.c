@@ -118,7 +118,7 @@ static int power(const char *s) {
     return -1;
 }
 static int needed(const char *s) { /* what using a part of the library needs. Who can start programs can do anything */
-    static const char *const as_foreign[] = {"os", "libc", "posix", "linux", "macos", "windows", "contexts"};
+    static const char *const as_foreign[] = {"os", "libc", "posix", "linux", "macos", "windows", "contexts", "compiler"};
     for (size_t i = 0; i < sizeof as_foreign / sizeof *as_foreign; i++)
         if (!strcmp(as_foreign[i], s)) return FOREIGN;
     return power(s);
@@ -279,6 +279,13 @@ static Unit *read_shelf(Ly *ly, const Script *s) {
     u->name = s->name;
     u->file = ly->file = s->file;
     u->src = ly->src = s->text;
+    if (!strcmp(s->name, "compiler")) {
+        Buf b = {0};
+        buf_fmt(&b, "%s", s->text);
+        mirror_types(&b);
+        u->src = ly->src = arena_text(a, b.data, b.len);
+        buf_free(&b);
+    }
     u->len = ly->len = strlen(u->src);
     u->print = u->std = true;
     u->base = !strcmp(s->name, "base");
@@ -391,6 +398,8 @@ static Unit *load(P *p, const Unit *from, const Node *at, const char *name) {
     const char *slash = strrchr(p->unit[0]->file, '/'), *self = slash ? slash + 1 : p->unit[0]->file;
     bool myself = !strcmp(self, arena_fmt(a, "%s.lil", name)); /* linear.lil may use the library's linear */
     char *own = from->package || myself ? NULL : fetch(ly, mine, &len, &why);
+    if (!own && !from->package && !myself && !(why && *why)) /* or in the short form */
+        own = fetch(ly, mine = arena_fmt(a, "%s/%s.lils", p->folder, name), &len, &why);
     if (from->package || myself) why = NULL;
     char *theirs = package_source(p, name, &path, &len2, &why2);
     if (!own && why && *why) ly_fail(ly, at->line, at->col, "I can't use '%s.lil': %s", name, why);

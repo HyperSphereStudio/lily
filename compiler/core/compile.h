@@ -88,6 +88,7 @@ bool program_laws_hold(const Program *, Buf *tell, bool tips);      /* tries the
 bool program_also(const Program *, const Target *, Buf *why);      /* would it compile for this machine too? Nothing is kept */
 void program_end(Program *);
 /* contexts.c: what library/contexts.lil asks for. The answer starts with F, R or S, as everywhere */
+char mirror_ask(Core *by, const char *what, const char *file, const char *text, Buf *out, Buf *why);      /* the compiler's own structs, for a program in Lily; see mirror.c */
 void contexts_ask(Core *by, const char *s, size_t n, Buf *answer);
 void contexts_end(Core *);
 #endif

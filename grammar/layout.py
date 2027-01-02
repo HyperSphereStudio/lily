@@ -3,7 +3,10 @@
 NL, INDENT, DEDENT   An indented line opens a block, and one further to the left ends it. Inside ( ) and [ ] lines mean nothing. A line that is
                      indented and begins with one of JOINING goes on with the one before.
 GAP, ROW             Inside of [1 2; 3 4], a space or a new line between two values. With a comma anywhere in the brackets it is a list, and
-                     spaces mean nothing. [1 -2] are two values, and [1 - 2] and [1-2] are one."""
+                     spaces mean nothing. [1 -2] are two values, and [1 - 2] and [1-2] are one.
+
+The short form, docs/short-form.md, has the same grammar. Only what comes before it differs, and compiler/core/lex.c does that: { is ':' NL INDENT,
+} is NL DEDENT, ; is NL, ret is 'return', and so on."""
 
 from antlr4 import Token
 from antlr4.ListTokenSource import ListTokenSource

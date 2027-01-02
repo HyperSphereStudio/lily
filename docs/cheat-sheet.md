@@ -83,8 +83,9 @@ print(greet(Cat), total, n, odd[first])
 | give a type another name | `type Meters = Real` |
 | run your tests | `lily test hello.lil` |
 | try things, line by line | `lily` |
-| see what you could write shorter | `lily shorter hello.lil`, and [the ladder](ladder.md) |
-| unfold a line that is too dense | `lily longer hello.lil:12` |
+| write less and say the same | [the ladder](ladder.md) |
+| fit more on a screen: `ret`, `{ }`, no spaces | `lily shorter hello.lil`, and back with `lily longer hello.lils`; see [the short form](short-form.md) |
+| look into a program from a program: its syntax tree, its words, its Core | `use compiler`, `parse(text)`, `sourceof(tree)` |
 | know what a word or a function does | `lily help for`, `lily help split` |
 | see everything the command can do | `lily help` |
 

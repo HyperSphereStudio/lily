@@ -694,7 +694,7 @@ static Node *arm(P *p) {
 Node *ly_parse(Ly *ly, const char *src, size_t len) {
     P P0 = {.ly = ly}, *p = &P0;
     ly->scratch = arena_new();
-    p->t = ly_lex(ly, src, len, 1, &p->n);
+    p->t = ly_lex(ly, src, len, 1, ly_is_brief(ly->file), &p->n);
     Tok *t = cur(p);
     Node *l = N0(N_LIST);
     while (take_kind(p, K_NL)) {}
@@ -711,7 +711,7 @@ Node *ly_parse_expr(Ly *ly, const char *src, size_t len, int line,
                     int col) { /* col: where it begins in its line, so that a message can point there */
     P P0 = {.ly = ly}, *p = &P0;
     ly->scratch = arena_new();
-    p->t = ly_lex(ly, src, len, line, &p->n);
+    p->t = ly_lex(ly, src, len, line, false, &p->n);
     for (int i = 0; i < p->n; i++)
         if (p->t[i].line == line) p->t[i].col += col;
     Node *e = expr(p);

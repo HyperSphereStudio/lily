@@ -38,7 +38,11 @@ Kenneth Iverson wanted [the same of a notation](https://www.jsoftware.com/papers
 3. **It leaves out a step and keeps the meaning.** Types, failures and powers that somebody would have to know about stay visible.
 4. **It reaches far.** One dot for every function and every operator is one thing to learn. Five special cases are five.
 
-**How it is kept:** `lily shorter` shows the next step in your own program, and `lily longer` the step back, for whoever reads a line that is too dense. Their tests put every answer into the program it came from and run both. A dot becomes the same loop that one would have written, so nobody has to choose between short and fast.
+**How it is kept:** [the ladder](ladder.md) has every short form beside its long one. A dot becomes the same loop that one would have written, so nobody has to choose between short and fast.
+
+**And a second spelling, for those who want it.** [The short form](short-form.md) has `ret` for `return`, braces for indentation, and no space that isn't needed. It is not a second language: a file in it becomes the same words, one for one, before anything else looks at it, and `lily longer` writes it in the usual form again. The usual form is the one for people who learn, for the documents and for packages, and nothing was added to it or taken from its names for the sake of the other.
+
+**Cost:** some people will meet two spellings of one language. They can always ask for the one they know.
 
 **Cost:** there are several ways to write one thing. That breaks the rule against repetition on purpose, and only here: between two steps of the ladder, never beside each other on the same one.
 

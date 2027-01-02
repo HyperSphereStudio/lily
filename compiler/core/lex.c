@@ -7,6 +7,11 @@ static const char *const words[] = {"type",    "concept", "claim",  "use",    "w
                                     "match",   "for",     "in",     "while",  "return", "break", "continue",
                                     "public",  "open",    "extend", "proven", "var",    "try",   "catch",
                                     "finally", "and",     "or",     "not",    "quote",  "context"};
+/* and how the short form writes them. What is missing here is short enough already */
+static const char *const brief_words[][2] = {
+    {"return", "ret"}, {"public", "pub"}, {"extend", "ext"},  {"type", "typ"},  {"match", "mat"},   {"while", "whl"},   {"where", "whr"},
+    {"catch", "cch"},  {"open", "opn"},   {"proven", "prv"},  {"concept", "cpt"}, {"claim", "clm"}, {"context", "ctx"}, {"break", "brk"},
+    {"continue", "cnt"}, {"finally", "fin"}, {"quote", "quo"}, {"else", "el"},  {"and", "&"},       {"or", "|"},        {"not", "!"}};
 static const char *const ops[] = {
     ".+=", ".-=", ".*=", "./=", "...", "..<", "..", ".==", ".=", ".!=", ".<=", ".>=", ".<", ".>", ".%", "|>", "=>", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".*", "./", ".+", ".-", ".^"};
 
@@ -19,6 +24,25 @@ typedef struct {
     int n, cap;
 } Lexer;
 
+bool ly_is_word(const char *s) {
+    for (size_t i = 0; i < sizeof words / sizeof *words; i++)
+        if (!strcmp(words[i], s)) return true;
+    return false;
+}
+bool ly_is_brief(const char *file) {
+    const size_t n = file ? strlen(file) : 0;
+    return n > 5 && !strcmp(file + n - 5, ".lils");
+}
+const char *ly_brief_word(const char *word) {
+    for (size_t i = 0; i < sizeof brief_words / sizeof *brief_words; i++)
+        if (!strcmp(brief_words[i][0], word)) return brief_words[i][1];
+    return NULL;
+}
+const char *ly_full_word(const char *brief, size_t n) {
+    for (size_t i = 0; i < sizeof brief_words / sizeof *brief_words; i++)
+        if (strlen(brief_words[i][1]) == n && !memcmp(brief_words[i][1], brief, n)) return brief_words[i][0];
+    return NULL;
+}
 static bool digit(int c) { return c >= '0' && c <= '9'; }
 static bool letter(int c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80; }
 static int peek(const Lexer *x, size_t k) { return x->at + k < x->len ? (unsigned char)x->s[x->at + k] : -1; }
@@ -106,7 +130,7 @@ static void check_name(const Lexer *x, const char *s, size_t n, int col) {
                 (unsigned)other);
 }
 static void push(Lexer *x, TokKind k, const char *text, int col, int n, char level) {
-    Tok t = {k, text, x->line, col, n, level};
+    Tok t = {k, text, x->line, col, n, level, n};
     PUSH(x->ly->scratch, x->out, x->n, x->cap, t);
 }
 static size_t number(const Lexer *x) {
@@ -187,7 +211,30 @@ static bool starts_value(const Lexer *x, TokKind kind, const char *text, size_t 
     if (kind != K_OP) return kind == K_NUM || kind == K_STR;
     return n == 1 && (strchr("([$@", *text) || (*text == '-' && peek(x, 1) > ' '));
 }
-Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
+/* The short form has braces where the usual one has lines that are indented. For the parser they are the same: both become
+   ':' NL INDENT ... NL DEDENT, and a ';' or a new line is NL. */
+static void ends_step(Lexer *x, int col) {
+    const TokKind last = x->n ? x->out[x->n - 1].kind : K_NL;
+    if (last != K_NL && last != K_INDENT && last != K_DEDENT) push(x, K_NL, "end of line", col, 0, 0);
+}
+static bool brace(Lexer *x, int c, int col, int *const braces, int *opened) {
+    if (c == '{') {
+        const Tok *t = x->n ? &x->out[x->n - 1] : NULL;
+        if (!t || t->kind != K_OP || t->text[t->n - 1] != '=') push(x, K_OP, symbol(x->ly, ":"), col, 1, 0); /* f(x) ={ ... } is a value on lines of its own */
+        push(x, K_NL, "end of line", col, 0, 0);
+        push(x, K_INDENT, "{", col, 0, 0);
+        if (!(*braces)++) *opened = x->line;
+    } else if (c == '}') {
+        if (!*braces) ly_fail(x->ly, x->line, col, "this '}' has nothing to close; is there one too many?");
+        if (x->out[x->n - 1].kind == K_INDENT) ly_fail(x->ly, x->line, col, "this block is empty; a block that does nothing is { pass() }");
+        ends_step(x, col);
+        push(x, K_DEDENT, "}", col, 0, 0);
+        --*braces;
+    } else if (c == ';') ends_step(x, col);
+    else return false;
+    return true;
+}
+Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, bool brief, int *count) {
     Lexer L = {.ly = ly, .s = src, .len = len, .line = first_line}, *x = &L;
     int *level = NULL, nl = 0, cl = 0, indent = 0;
     struct Open {
@@ -195,7 +242,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
         int line, col, first;       /* first: the first token inside */
         bool values, commas, gaps;  /* values: this is [1, 2] or [1 2; 3 4] and no index */
     } *open = NULL;
-    int no = 0, co = 0;
+    int no = 0, co = 0, braces = 0, opened = 0;
     bool fresh = true, spaced = false;
     if (len > INT32_MAX / 2) ly_fail(ly, 1, 0, "this file is larger than I can take in; splitting it will help");
     check_text(ly, src, len, first_line);
@@ -209,7 +256,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
             bool tab = false;
             while (peek(x, n) == ' ' || peek(x, n) == '\t') tab |= peek(x, n++) == '\t';
             if (fresh) {
-                if (tab && !no)
+                if (tab && !no && !brief)
                     ly_fail(ly, x->line, col, "please indent with spaces; a tab looks different in every editor");
                 indent = (int)n;
             }
@@ -230,6 +277,17 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
             indent = 0;
             continue;
         }
+        if (brief && !no && brace(x, c, col, &braces, &opened)) {
+            x->at++;
+            fresh = spaced = false;
+            continue;
+        }
+        const char *full = NULL;
+        const bool plain = brief && c == '`'; /* `ret is a name and not the word */
+        if (plain) {
+            x->at++;
+            if (!letter(c = peek(x, 0))) ly_fail(ly, x->line, col, "a name goes after this '`'");
+        }
         if (digit(c)) {
             kind = K_NUM;
             n = number(x);
@@ -237,6 +295,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
             kind = K_NAME;
             while (letter(peek(x, n)) || digit(peek(x, n))) n++;
             check_name(x, x->s + x->at, n, col);
+            if (brief && !plain) full = ly_full_word(src + x->at, n);
         } else if (c == '"') {
             kind = K_STR;
             n = 1;
@@ -264,6 +323,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
             if (c == ';' && no && open[no - 1].values) /* [1 2; 3 4;;; 5 6; 7 8] */
                 for (n = 1; peek(x, n) == ';'; n++) {}
             if (c == '\'' && !spaced && !fresh && ends_value(x)) n = 1; /* a' */
+            if (!n && brief && (full = ly_full_word(src + x->at, 1))) n = 1;
             if (!n) {
                 if (!strchr("-+*/%^<>=.,:()[]@$?\\", c))
                     ly_fail(ly, x->line, col,
@@ -279,10 +339,16 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
                 n = 1;
             }
         }
-        const Symbol *known = kind == K_NAME || kind == K_OP ? symbol_entry(ly, src + x->at, n) : NULL;
+        const Symbol *known = full ? symbol_entry(ly, full, strlen(full)) : kind == K_NAME || kind == K_OP ? symbol_entry(ly, src + x->at, n) : NULL;
         const char *text = known ? known->text : arena_text(ly->arena, src + x->at, n);
-        if (known && kind == K_NAME && known->word) kind = K_WORD;
-        if (fresh && x->n && !no) {
+        if (known && known->word) kind = K_WORD;
+        if (brief && kind == K_WORD && !full && (full = ly_brief_word(text)))
+            ly_fail(ly, x->line, col, plain ? "'%s' is a word of Lily and cannot be a name" : "the short form writes '%s' as '%s'", text, full);
+        if (brief && fresh && x->n && !no) {
+            if (x->out[x->n - 1].kind == K_OP && !strcmp(x->out[x->n - 1].text, ":"))
+                ly_fail(ly, x->line, col, "in the short form, a block of several lines is in braces: { ... }");
+            if (strcmp(text, ".") && strcmp(text, "|>") && strcmp(text, "where") && strcmp(text, "or") && strcmp(text, "and")) ends_step(x, col);
+        } else if (fresh && x->n && !no) {
             static const char *const joining[] = {".", "|>", "where", "or", "and"};
             bool joins = false;
             for (int i = 0; i < 5; i++) joins |= is_same(joining[i], text);
@@ -301,7 +367,7 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
                     ly_fail(ly, x->line, col,
                             "this line sits between two blocks; line it up with one of the lines above");
             }
-        } else if (fresh && !x->n && indent)
+        } else if (fresh && !x->n && indent && !brief)
             ly_fail(ly, x->line, col, "the first line starts at the left edge, without spaces");
         struct Open *in = no ? &open[no - 1] : NULL;
         const bool value_before = ends_value(x);
@@ -332,14 +398,17 @@ Tok *ly_lex(Ly *ly, const char *src, size_t len, int first_line, int *count) {
                 x->n = to;
             }
         }
-        push(x, kind, text, col, (int)n, known ? known->level : 0);
+        push(x, kind, text, col, full ? (int)strlen(full) : (int)n, known ? known->level : 0);
+        x->out[x->n - 1].wide = (int)n;
         x->at += n;
     }
     if (no)
         ly_fail(ly, open[no - 1].line, open[no - 1].col, "this '%c' is still open at the end; it needs its partner",
                 open[no - 1].c);
+    if (braces) ly_fail(ly, opened, 0, "a '{' on this line is still open at the end; it needs its partner");
     int col = (int)(x->at - x->line_start) + 1;
-    push(x, K_NL, "end of line", col, 0, 0);
+    if (brief && x->n) ends_step(x, col);
+    else push(x, K_NL, "end of line", col, 0, 0);
     while (nl-- > 1) push(x, K_DEDENT, "end of block", col, 0, 0);
     push(x, K_EOF, "end of file", col, 0, 0);
     *count = x->n;

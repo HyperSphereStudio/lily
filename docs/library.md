@@ -26,6 +26,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `bindings` | writes such definitions down for C, Python, Julia, C# and Rust |
 | `files` | `read(Text, File(name))`, `write(x, File(name))`, `add(File(name), text)`, `exists`, `islink`, `remove`, `rename`, `replace` (writes beside it first, so a file is never half there), `make(Folder(name))`, `contents(Folder(name))`, `warn` |
 | `contexts` | compiles and runs text in contexts that your program opens: `source`, `newcontext(code, "gpu")`, `add`, `run`, `ask`, `close` |
+| `compiler` | the compiler's own structs, with the names and fields they have in C: `parse(text)` gives the syntax tree, a `Node`; `tokens(text)` its words; `compiled(text)` the whole program as `Core`. `findall(tree, N_CALL)` finds every call, and `sourceof(tree)` writes a tree as a program again, also one that you changed or made |
 | `foreign` | for calling C: `Address`, `memory`, `free`, `read(T, address)`, `write(x, address)`, `withzero`, `untilzero`, `wide`, `lasterror`, `whynot` |
 | `linear` | `solve` or `a \ b`, `inv`, `det`, `tr`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigvals`, `eigensymmetric`, `schur`, `svd`, `svdvals`, `rank`, `cond`, `pinv`, `exp` of a matrix, `norm`, `kron`, `cross`, `identity`, `diag`, `diagm`, `triu`, `tril`, `issymmetric` |
 | `complex`, `fractions` | complex numbers over any real type; exact fractions |

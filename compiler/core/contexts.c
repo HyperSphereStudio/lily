@@ -136,6 +136,7 @@ static char answer(Core *by, const char *verb, const char *rest, const char *tex
         *by->contexts = (struct Contexts){0};
     }
     struct Contexts *const all = by->contexts;
+    if (IS("tree") || IS("words") || IS("parts")) return mirror_ask(by, IS("parts") ? "core" : verb, rest, text, out, why);
     if (IS("names")) {
         target_names(out);
         return 'F';

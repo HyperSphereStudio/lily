@@ -37,12 +37,10 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 
 ## From the first hour to mastery
 
-[The design](design.md#as-much-as-a-person-can-take-in) says that understanding should be rewarded with brevity. What is there: [the ladder](ladder.md), `lily shorter` and `lily longer`, `lily help NAME`, messages that show what to write, and guides that build on each other. What is missing:
+[The design](design.md#as-much-as-a-person-can-take-in) says that understanding should be rewarded with brevity. What is there: [the ladder](ladder.md), [the short form](short-form.md), `lily help NAME`, messages that show what to write, and guides that build on each other. What is missing:
 
-1. **Types in `lily shorter`.** It compares text. `lily longer` asks the compiler for the types already; with them `lily shorter` could say more, and would never have to warn.
-2. **More steps in `lily longer`.** It leaves grids alone, functions that are used with several types, what stands in a text between { and }, and lines with more than two lists under one dot.
-3. **Library names that can be guessed.** `some` and `every` are `any` and `all` nearly everywhere else. Lily answers with the right name, but the best message is the one nobody needs.
-4. **Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
+1. **Library names that can be guessed.** `some` and `every` are `any` and `all` nearly everywhere else. Lily answers with the right name, but the best message is the one nobody needs.
+2. **Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
 
 ## What would help most
 
@@ -52,6 +50,6 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 4. **Handing Lily functions to C,** for libraries that call back.
 5. **Contracts for other surroundings** beside that for operating systems: microchips, and GPUs.
 6. **Units,** such as `3 [m] / 2 [s]`. The parser reads them already.
-7. **The parser in Lily,** as the first step to a compiler without C. `tests/parity.py` can already compare it.
+7. **The parser in Lily,** perhaps, as the first step to a compiler without C. What it has to make is there already, with `use compiler`, and `tests/parity.py` can compare it.
 
 Before a first public release: an address for reporting security holes, a run of every test on real Windows and macOS machines, and a promise about what will not change any more.
