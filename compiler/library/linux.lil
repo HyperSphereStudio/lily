@@ -1,5 +1,4 @@
 # Definitions: where Linux differs from its relatives.
-use system
 
 public TIOCGWINSZ = 0x5413                      # for ioctl: how large is the window?
 public CLOCK_MONOTONIC = 1

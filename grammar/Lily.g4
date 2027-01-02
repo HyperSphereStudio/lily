@@ -17,7 +17,7 @@ program : (statement NL)* EOF ;
 // ---- statements
 
 statement
-    : 'use' postfix (',' postfix)*                                                        # use
+    : 'public'? 'use' postfix (',' postfix)*                                              # use            // public: only in a context
     | 'context' name ('on' name (',' name)*)? block?                                      # context
     | mark* kind=('type' | 'concept' | 'claim') postfix where* (value | block)?           # kindOfThing
     | mark* 'library' name suffix* where* (value | block)?                                # library

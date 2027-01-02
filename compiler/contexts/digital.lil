@@ -1,0 +1,10 @@
+# Computers that are made of bits. They have bytes, whole numbers, lists of them, and so the base library and all that only computes.
+# How wide Int is, and an address, is for those to say that stand on this
+context digital on computer:
+    public use base                                             # everyone sees its names. Of the others a file says: use linear
+    use integers, fractions, complex, collections, packed       # kinds of values
+    use linear, polynomials, signal, special, calculus, automatic, optimize, fitting
+    use random, statistics, distributions
+    use code, foreign                                           # code that writes code, and calling C
+    open alignment = 8
+    open highfirst = false

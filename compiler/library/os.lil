@@ -14,7 +14,7 @@
 # For a new system, write its definitions, add it to layer 3, and the compiler says what is missing. See docs/os.md.
 # A package may use this only if its user approved it with --allow=foreign, because who can start programs can do anything.
 
-use system, foreign, libc, posix, linux, macos, windows
+use foreign, libc, posix, linux, macos, windows
 
 # ---- 2. the contract
 concept System:

@@ -732,6 +732,7 @@ static bool replaced(L *l, const Node *n, const char *s, const Node *args, Type 
     return false;
 }
 static bool known_or_open(L *l, const Node *n, const char *s, const Node *args, Type *want, Atom *out) {
+    if (no_base(l->g)) return false; /* what the compiler can do by itself has its names from there */
     if (replaced(l, n, s, args, want, out)) return true;
     const Node *a0 = args->n ? args->kid[0] : NULL;
     if (!a0 || l->fn->proven || !yields(s) || a0->kind == N_NUM ||
@@ -802,7 +803,7 @@ static bool type_value(L *l, const Node *a, Atom *out) {
         return false;
     Type **arg = arena_get(l->g->keep, sizeof *arg);
     *arg = resolve(l, a, true);
-    Type *t = make_struct(l, type_in(l->g->base, "Type"), arg, a);
+    Type *t = make_struct(l, base_type(l, a, "Type"), arg, a);
     *out = of(let(l, a, O_MAKE, t, t, 0)->out);
     return true;
 }
@@ -857,7 +858,7 @@ static bool among_all(L *l, const Node *n, const char *s, const Node *args, Type
     if (out->kind == A_VALUE || out->type) return true;
     l->out = now;
     now->n = before;
-    return is_builtin(s) && known_or_open(l, n, s, args, want, out);
+    return is_builtin(l->g, s) && known_or_open(l, n, s, args, want, out);
 }
 static Atom call_node(L *l, const Node *n, Type *want) {
     const Node *f = n->kid[0], *args = n->kid[1];
@@ -878,7 +879,7 @@ static Atom call_node(L *l, const Node *n, Type *want) {
             TypeDef *d = named_type(l, f);
             if (d && !d->nparam && other_name(d) && args->n == 1) return convert(l, n, make_struct(l, d, NULL, n), args->kid[0]);
             if (d) return construct(l, n, d, d->nparam ? NULL : make_struct(l, d, NULL, n), args, want);
-            if (from == l->g->base && is_builtin(s))
+            if (from == l->g->base && is_builtin(l->g, s))
                 return call_node(
                     l,
                     node_new(l->ly, N_CALL, n->line, n->col, 2,
@@ -912,7 +913,7 @@ static Atom call_node(L *l, const Node *n, Type *want) {
         via = whose(l, f, s);
         enter(l->g, was);
         if (via && via->unit->base &&
-            is_builtin(s)) { /* the compiler's own first, and what the library adds to it after that */
+            is_builtin(l->g, s)) { /* the compiler's own first, and what the library adds to it after that */
             if (known_or_open(l, n, s, args, want, &out)) return out;
             if (yields(s)) via = NULL;
         }
@@ -925,7 +926,7 @@ static Atom call_node(L *l, const Node *n, Type *want) {
         if (is_same(s, "print") && !home->unit->print && !home->unit->std)
             AT(l, f, "code from the package %s prints, but the package was approved only to compute", home->unit->name);
         if (known_or_open(l, n, s, args, want, &out)) return out;
-        AT(l, f, "code from %s calls '%s', which that file does not know", home->unit->name, s);
+        AT(l, f, "code from %s calls '%s', which that file does not know%s", home->unit->name, s, no_base(l->g) ? mean(l, s, false, true, false) : "");
     } else if (f->kind == N_NAME) {
         s = str(f);
         Bind *b = find(l->env, s);
@@ -1203,7 +1204,7 @@ static int compiler_fits(const char *s, const Atom *v, int n) {
     static const char *const of_types[] = {"sizeof", "alignof", "offsetof", "layout"};
     for (size_t i = 0; i < sizeof of_types / sizeof *of_types; i++)
         if (is_same(s, of_types[i])) return 0; /* these ask about a type, and here are values */
-    return is_builtin(s) && (n == (is_same(s, "before") || is_same(s, "same") ? 2 : 1) || is_same(s, "print"));
+    return knows(s) && (n == (is_same(s, "before") || is_same(s, "same") ? 2 : 1) || is_same(s, "print"));
 }
 /* Is this type made by that file, or made of one that is? */
 static bool made_by(const Type *t, const Space *home) {
@@ -1357,6 +1358,7 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
                 one = d;
                 many++;
             }
+        if (no_base(l->g) && !many) AT(l, at, "this needs '%s', which is in the library base, and the context '%s' does not load that. For everyone there to have it, the context says: public use base", s, ly_target->name);
         AT(l, at, many == 1 ? "I know '%s', but not for (%s); line %d%s%s defines %s" : "I know '%s', but not for (%s)",
            s, got, many == 1 ? one->node->line : 0, many == 1 && one->from != l->g->now ? " of " : "",
            many == 1 && one->from != l->g->now ? one->from->unit->file : "",

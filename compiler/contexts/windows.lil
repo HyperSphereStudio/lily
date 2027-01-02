@@ -1,3 +1,4 @@
 context windows on system:
+    about = "Windows with addresses of 64 bits"
     system = "windows"
     extend type Clong = i32                     # Windows kept C's long at 32 bits, also where an address has 64

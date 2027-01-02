@@ -66,7 +66,7 @@ class Tree(LilyVisitor):
         return ("program", s.all(n.statement()))
 
     def visitUse(s, n):
-        return ("use", s.all(n.postfix()))
+        return ("use", s.all(n.postfix()), ["public"] if n.getChild(0).getText() == "public" else [])
 
     def visitContext(s, n):
         first, *on = s.all(n.name())
@@ -386,7 +386,7 @@ class Printer:
             else ""
         )
         if k == "use":
-            return "use " + s.args(x[1], d)
+            return "public " * len(x[2]) + "use " + s.args(x[1], d)
         if k == "context":
             return "context " + x[1] + (" on " + s.args(x[2], d) if x[2] else "") + s.rest(x[3], d, inl)
         if k in ("type", "concept", "claim", "library"):

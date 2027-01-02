@@ -183,7 +183,7 @@ static Atom as_c_wants(L *l, const Node *at, Atom a, Type *want, const char *f) 
     if (!special(a.type) && !special(want)) return a;
     Type **arg = arena_get(l->g->keep, sizeof *arg);
     *arg = want;
-    Type *as = make_struct(l, type_in(l->g->base, "Type"), arg, at);
+    Type *as = make_struct(l, base_type(l, at, "Type"), arg, at);
     Block *now = l->out;
     int before = now->n;
     Atom v[2] = {of(let(l, at, O_MAKE, as, as, 0)->out), a};

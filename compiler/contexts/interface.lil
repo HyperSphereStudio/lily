@@ -6,6 +6,12 @@
 #         public lanes = 8                a name of its own, context.lanes
 #         extend sqrt(x: Real) = ...      its better way for a function that is open
 #
+# It also says which libraries there are:
+#
+#         public use base                 everyone here sees the names of base
+#         use linear, statistics          these are ready for a file that says: use linear
+#
+# What no context says does not exist there. The compiler adds nothing.
 # Its lines follow the rules of every module: what is not open stays as it is, and what is not public or open is nobody else's business.
 # What nobody says is a mistake only where something needs it. context.name needs no line, because it is the name of the context.
 concept Context:

@@ -1,6 +1,6 @@
 # Definitions: Windows. Texts go over as 16-bit units with a zero at the end, which is what wide(text) in foreign.lil makes.
 
-use system, foreign
+use foreign
 
 public INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF      # INVALID_HANDLE_VALUE
 public STD_INPUT_HANDLE = -10

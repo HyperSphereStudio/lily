@@ -1,7 +1,7 @@
 # The terminal: colours, moving about, single keys, and a line that can be edited. The same on Windows, macOS and Linux.
 # A package may use this only if its user approved it with --allow=terminal.
 
-use system, foreign, libc, posix, linux, macos, windows, os
+use foreign, libc, posix, linux, macos, windows, os
 
 # ---- the machine. macOS and Linux have one way, Windows another, and both are asked from here
 keyboard() = kernel32.GetStdHandle(windows.STD_INPUT_HANDLE)

@@ -1,2 +1,0 @@
-context windows_x64 on windows:
-    about = "Windows on Intel or AMD"

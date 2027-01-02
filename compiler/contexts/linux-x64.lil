@@ -1,2 +1,0 @@
-context linux_x64 on linux:
-    about = "Linux on Intel or AMD"

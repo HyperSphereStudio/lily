@@ -319,13 +319,14 @@ static bool sees(const Space *a, const Space *b) {
 }
 static bool is_operator(const char *s) { return (strchr("+-*/%", *s) && !s[1]) || is_same(s, "negative"); }
 /* What the compiler itself knows, without a definition in the library */
-static bool is_builtin(const char *s) {
+static bool knows(const char *s) {
     static const char *const f[] = {"print", "pass",   "write",   "check",    "hash",      "before", "same",
                                     "add",   "fill", "sizeof", "alignof", "offsetof", "layout", "ntuple"};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++)
         if (is_same(f[i], s)) return true;
     return yields(s);
 }
+static bool is_builtin(const G *g, const char *s) { return !no_base(g) && knows(s); } /* they come with base, so a context without it does not have them either */
 /* Which function a name means. A name can have many definitions, in many files, and the values decide (see call, in calls.c):
 
        1. the definitions of this very file, if one fits
@@ -342,7 +343,7 @@ static const Space *elsewhere_named(const G *g, const char *s) {
         if (home) return g->every;
         home = u;
     }
-    bool ours = g->base != g->now && (defines(g, g->base, s, true) || is_builtin(s));
+    bool ours = g->base != g->now && (defines(g, g->base, s, true) || is_builtin(g, s));
     if (home && !home->unit->std && ours) return g->every;
     return home ? home : defines(g, g->base, s, true) && g->base != g->now ? g->base : NULL;
 }

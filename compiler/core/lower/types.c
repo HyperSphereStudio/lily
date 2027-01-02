@@ -17,6 +17,13 @@ static TypeDef *type_in(const Space *s, const char *n) {
     while (d && !is_same(d->name, n)) d = d->next;
     return d;
 }
+static bool no_base(const G *g) { return !g->base->unit->tree->kid[0]->n; }
+/* A type that the compiler needs for what somebody wrote */
+static TypeDef *base_type(L *l, const Node *at, const char *s) {
+    TypeDef *d = type_in(l->g->base, s);
+    if (!d) AT(l, at, "this is made with %s, from the library base, and the context '%s' does not load that. For everyone there to have it, the context says: public use base", s, ly_target->name);
+    return d;
+}
 /* A name means what this file says. Failing that, what the one package it uses says. Two packages: the reader must be told which. */
 static TypeDef *typedef_of(G *g, const char *n) {
     TypeDef *d = type_in(g->now, n), *e;

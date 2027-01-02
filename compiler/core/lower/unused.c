@@ -49,7 +49,7 @@ static bool means_something(L *l, const Known *k, const char *s) {
         if (is_same(own[i], s)) return true;
     G *g = l->g;
     if (find(g->now->consts, s) || find(g->now->script, s) || type_base(s) || array_name(s) || typedef_of(g, s) ||
-        is_builtin(s) || built_in(s) || space_named(g, s) || library_named(g, s))
+        is_builtin(g, s) || built_in(s) || space_named(g, s) || library_named(g, s))
         return true;
     for (const Def *d = defs_of(g, s); d; d = d->next)
         if (d->home == g->now || (d->shared && sees(g->now, d->home))) return true;

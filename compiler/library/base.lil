@@ -1,4 +1,4 @@
-# The base library: ordinary Lily that every program can use without asking.
+# The base library: ordinary Lily. A context that says `public use base`, as digital does, gives its names to every program without asking.
 # A function of the same name in your file, or in a package you use, comes before the one here.
 # Open functions can be extended: a file that makes a new kind of number says, for example,
 #     extend sqrt(z: Complex[T]) = ...

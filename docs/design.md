@@ -113,10 +113,32 @@ Whole numbers stop the program when they overflow. Wrapping around is there by n
 |---|---|---|
 | is | a file of definitions, `linear.lil` | a block of definitions, `context gpu on chip:`, that says what the place is like |
 | depends on a machine | no | it describes one |
-| comes in with | `use linear`, and joins the context that is there | `in context gpu:`, or `--for=gpu` for the whole program |
+| comes in with | `use linear`, if the context there loads it | `in context gpu:`, or `--for=gpu` for the whole program |
 | may replace functions of others | no, only add ways for its own types | those marked `open`, in the contexts it stands on |
 
-**Contexts stand on each other.** `linux-x64` stands on `linux`, that on `system`, which is what every computer with an operating system has, and that on `computer`. All of them stand on the base library. What you run is a module in the context `here`, which is found out when Lily starts. Nothing in the compiler lists them, so one for your own chip is as good as those that came with Lily.
+**The context is all that the compiler knows.** The compiler knows how Lily is written. What there is to use, it has from the context, and from nowhere else: how wide `Int` is, and which libraries exist. Whatever you run or type, you are in one.
+
+```
+context digital on computer:
+    public use base                      # every file here sees the names of base
+    use linear, statistics               # these are ready for a file that says: use linear
+```
+
+A library that no line loads does not exist there. `use files` on a GPU is refused with the contexts that do have it, and nothing comes along unseen: if `fitting` is made with `linear`, both have to be loaded. Without `base` only the language itself is left: numbers, `if`, loops and your own functions, and not even `print`.
+
+**Contexts stand on each other,** and each says what all above it share:
+
+| Context | What it says |
+|---|---|
+| `computer` | nothing. A quantum computer has no bytes and cannot copy a value, so no library and no number is common to all |
+| `digital` on `computer` | has bits: the base library, and all that only computes |
+| `system` on `digital` | has an operating system: files, a terminal. `Int` and `Real` have 64 bits |
+| `chip` on `digital` | has none, and `Int` and `Real` have 32 |
+| `linux`, `macos`, `windows` on `system`; `gpu`, `avr`, `msp430`, `cortex_m` on `chip` | what is different there |
+
+A layer that would say almost nothing is not made. Nothing in the compiler lists them, so one for your own chip is as good as those that came with Lily.
+
+**The one you run in is not written anywhere.** Lily makes the context `here` when it starts, and asks the computer instead of guessing: which system it is, how long an address and C's `long` are, in which order bytes lie. Written ones are for machines that are not here. A program around Lily can make its own and hand over the text, where a name could stand: `lily_open_in("context board on chip: ...", ...)` in C, or `newcontext(code, "context board on chip: ...")` in Lily.
 
 **A context reads like a module.** It is a block, as a type and a concept are, with ordinary definitions in it, so there is no second language for describing machines. What they may say is written down in one concept:
 
@@ -148,7 +170,7 @@ print(in context mychip: context.lanes)
 
 **It is closed, as a module is.** What a context says holds for all that stand on it, unless it says `open`. To change something open, a context writes `extend`, so nobody does it by accident. `public` makes a name readable from outside, as `context.lanes`.
 
-It can be written in the program itself, or in a file `mychip.lil` beside it. With nothing to add, one line is enough: `context board on mychip`. The other direction works as with modules: a module that needs an operating system says `use system`, and then it is refused on a chip, with the reason.
+It can be written in the program itself, or in a file `mychip.lil` beside it. With nothing to add, one line is enough: `context board on mychip`. The other direction works as with modules: a module that uses the names of `gpu` says `use gpu`, and then it is refused elsewhere, with the reason.
 
 **It may have gaps.** Only `Int` and `Real` are needed to run anything. If `Pointer` is missing, that is a mistake at the line that asks for the size of an address, and nowhere else.
 
@@ -177,9 +199,9 @@ Only lists are counted. Which numbers a chip keeps in registers and how deep its
 
 **Cost:** copying a long list there and back takes time. Adding definitions to an open context compiles it again.
 
-**Not yet:** every context has the same interpreter underneath. `gpu` has the numbers, sizes and functions of a GPU, but runs on your processor, and not faster. A context that makes machine code for its device is the next step. Functions cannot be handed from one context to another, and contexts of a program's own cannot stand on others that are already open, only on files.
+**Not yet:** a context can load only libraries that came with Lily, and not one of yours. The arithmetic of the built-in numbers, `Text` and `Array` are still made by the compiler itself and not by a library. And every context has the same interpreter underneath. `gpu` has the numbers, sizes and functions of a GPU, but runs on your processor, and not faster. A context that makes machine code for its device is the next step. Functions cannot be handed from one context to another, and contexts of a program's own cannot stand on others that are already open, only on files.
 
-**Why `Int` is not the same everywhere:** on computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32, because 64 are slow there or missing. Who needs a size everywhere writes it: `i64`, `f32`. `lily check FILE --for=gpu,msp430,windows-x64` finds a number that does not fit while you are still at the desk.
+**Why `Int` is not the same everywhere:** on computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32, because 64 are slow there or missing. Who needs a size everywhere writes it: `i64`, `f32`. `lily check FILE --for=gpu,msp430,windows` finds a number that does not fit while you are still at the desk.
 
 ## Code is lowered when it is needed
 

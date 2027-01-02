@@ -144,6 +144,7 @@ static const char *known(const char *s) { /* the same thing under its name elsew
     return NULL;
 }
 static const char *mean(L *l, const char *s, bool values, bool functions, bool types) {
+    if (no_base(l->g)) return arena_fmt(l->ly->arena, ". The context '%s' loads no library for everyone. Nearly all do, with this line: public use base", ly_target->name);
     Guess g = {s, known(s), 9};
     static const char *const ours[] = {"print", "sum",   "product", "length", "first", "last", "eachindex", "zip",
                                        "min",   "max",   "abs",     "pow",    "sqrt",  "sin",  "cos",     "exp",

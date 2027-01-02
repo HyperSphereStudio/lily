@@ -47,8 +47,9 @@ static void computer(Buf *b) { /* this one, as its file would say it */
 #define HIGH "false"
 #endif
     const bool bare = !strcmp(sys_name(), "bare"), known_one = target_is_name(sys_name());
-    buf_fmt(b, "context here on %s:\n", bare ? "computer" : known_one ? sys_name() : "system");
+    buf_fmt(b, "context here on %s:\n", bare ? "digital" : known_one ? sys_name() : "system");
     if (!known_one) buf_fmt(b, "    system = \"%s\"\n", sys_name());
+    if (bare) buf_fmt(b, "    type Int = i64\n    type Real = f64\n    open type Pointer = u64\n    open type Clong = i64\n");
     buf_fmt(b, "    about = \"this computer\"\n    extend type Pointer = u%d\n    extend type Clong = i%d\n    extend alignment = %d\n    extend highfirst = %s\n",
             8 * (int)sizeof(void *), 8 * (int)sizeof(long), ALIGNED(int64_t), HIGH);
 }
@@ -203,6 +204,8 @@ static Unit *facts(Ly *ly, Target *t, Said **all_said, const Found *at, int deep
         back_to(ly, u);
         PUSH(kept, u->use, u->nuse, u->capuse, v);
     }
+    const int before_these = t->nloaded;
+    bool works = false; /* does it define things, which need the libraries it names? One that only says what there is reads none of them */
     const Node *const lines = self->kid[2]->kind == N_BLOCK ? self->kid[2]->kid[0] : self->kid[1];
     for (int i = self->kid[2]->kind == N_BLOCK ? 0 : lines->n; i < lines->n; i++) {
         Node *n = lines->kid[i];
@@ -211,11 +214,11 @@ static Unit *facts(Ly *ly, Target *t, Said **all_said, const Found *at, int deep
                 const Node *m = n->kid[0]->kid[k];
                 const char *s = m->kind == N_NAME ? m->kid[0]->text : "";
                 Found other;
-                if (*s && find_below(u, false, s, &other))
+                if (*s && !library_has(s) && find_below(u, false, s, &other))
                     ly_fail(ly, m->line, m->col, "%s is a context, and a context stands on another one; say so where it begins: context %s on %s: ...", s, u->name, s);
-                Unit *v = (Unit *)library_unit(s);
-                if (!v) ly_fail(ly, m->line, m->col, "I know no module of the library named '%s'", s);
-                PUSH(kept, u->use, u->nuse, u->capuse, v);
+                if (!library_has(s)) ly_fail(ly, m->line, m->col, "I know no library named '%s'. So far a context can load only those that came with Lily", s);
+                if (!strcmp(s, "base") && !n->kid[1]->n) ly_fail(ly, m->line, m->col, "base is what the signs of the language are made with, so it is for everyone: public use base");
+                PUSH(kept, t->loaded, t->nloaded, t->caploaded, ((struct Loaded){arena_text(kept, s, strlen(s)), n->kid[1]->n > 0}));
             }
             continue;
         }
@@ -253,10 +256,13 @@ static Unit *facts(Ly *ly, Target *t, Said **all_said, const Found *at, int deep
                     word, line->kind == N_TYPE ? word : line->kid[2]->kid[0]->text);
         if (plain && (line || (!type && seen))) state(t, f);
         if (word && (!strcmp(word, "Int") || !strcmp(word, "Real"))) continue; /* these two are known everywhere, without `use` */
+        works |= !line && !plain;
         if (word && !line) n->kid[0] = shared_marks(ly, n, seen);
         else if (word) n->kid[0] = shared_marks(ly, n, has_mark(n->kid[0], "public"));
         node_add(ly, rest, n);
     }
+    for (int i = before_these; i < t->nloaded && works; i++)
+        if (strcmp(t->loaded[i].name, "base")) PUSH(kept, u->use, u->nuse, u->capuse, (Unit *)library_unit(t->loaded[i].name));
     u->tree = node_new(ly, N_PROGRAM, 1, 1, 1, rest);
     u->level = t->nlayer + 1;
     PUSH(kept, t->layer, t->nlayer, t->caplayer, u);
@@ -359,8 +365,13 @@ const Target *target_here(void) {
     if (t) return t;
     Buf b = {0};
     computer(&b);
-    t = target_read("here", "here", b.data, NULL);
+    Buf why = {0};
+    t = target_read("here", "here", b.data, &why);
     buf_free(&b);
+    if (!t) { /* only if one that came with Lily is broken */
+        fputs(why.data, stderr);
+        exit(2);
+    }
     __atomic_store_n(&here, t, __ATOMIC_RELEASE);
     return t;
 }
@@ -380,6 +391,14 @@ static const Target *from_file(const char *path, Buf *why) {
 }
 const Target *target_named(const char *s, size_t n, Buf *why) {
     if (n == 4 && !memcmp(s, "here", 4)) return target_here();
+    if (n > 8 && !memcmp(s, "context ", 8)) { /* no name but the thing itself, made by whoever asks: context board on chip: ... */
+        one_at_a_time();
+        if (!kept) kept = arena_new();
+        const char *const text = arena_text(kept, s, n), *const name = arena_text(kept, text + 8, strspn(text + 8, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"));
+        const Target *t = read_it(name, name, text, true, why);
+        next_one();
+        return t;
+    }
     for (size_t i = 0; i < MOST_KNOWN; i++)
         if (!interface(&known[i]) && strlen(known[i].name) == n && !memcmp(known[i].name, s, n)) {
             one_at_a_time();
@@ -403,6 +422,35 @@ const Unit *target_layer(const Target *t, const char *name) {
     for (int i = 0; i < t->nlayer; i++)
         if (is_same(t->layer[i]->name, name)) return t->layer[i];
     return NULL;
+}
+static bool loads(const Target *t, const char *library) {
+    for (int i = 0; i < t->nloaded; i++)
+        if (!strcmp(t->loaded[i].name, library)) return true;
+    return false;
+}
+const char *target_without(const Target *t, const Unit *u) {
+    if (!library_has(u->name)) return NULL; /* a part of Lily's own commands */
+    if (!loads(t, u->name)) return u->name;
+    for (int i = 0; i < u->nuse; i++) {
+        const char *s = target_without(t, u->use[i]);
+        if (s) return s;
+    }
+    return NULL;
+}
+bool target_everyone(const Target *t, const char *library) {
+    for (int i = 0; i < t->nloaded; i++)
+        if (t->loaded[i].everyone && !strcmp(t->loaded[i].name, library)) return true;
+    return false;
+}
+void target_having(Buf *b, const char *library) {
+    const Target *has[MOST_KNOWN];
+    int n = 0;
+    for (size_t i = 0; i < MOST_KNOWN; i++) {
+        if (interface(&known[i]) || !strstr(known[i].text, "about = \"")) continue; /* one that is only for others to stand on */
+        const Target *t = target_named(known[i].name, strlen(known[i].name), NULL);
+        if (t && loads(t, library)) has[n++] = t;
+    }
+    for (int i = 0; i < n; i++) buf_fmt(b, "%s%s", i ? i + 1 == n ? " and " : ", " : "", has[i]->name);
 }
 bool target_is_name(const char *name) {
     for (size_t i = 0; i < MOST_KNOWN; i++)

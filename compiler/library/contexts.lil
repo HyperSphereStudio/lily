@@ -12,7 +12,6 @@
 # for all of them. What one of them runs is run here, by the interpreter, with numbers as wide as on that machine.
 # A package may use this only if its user approved it with --allow=foreign, because a program can do anything that the user can.
 
-use system
 
 public type Source:                             # the text of a program and of all that it uses, read and ready
     number: Int
@@ -34,7 +33,8 @@ public source(text: Text, name: Text) -> Source or Mistake:
     if contains(name, "\n"): return Mistake("the name of a program is one line")
     Source(try numbered(host(6, "read {name}\n{text}")))
 public source(text: Text) -> Source or Mistake = source(text, "a program")
-# The machine is a name such as "gpu", or the file of one of yours, such as "mychip.lil"
+# The machine is a name such as "gpu", the file of one of yours, such as "mychip.lil", or the text of one, made while the program runs:
+#     newcontext(code, "context board on chip:\n    open memory = {room}\n")
 public newcontext(from: Source, machine: Text) -> Context or Mistake = Context(try numbered(host(6, "start {from.number}\n{machine}")))
 public newcontext(from: Source) -> Context or Mistake = newcontext(from, "here")
 public knowncontexts() -> Text = told("names", 0, "") catch ""     # the ones that have a name, a line for each

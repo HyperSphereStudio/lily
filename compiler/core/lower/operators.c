@@ -16,7 +16,7 @@ static void as_number(L *l, const Node *at, Atom *a, Type *t) {
     for (int real = a->kind == A_FLOAT; real < 2; real++) { /* 2 as an Int, or else as a Real */
         Type **arg = arena_get(l->g->keep, sizeof *arg);
         *arg = t;
-        Type *as = make_struct(l, type_in(l->g->base, "Type"), arg, at);
+        Type *as = make_struct(l, base_type(l, at, "Type"), arg, at);
         Block *now = l->out;
         int before = now->n;
         Atom v[2] = {of(let(l, at, O_MAKE, as, as, 0)->out), coerce(l, at, *a, real ? REAL : INT)};

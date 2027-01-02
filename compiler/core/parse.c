@@ -208,16 +208,17 @@ static Node *stmt_inner(P *p) {
     Tok *t = cur(p);
     Ly *ly = p->ly;
     if (t->kind == K_INDENT) FAIL(p, "this line is indented, but nothing above it opens a block");
-    if (take(p, "use")) {
-        Node *l = N0(N_LIST);
-        do node_add(ly, l, postfix(p));
-        while (take(p, ","));
-        return N1(N_USE, l);
-    }
     Node *marks = N0(N_LIST);
     while (at(p, "public") || at(p, "open") || at(p, "extend") || at(p, "proven")) {
         node_add(ly, marks, STR(cur(p)->text));
         p->i++;
+    }
+    if (take(p, "use")) { /* use linear, and in a context also: public use base */
+        if (marks->n && (marks->n > 1 || !is_same(marks->kid[0]->text, "public"))) FAIL(p, "'%s' says nothing in front of 'use'", marks->kid[is_same(marks->kid[0]->text, "public")]->text);
+        Node *l = N0(N_LIST);
+        do node_add(ly, l, postfix(p));
+        while (take(p, ","));
+        return N2(N_USE, l, marks);
     }
     if (at(p, "context") && ahead(p, 1)->kind == K_NAME) { /* context gpu on chip: */
         if (marks->n) FAIL(p, "every context can be used by its name, so '%s' says nothing here", marks->kid[0]->text);

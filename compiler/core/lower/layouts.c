@@ -145,7 +145,7 @@ static const Type *bytes_of_what(L *l, const Node *n, const Type *t) { /* a valu
 }
 /* Bytes come from outside, so they can be wrong: then the answer is BadBytes, a failure like any other. */
 static Atom read_bytes(L *l, const Node *n, Atom raw, Type *t, int size) {
-    Type *bad = make_struct(l, type_in(l->g->base, "BadBytes"), NULL, n), *both[2] = {t, bad};
+    Type *bad = make_struct(l, base_type(l, n, "BadBytes"), NULL, n), *both[2] = {t, bad};
     Type *r = make_choice(l, n, both, 2, NULL, NULL);
     const char *name = type_text(l, t);
     Atom given = later(l, n, r), many = op1(l, n, O_SIZE, INT, INT, raw), each = coerce(l, n, whole(l, size), INT);

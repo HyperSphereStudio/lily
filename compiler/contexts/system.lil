@@ -1,3 +1,8 @@
-# What every computer with an operating system has, whichever it is. A module that needs one says `use system`, as files.lil does, and
-# then it is not for a chip without
-context system on computer
+# Computers with an operating system, whichever it is. All of them have the same Int and Real, so that a program does the same on each
+context system on digital:
+    use libc, posix, linux, macos, windows                      # definitions: what the systems themselves have
+    use os, files, terminal, contexts, bindings
+    type Int = i64
+    type Real = f64
+    open type Pointer = u64
+    open type Clong = i64

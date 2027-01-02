@@ -8,7 +8,7 @@ import sys
 
 from common import CHECKED, LILY, check, finish, sh, tmp, write
 
-NAMES = ["here", "gpu", "msp430", "avr", "linux-x86", "linux-s390x", "windows-x64"]
+NAMES = ["here", "gpu", "msp430", "avr", "linux-x86", "linux-s390x", "windows"]
 code = lambda name: name.replace("-", "_")  # in a program a - would mean minus
 
 
@@ -146,12 +146,12 @@ runs("a module's own name comes first", "wide(x: Int) = 1\nprint(wide(3))\n", "1
 r = sh(CHECKED, "run", write("print(wide(3))\n"), f"--for={mine}")
 check("its names are there only for who says use, or context.", r.returncode == 1 and "'wide'" in r.stderr, r.stdout + r.stderr)
 r = sh(CHECKED, "run", write("use files\nprint(1)\n"), "--for=gpu")
-check("a module that needs a system says so where there is none", r.returncode == 1 and "'files' needs a context that stands on system" in r.stderr, r.stderr)
+check("a module that needs a system says so where there is none", r.returncode == 1 and "the context 'gpu' does not load the library 'files'" in r.stderr and "linux, macos and windows load it" in r.stderr, r.stderr)
 stops("and a module cannot be used where its context is not", "use gpu\n", "only for contexts that stand on gpu")
 for name, lines, said in [
     ("closed", "context closed on chip:\n    extend reverse(xs: Array[T]) = xs\n", "reverse"),
     ("bare", "context bare:\n    type Int = i32\n", "no line says what Real is"),
-    ("odd", "context odd on computer:\n    extend type Pointer = u8\n", "Pointer can only be one of u16 u32 u64"),
+    ("odd", "context odd on system:\n    extend type Pointer = u8\n", "Pointer can only be one of u16 u32 u64"),
     ("wordy", "context wordy on chip:\n    extend type Pointer = Text\n", "type Pointer = i32"),
     ("typed", "context typed on chip:\n    extend alignment = \"four\"\n", "a plain value: a Int"),
     ("busy", "context busy on chip:\n    print(1)\n", "only defines things"),
@@ -169,10 +169,28 @@ for name, lines, said in [
     write(lines, name + ".lil")
     stops(f"a context with a mistake: {name}", f"print(in context {name}: length(reverse([1])))\n", said)
 runs("typed values count too, and so does a whole context by itself", "print(in context whole: sizeof(Int), in context whole: context.about)\n" , "4 a context\n") if write(
-    "context whole:\n    type Int = i32\n    type Real = f64\n    type Pointer = u32\n    type Clong = i32\n    system: Text = \"bare\"\n    alignment: Int = 4\n    highfirst = true\n", "whole.lil") else None
+    "context whole:\n    public use base\n    type Int = i32\n    type Real = f64\n    type Pointer = u32\n    type Clong = i32\n    system: Text = \"bare\"\n    alignment: Int = 4\n    highfirst = true\n", "whole.lil") else None
+
+# ---- the context is the only one that knows which libraries there are
+write("context empty:\n    type Int = i32\n    type Real = f32\n", "empty.lil")
+runs("without any library, what is made of the language alone still runs", "f(n: Int) -> Int:\n    var k = 0\n    while k * k < n: k += 1\n    return k\nprint(in context empty: f(50))\n", "8\n")
+for what, line in [("print", "print(1)"), ("length", "length([1])"), ("a range", "(1..3)[0]"), ("a function of base", "reverse([1])"), ("a question about a type", "sizeof(Int)")]:
+    stops(f"and nothing is there by itself: {what}", f"in context empty:\n    {line}\n", ":2:", "context 'empty'", "public use base")
+write("context lab on here:\n    public use statistics\n", "lab.lil")
+runs("what a context gives to everyone needs no use", "print(in context lab: mean([1.0, 2.0]))\n", "1.5\n")
+stops("and elsewhere it does", "print(in context lab: mean([1.0, 2.0]), mean([1.0]))\n", "'mean'")
+write("context few on empty:\n    public use base\n    use fitting\n", "few.lil")
+r = sh(CHECKED, "run", write("use linear\nprint(1)\n"), f"--for={tmp}/few.lil")
+check("a library that no line loads is not there", r.returncode == 1 and "'few' does not load the library 'linear'" in r.stderr, r.stdout + r.stderr)
+r = sh(CHECKED, "run", write("use fitting\nprint(1)\n"), f"--for={tmp}/few.lil")
+check("nor does one come along unseen", r.returncode == 1 and "'fitting' is made with 'linear', and the context 'few' does not load that" in r.stderr, r.stdout + r.stderr)
+stops("only a context gives one to everyone", "public use files\n", "only a context gives a library to everyone")
+for name, line, said in [("nolib", "use nolibrary", "no library named 'nolibrary'"), ("shy", "use base", "public use base")]:
+    write(f"context {name} on chip:\n    {line}\n", name + ".lil")
+    stops(f"a context with a mistake: {name}", f"print(in context {name}: 1)\n", said)
 
 # ---- each fills in more of the one below, and nothing has to be complete before it is needed
-write("context part:\n    type Int = i32\n    type Real = f32\n", "part.lil")
+write("context part:\n    public use base\n    type Int = i32\n    type Real = f32\n", "part.lil")
 runs("a context that leaves things open can run what does not need them", "f(x: Int) = 2 * x\nprint(in context part: f(4), in context part: 0.5 + 1.0)\n", "8 1.5\n")
 for what, line, said in [
     ("an address", "sizeof(context.Pointer)", "what Pointer is in the context 'part'"),
@@ -266,6 +284,19 @@ print(trim(try run(try newcontext(inner))))
     "msp430\n",
 )
 
+runs(
+    "or contexts that it has made itself",
+    r"""use contexts
+code = try source("print(context.name, context.memory, sizeof(Int))")
+for room in [64, 4096]:
+    c = try newcontext(code, "context board{room} on chip:\n    open memory = {room}\n")
+    print(trim(try run(c)))
+if try newcontext(code, "context board on nowhere:\n    open memory = 1\n", var c): print("fine")
+else: print("a mistake")
+""",
+    "board64 64 4\nboard4096 4096 4\na mistake\n",
+)
+
 # ---- memory
 if os.name != "nt":
     ASK = "import resource, subprocess, sys; subprocess.run(sys.argv[1:], capture_output=True, check=True); print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)"
@@ -286,7 +317,7 @@ if os.path.exists("liblily.a") and shutil.which("gcc"):
 #include <stdio.h>
 #include <string.h>
 int main(void) {
-    const char *names[3] = {NULL, "gpu", "msp430"}, *text = "public room() -> Int = sizeof(Int)\npublic twice(x: Int) -> Int = 2 * x";
+    const char *names[3] = {NULL, "gpu", "context made on msp430:\n    about = \"made by C\"\n"}, *text = "public room() -> Int = sizeof(Int)\npublic twice(x: Int) -> Int = 2 * x";
     Lily *l[3];
     for (int i = 0; i < 3; i++) l[i] = lily_open_in(names[i], text, "t.lil");
     LilyValue big = {.i = 2000000000}, r = {0};

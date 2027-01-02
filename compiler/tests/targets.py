@@ -13,17 +13,17 @@ from common import CHECKED, LILY, check, finish, sh, tmp, write
 
 # ---- layouts, judged by compilers. clang knows the smallest chips without needing anything else installed
 JUDGES = {
-    "linux-x64": ["clang", "--target=x86_64-linux-gnu"],
+    "linux": ["clang", "--target=x86_64-linux-gnu"],
     "linux-x86": ["clang", "--target=i686-linux-gnu"],
-    "linux-arm64": ["clang", "--target=aarch64-linux-gnu"],
     "linux-s390x": ["clang", "--target=s390x-linux-gnu"],
-    "macos-arm64": ["clang", "--target=arm64-apple-macos13"],
-    "windows-x64": ["clang", "--target=x86_64-w64-mingw32"],
+    "macos": ["clang", "--target=arm64-apple-macos13"],
+    "windows": ["clang", "--target=x86_64-w64-mingw32"],
     "gpu": ["clang", "--target=nvptx64-nvidia-cuda"],
     "cortex-m": ["clang", "--target=thumbv7em-none-eabi"],
     "msp430": ["clang", "--target=msp430"],
     "avr": ["clang", "--target=avr"],
 }
+AND_ON_ARM = {"linux": ["clang", "--target=aarch64-linux-gnu"]}  # nothing there differs
 C = {
     "i4": "signed _BitInt(4)",
     "u2": "unsigned _BitInt(2)",
@@ -56,8 +56,8 @@ def judged(name):
     if name in ("msp430", "avr"):  # clang has no _BitInt there, and a byte is what one takes
         c = re.sub(r"signed _BitInt\(\d\)", "signed char", c)
     path = write(c, f"{name}.c")
-    r = sh(*JUDGES[name], "-std=c11", "-fsyntax-only", path)
-    return name, r.returncode == 0, r.stderr[:400]
+    said = [sh(*j, "-std=c11", "-fsyntax-only", path) for j in (JUDGES[name], AND_ON_ARM.get(name)) if j]
+    return name, not any(r.returncode for r in said), "".join(r.stderr for r in said)[:400]
 
 
 if shutil.which("clang"):
@@ -77,7 +77,7 @@ print(twice(2000000000))
 """)
 for name, want, stops in (
     ("here", "8 8 0.30000000000000004 0.1 [2, 1, 0, 0] 4.0 0.8414709848078965 5.0", False),
-    ("windows-x64", "8 8 0.30000000000000004 0.1 [2, 1, 0, 0] 4.0 0.8414709848078965 5.0", False),
+    ("windows", "8 8 0.30000000000000004 0.1 [2, 1, 0, 0] 4.0 0.8414709848078965 5.0", False),
     ("linux-s390x", "8 8 0.30000000000000004 0.1 [0, 0, 1, 2] 4.0 0.8414709848078965 5.0", False),
     ("gpu", "4 4 0.3 0.1 [2, 1, 0, 0] 4.0 0.84147096 5.0", True),
     ("msp430", "4 4 0.3 0.1 [2, 1, 0, 0] 4.0 0.84147096 5.0", True),
@@ -95,7 +95,7 @@ for name, want, stops in (
 # ---- several at once
 every = ",".join(JUDGES)
 bad = write("x = 3000000000\nprint(x)", "bad.lil")
-r = sh(CHECKED, "check", bad, "--for=linux-x64,gpu,windows-x64,avr")
+r = sh(CHECKED, "check", bad, "--for=linux,gpu,windows,avr")
 check(
     "only the machines where something does not fit are named",
     r.returncode == 1 and re.findall(r"^for (\S+):", r.stderr, re.M) == ["gpu", "avr"] and "does not fit in" in r.stderr,
@@ -139,7 +139,7 @@ if os.name != "nt":
         check(f"science.lil fits {machines}", sh(LILY, "check", "../examples/science.lil", f"--for={machines}").returncode == 0)
         return int(sh(sys.executable, "-c", ASK, LILY, "check", "../examples/science.lil", f"--for={machines}").stdout)
 
-    two, all_ = most("linux-x64,cortex-m"), most(large)
+    two, all_ = most("linux,cortex-m"), most(large)
     check("seven machines take hardly more memory than two", all_ < two * 1.15, f"{two // 1024} MB and {all_ // 1024} MB")
 
 if __name__ == "__main__":

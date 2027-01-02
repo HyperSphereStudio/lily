@@ -1,2 +1,0 @@
-context linux_arm64 on linux:
-    about = "Linux on ARM"

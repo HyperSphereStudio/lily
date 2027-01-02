@@ -1,8 +1,3 @@
-# What computers have in common. All of them have the same Int and Real, so that a program does the same on each.
-context computer:
-    type Int = i64
-    type Real = f64
-    open type Pointer = u64
-    open type Clong = i64
-    open alignment = 8
-    open highfirst = false
+# What all computers have in common, from a chip for a few cents to a quantum computer. That is no library and no kind of number: a
+# quantum computer has no bytes, cannot copy a value, and cannot look at one without changing it. So there is nothing to say here
+context computer

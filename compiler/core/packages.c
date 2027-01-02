@@ -288,16 +288,13 @@ static Unit *read_shelf(Ly *ly, const Script *s) {
         for (int k = 0; xs->kid[i]->kind == N_USE && k < xs->kid[i]->kid[0]->n; k++) {
             const Node *n = xs->kid[i]->kid[0]->kid[k];
             const Script *other = on_shelf(shelf, sizeof shelf / sizeof *shelf, n->kid[0]->text);
-            if (!other && target_is_name(n->kid[0]->text)) {
-                u->needs = n->kid[0]->text;
-                continue;
-            }
             if (!other || other == s) ly_fail(ly, n->line, n->col, "the library has no '%s'", n->kid[0]->text);
             PUSH(a, u->use, u->nuse, u->capuse, read_shelf(ly, other));
         }
     __atomic_store_n(at, u, __ATOMIC_RELEASE);
     return u;
 }
+bool library_has(const char *name) { return on_shelf(shelf, sizeof shelf / sizeof *shelf, name) != NULL; }
 const Unit *library_unit(const char *name) {
     const Script *s = on_shelf(shelf, sizeof shelf / sizeof *shelf, name);
     if (!s) return NULL;
@@ -460,6 +457,7 @@ static void uses(P *p, Unit *u) {
         if (xs->kid[i]->kind == N_USE)
             for (int k = 0; k < xs->kid[i]->kid[0]->n; k++) {
                 const Node *n = xs->kid[i]->kid[0]->kid[k];
+                if (xs->kid[i]->kid[1]->n) ly_fail(ly, xs->kid[i]->line, xs->kid[i]->col, "only a context gives a library to everyone in it; a file uses one for itself, so write this without 'public'");
                 if (n->kind != N_NAME || !good_name(n->kid[0]->text))
                     ly_fail(ly, n->line, n->col, "a package name has only small letters a to z, digits and _");
                 const char *name = n->kid[0]->text;
@@ -554,8 +552,6 @@ Unit **units_load(Ly *ly, Node *program, int *count) {
     ly->depth = 0;
     uses(&p, u);
     p.unit[p.n - 1]->busy = false;
-    const Unit *b = library_unit("base"); /* always the last */
-    PUSH(a, p.unit, p.n, p.cap, (Unit *)b);
     *count = p.n;
     return p.unit;
 }

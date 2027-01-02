@@ -124,8 +124,8 @@ static void open_concept(G *g, Concept *c) {
         if (!h || h->kind != N_CALL || h->kid[0]->kind != N_NAME) continue;
         const char *s = str(h->kid[0]);
         bool gives = n->kid[4]->kind != N_NONE;
-        const Space *there = is_builtin(s) ? NULL : whose(l, n, s);
-        bool opened = is_builtin(s) || (there && there != g->now);
+        const Space *there = is_builtin(l->g, s) ? NULL : whose(l, n, s);
+        bool opened = is_builtin(l->g, s) || (there && there != g->now);
         for (const Def *d = defs_of(g, s); d && !opened; d = d->next)
             opened = d->home == g->now && marked(d->node->kid[0], "open");
         if (!gives && opened) continue;

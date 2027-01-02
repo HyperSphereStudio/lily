@@ -255,7 +255,7 @@ static Atom jump(L *, const Node *, const char *, const Space *home, Atom *, con
 static Atom call_each(L *, const Node *, const char *, const Space *home, Atom *, const char **label, int n, int k,
                       Type *want);
 static bool as_lists(L *, const Node *, const char *, const Space *home, Atom *, int n, Atom *);
-static bool is_builtin(const char *);
+static bool is_builtin(const G *, const char *), knows(const char *), no_base(const G *);
 static void add_library(G *, Space *, const Node *);
 static Space *library_named(const G *, const char *);
 static Space *library_with(L *, const Node *, const char *name, const char *function);

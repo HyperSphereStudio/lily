@@ -117,11 +117,11 @@ static void gather(Program *p) {
         bool here = false;
         for (int k = 0; k < p->units && u; k++) here |= p->unit[k] == u;
         if (!here) continue;
-        u->use = arena_get(p->root, ((size_t)u->nuse + 1) * sizeof *u->use);
+        u->use = arena_get(p->root, ((size_t)u->nuse + (size_t)t->nloaded + 1) * sizeof *u->use);
         int kept = 0;
         for (int k = 0; k < u->nuse; k++) {
             Unit *v = s->unit[i]->use[k];
-            const char *lacks = v->needs && !target_layer(t, v->needs) ? v->needs : NULL;
+            const char *lacks = v->std ? target_without(t, v) : NULL;
             const Unit *there = v->std ? NULL : target_layer(t, v->name);
             if (there && !v->context && strcmp(there->src, v->src)) there = NULL; /* a file of yours that only has the same name */
             if (p->core.waits && (lacks || (v->context && !there))) { /* only what is done there matters, and that may not need it */
@@ -134,12 +134,26 @@ static void gather(Program *p) {
                 ly->file = u->file;
                 ly->src = u->src;
                 ly->len = u->len;
-                if (lacks) ly_fail(ly, at->line, at->col, "'%s' needs a context that stands on %s, and '%s' does not", v->name, lacks, t->name);
+                if (lacks) {
+                    Buf has = {0};
+                    target_having(&has, lacks);
+                    const char *where = has.len ? arena_fmt(p->root, "; %s load%s it", has.data, strchr(has.data, ' ') ? "" : "s") : "";
+                    buf_free(&has);
+                    if (strcmp(lacks, v->name)) ly_fail(ly, at->line, at->col, "'%s' is made with '%s', and the context '%s' does not load that%s", v->name, lacks, t->name, where);
+                    ly_fail(ly, at->line, at->col, "the context '%s' does not load the library '%s'%s", t->name, lacks, where);
+                }
                 ly_fail(ly, at->line, at->col, "this is only for contexts that stand on %s, and '%s' does not", v->name, t->name);
             }
             for (int j = 0; j < s->units && !v->std; j++)
                 if (s->unit[j] == v) v = copy[j];
             u->use[kept++] = there ? (Unit *)there : v;
+        }
+        for (int k = 0; k < t->nloaded; k++) { /* what the context gives to everyone is as if each file had asked for it */
+            if (!t->loaded[k].everyone || !strcmp(t->loaded[k].name, "base")) continue;
+            Unit *v = (Unit *)library_unit(t->loaded[k].name);
+            bool has = false;
+            for (int j = 0; j < kept; j++) has |= u->use[j] == v;
+            if (!has) u->use[kept++] = v;
         }
         u->nuse = kept;
     }
@@ -147,7 +161,14 @@ static void gather(Program *p) {
         for (int k = 0; k < p->unit[i]->nuse; k++)
             if (p->unit[i]->use[k]->std) put(p, &cap, p->unit[i]->use[k]);
     for (int i = t->nlayer - 1; i >= 0; i--) put(p, &cap, t->layer[i]);
-    PUSH(p->root, p->unit, p->units, cap, (Unit *)library_unit("base"));
+    /* The signs of the language mean functions of base: a .. b is a Range. Without it, a place for them is there and nothing in it */
+    Unit *last = (Unit *)library_unit("base");
+    if (!target_everyone(t, "base")) {
+        last = arena_get(p->root, sizeof *last);
+        *last = (Unit){.name = "base", .file = "base", .src = "", .std = true, .base = true, .print = true};
+        last->tree = node_new(ly, N_PROGRAM, 1, 1, 1, node_new(ly, N_LIST, 1, 1, 0));
+    }
+    PUSH(p->root, p->unit, p->units, cap, last);
 }
 /* ---- in context gpu: ... The contexts of one program know each other, so one can go to the next and that one back to the first */
 void core_mistake(Ly *to, const Ly *from) {
