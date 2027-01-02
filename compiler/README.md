@@ -100,7 +100,7 @@ The `value` of a `Runner` runs a finished function and gives its result as `Data
 
 ## The base library
 
-`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `Grid`, `catall`, `part` and others for `[1 2; 3 4]` and `g[0, ..]` (see `core/lower/grids.c`), `show` for printing, `Pair` and `Triple` for `(a, b)`, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `at` and `put` make `x[i]` and `x[i] = v` work for any type ([interfaces](../docs/interfaces.md)). `place` is a quicker way for a type that keeps its values in a list called `data`: it says where in that list to look. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
+`library/base.lil` is ordinary Lily, built into the compiler as text. The compiler relies on a few of its names: `Array`, `catall`, `part` and others for `[1 2; 3 4]` and `g[0, ..]` (see `core/lower/arrays.c`), `show` for printing, the questions `same`, `before`, `hash`, `items`, `contains` and `example`, and the open versions of built-in functions such as `sqrt`. `at` and `put` make `x[i]` and `x[i] = v` work for any type ([interfaces](../docs/interfaces.md)). `place` is a quicker way for a type that keeps its values in a list called `data`: it says where in that list to look. `Dict` and `Set` are ordinary types built from these; nothing in C knows them. Names in your own file come first, so adding to it never changes what your own functions do.
 
 ## Packages and laws
 

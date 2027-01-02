@@ -1,4 +1,4 @@
-"""a .+ b and f.(xs): random expressions on lists and grids, compared with a model in Python, and that one loop is enough for them."""
+"""a .+ b and f.(xs): random expressions on lists and matrices, compared with a model in Python, and that one loop is enough for them."""
 
 import random
 
@@ -8,7 +8,7 @@ R = random.Random(5)
 
 
 def text(v):
-    """As it is written in Lily: [1, 2] is a list, [1 2; 3 4] a grid, and ;;; is between the pages of three dimensions."""
+    """As it is written in Lily: [1, 2] is a list, [1 2; 3 4] a matrix, and ;;; is between the pages of three dimensions."""
     s = shape_of(v)
     if len(s) < 2:
         return "[" + ", ".join(map(str, v)) + "]" if s else str(v)
@@ -70,7 +70,7 @@ for k in range(120):
     lines += [f"{name} = {text(v)}" for name, v in leaves]
     e, s, f = expression(leaves, 3)
     if rank > 1 and len(s) == 1:
-        continue  # only lists and no grid: then nothing is stretched, which has a test of its own
+        continue  # only lists and no matrix: then nothing is stretched, which has a test of its own
     lines.append(f"print({e} == {text(build(s, f))})")
     wanted.append(e)
 for command in ([CHECKED, "run"],):
@@ -96,7 +96,7 @@ runs("texts are single values, and a type of your own works", 'type P:\n    x: I
 runs("what has no dot is worked out once", "f(c: var Int) -> Int:\n    c += 1\n    c\nvar n = 0\nys = [1, 2, 3] .* f(var n)\nprint(ys, n, fill(1, 0) .+ 1)\n", "[1, 2, 3] 1 []\n")
 runs("inside of functions, loops and contexts", "g(xs: Array[T], y: T) = xs .* y .+ y\nvar xs = [1, 2]\nfor i in 1..2: xs = xs .+ i\nprint(g([1, 2], 3), g([0.5], 2.0), xs, parallel for i in 1..2: sum([i, 2] .* 2), in context gpu: sqrt.([4.0] .+ 5), for _at in 1..2: [_at] .+ _at)\n", "[6, 9] [3.0] [4, 5] [6, 8] [3.0] [[2], [4]]\n")
 stops("lists have to be equally long", "print([1, 2] .+ [1])\n", "different lengths: 2 and 1")
-stops("grids that do not fit", "print([1 2; 3 4] .+ [1 2 3])\n", "different shapes")
+stops("arrays that do not fit", "print([1 2; 3 4] .+ [1 2 3])\n", "do not go together")
 stops("dots for all comparisons or for none", "print([1] .< 2 < 3)\n", "write all of them with one")
 stops("nothing is changed in place", "var xs = [1]\nadd.(var xs, 2)\n", "a for loop can")
 stops("print gives nothing", "xs = [1]\nprint.(xs)\n", "for x in xs: print(x)")

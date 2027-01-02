@@ -74,11 +74,10 @@ public radians(x: Real) = x * 0.017453292519943295
 public isnan(x: Real) = x != x
 public isfinite(x: Real) = x - x == 0.0
 # are two reals the same but for rounding?
-public close(a: Real, b: Real) = close(a, b, 1e-9)
+public close(a, b) = close(a, b, 1e-9)
 public close(a: Real, b: Real, tolerance: Real) = a == b or abs(a - b) <= tolerance * max(1.0, max(abs(a), abs(b)))
 
-public close(a: Array[Real], b: Array[Real], tolerance: Real) = length(a) == length(b) and all(x => x, for i in 0..<min(length(a), length(b)): close(a[i], b[i], tolerance))
-public close(a: Grid[Real], b: Grid[Real], tolerance: Real) = a.shape == b.shape and close(a.data, b.data, tolerance)
+public close(a: Array[Real, N], b: Array[Real, N], tolerance: Real) = size(a) == size(b) and all(x => x, map((x, y) => close(x, y, tolerance), a, b))
 # for tests: stops, and shows both, unless they are close. `lily test` runs every function whose name starts with test
 public expectclose(got, wanted, tolerance: Real):
     if close(got, wanted, tolerance): return
@@ -90,10 +89,22 @@ public open zero(x: f64) -> f64 = 0
 public open zero(x: f32) -> f32 = 0
 public open zero(x: i64) -> i64 = 0
 public open zero(x: i32) -> i32 = 0
+public open zero(x: i16) -> i16 = 0
+public open zero(x: i8) -> i8 = 0
+public open zero(x: u64) -> u64 = 0
+public open zero(x: u32) -> u32 = 0
+public open zero(x: u16) -> u16 = 0
+public open zero(x: u8) -> u8 = 0
 public open one(x: f64) -> f64 = 1
 public open one(x: f32) -> f32 = 1
 public open one(x: i64) -> i64 = 1
 public open one(x: i32) -> i32 = 1
+public open one(x: i16) -> i16 = 1
+public open one(x: i8) -> i8 = 1
+public open one(x: u64) -> u64 = 1
+public open one(x: u32) -> u32 = 1
+public open one(x: u16) -> u16 = 1
+public open one(x: u8) -> u8 = 1
 public open conjugate(x) = x
 # how good a number is to divide by, as a Real. 0 means that it cannot be done
 public open weight(x) = if x == zero(x): 0.0 else: 1.0
@@ -444,8 +455,6 @@ public opposite(a: Bool) -> Bool = not a
 public within(x, xs) -> Bool = x in xs          # contains(xs, x), with the sides as they are in `x in xs`
 public range(from, to) = from..to               # and without the end: from..<to
 public range(from, to, by) = from..to by by
-extend at(xs: Array[T], i: Int) -> T = xs[i]
-extend put(xs: Array[T], i: Int, value: T): xs[i] = value
 
 # ---- whole numbers bit by bit, and arithmetic that starts again at 0 instead of stopping when a number gets too large
 public bitand(a: T, b: T) -> T = T.bitand(a, b)
@@ -574,16 +583,16 @@ extend show(x: Fixed2) = write(Real(x))
 public type BadBytes:
     why: Text
 
-# ---- tuples: (1, "a"). The compiler makes them, in any length. If all parts have one type, it is an NTuple[N, T], and works like a list
+# ---- tuples: (1, "a"). The compiler makes them, in any length. If all parts have one type, it is an NTuple[T, N], and works like a list
 # whose length is a part of its type: no memory is needed for it, and the loops over it are unrolled. ntuple(f, 3) is (f(0), f(1), f(2))
-extend items(t: NTuple[N, T]) -> Array[T] = for x in t: x
-extend at(t: NTuple[N, T], i: Int) -> T = t[i]
-(a: NTuple[N, T]) + (b: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => a[i] + b[i], N)
-(a: NTuple[N, T]) - (b: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => a[i] - b[i], N)
--(a: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => -a[i], N)
+extend items(t: NTuple[T, N]) -> Array[T] = for x in t: x
+extend at(t: NTuple[T, N], i: Int) -> T = t[i]
+(a: NTuple[T, N]) + (b: NTuple[T, N]) -> NTuple[T, N] = ntuple(i => a[i] + b[i], N)
+(a: NTuple[T, N]) - (b: NTuple[T, N]) -> NTuple[T, N] = ntuple(i => a[i] - b[i], N)
+-(a: NTuple[T, N]) -> NTuple[T, N] = ntuple(i => -a[i], N)
+public join(a: NTuple[T, N], b: NTuple[T, M]) -> NTuple[T, N + M] = ntuple(i => if i < N: a[i] else: b[i - N], N + M)
 
 # ---- lists
-public open map(f, xs: Array[T]) = for x in xs: f(x)
 # the values for which good(x) is true, in order
 public open filter(good, xs: Array[T]) -> Array[T]:
     kept: Array[T] = []
@@ -647,7 +656,6 @@ public argmin(xs: Array[T]) -> Int:
     for i in eachindex(xs):
         if xs[i] < xs[best]: best = i
     best
-public reverse(xs: Array[T]) -> Array[T] = for i in eachindex(xs): xs[length(xs) - 1 - i]
 public join(xs: Array[T], ys: Array[T]) -> Array[T] = for i in 0..<length(xs) + length(ys): if i < length(xs): xs[i] else: ys[i - length(xs)]
 # from the position `from` up to, but not with, `to`
 public slice(xs: Array[T], from: Int, to: Int) -> Array[T]:
@@ -986,462 +994,355 @@ public removeat(xs: Array[T], at: Int) -> T:
     shorten(xs, length(xs) - 1)
     x
 
-# lists as vectors. Multiplying two of them has no single meaning, so say dot(a, b) or map((x, y) => x * y, a, b)
-(xs: Array[T]) + (ys: Array[T]) -> Array[T] = map((x, y) => x + y, xs, ys)
-(xs: Array[T]) - (ys: Array[T]) -> Array[T] = map((x, y) => x - y, xs, ys)
--(xs: Array[T]) -> Array[T] = for x in xs: -x
-(s: T) * (xs: Array[T]) -> Array[T] = for x in xs: s * x
-(xs: Array[T]) * (s: T) -> Array[T] = for x in xs: x * s
-(xs: Array[T]) / (s: T) = for x in xs: x / s
-public open map(f, xs: Array[A], ys: Array[B]):
-    check(length(xs) == length(ys), "these lists have different lengths")
-    zs = for i in 0..<length(xs): f(xs[i], ys[i])
-    return zs
-
-# ---- Grid: values laid out in any number of dimensions. [1 2; 3 4] makes one with 2 rows and 2 columns.
+# ---- arrays. Array[T, N] has N dimensions, and a list is an Array[T, 1], for which Array[T] is enough. [1 2; 3 4] is an Array[Int, 2].
 # How they are written, and the names of nearly everything here, come from Julia; only the counting starts at 0.
-# The first dimension lies next to each other in memory, as in Julia, Fortran and LAPACK: walk along it in the innermost loop.
-public type Grid[T]:
+# What is here is written once, for any number of dimensions. It asks an array for two things: size(a), a tuple with the length of each
+# dimension, and items(a), all its values as a list, where the first dimension lies together, as in Julia, Fortran and LAPACK.
+# So walk along the first dimension in the innermost loop. shaped(items(a), size(a)) is a again.
+type Array[T, N]:                               # what one of more than one dimension is made of. A list is known to the compiler
     data: Array[T]
-    shape: Array[Int]
-cells(shape: Array[Int]) -> Int = product(for n in shape: n)
-sameshape(a: Array[Int], b: Array[Int]) = check(a == b, "these grids have different shapes")
-# how far apart neighbours lie in each dimension
-strides(shape: Array[Int]) -> Array[Int]:
-    out = fill(1, length(shape))
-    for d in 1..<length(shape): out[d] = out[d - 1] * shape[d - 1]
-    out
-public grid(data: Array[T], shape: Array[Int]) -> Grid[T]:
-    check(all(n => n >= 0, shape), "a grid cannot have a negative size")
-    check(length(data) == cells(shape), "the number of values does not fit the shape")
-    Grid(data, shape)
-public grid(xs: Array[T]) -> Grid[T] = Grid(xs, [length(xs)])
-
-# ---- how large it is. size(g) is [rows, columns, ...], so (m, n) = size(g) takes it apart
-public size(g: Grid[T]) -> Array[Int] = g.shape
-public size(xs: Array[T]) -> Array[Int] = [length(xs)]
-public size(g: Grid[T], d: Int) -> Int:         # 1 in every dimension that it does not have
+    shape: NTuple[Int, N]
+public open size(x)                             # size(a) is (rows, columns, ...), so (m, n) = size(a) takes it apart
+extend size(xs: Array[T]) -> NTuple[Int, 1] = (length(xs),)
+extend size(a: Array[T, N]) -> NTuple[Int, N] = a.shape
+extend size(x) = (length(x),)                   # a range, a tuple, and whatever has items
+extend items(xs: Array[T]) -> Array[T] = xs
+extend items(a: Array[T, N]) -> Array[T] = a.data
+shaped(data: Array[T], shape: NTuple[Int, 1]) -> Array[T] = data
+shaped(data: Array[T], shape: NTuple[Int, N]) -> Array[T, N] = Array(data, shape)
+public size(x, d: Int) -> Int:                  # 1 in every dimension that it does not have
     check(d >= 0, "dimensions count from 0")
-    lengthat(g.shape, d)
-public size(xs: Array[T], d: Int) -> Int:
-    check(d >= 0, "dimensions count from 0")
-    if d == 0: length(xs) else: 1
-public ndims(g: Grid[T]) -> Int = length(g.shape)
-public ndims(xs: Array[T]) -> Int = 1
-public axes(g: Grid[T], d: Int) = 0..<size(g, d)
-public axes(xs: Array[T], d: Int) = 0..<size(xs, d)
-extend length(g: Grid[T]) = length(g.data)
-extend items(g: Grid[T]) = g.data
+    lengthat(size(x), d)
+public ndims(x) -> Int = length(size(x))
+public axes(x, d: Int) = 0..<size(x, d)
+extend at(a: Array[T, N], i) -> T = a[i]
+extend put(a: Array[T, N], i, value: T): a[i] = value
 
-# ---- making one
-filledgrid(value: T, shape: Array[Int]) -> Grid[T] = grid(fill(value, cells(shape)), shape)     # fill(value, shape) comes here
-public fill(value: T, m: Int, n: Int) -> Grid[T] = filledgrid(value, [m, n])
-public fill(value: T, m: Int, n: Int, k: Int) -> Grid[T] = filledgrid(value, [m, n, k])
-public zeros(n: Int) -> Array[Real] = fill(0.0, n)
-public zeros(m: Int, n: Int) -> Grid[Real] = filledgrid(0.0, [m, n])
-public zeros(m: Int, n: Int, k: Int) -> Grid[Real] = filledgrid(0.0, [m, n, k])
-public zeros(shape: Array[Int]) -> Grid[Real] = filledgrid(0.0, shape)
-public zeros(as: Type[T], n: Int) -> Array[T] = fill(T(0), n)
-public zeros(as: Type[T], m: Int, n: Int) -> Grid[T] = filledgrid(T(0), [m, n])
-public zeros(as: Type[T], m: Int, n: Int, k: Int) -> Grid[T] = filledgrid(T(0), [m, n, k])
-public zeros(as: Type[T], shape: Array[Int]) -> Grid[T] = filledgrid(T(0), shape)
-public ones(n: Int) -> Array[Real] = fill(1.0, n)
-public ones(m: Int, n: Int) -> Grid[Real] = filledgrid(1.0, [m, n])
-public ones(m: Int, n: Int, k: Int) -> Grid[Real] = filledgrid(1.0, [m, n, k])
-public ones(shape: Array[Int]) -> Grid[Real] = filledgrid(1.0, shape)
-public ones(as: Type[T], n: Int) -> Array[T] = fill(one(T(0)), n)
-public ones(as: Type[T], m: Int, n: Int) -> Grid[T] = filledgrid(one(T(0)), [m, n])
-public ones(as: Type[T], m: Int, n: Int, k: Int) -> Grid[T] = filledgrid(one(T(0)), [m, n, k])
-public ones(as: Type[T], shape: Array[Int]) -> Grid[T] = filledgrid(one(T(0)), shape)
-# build(2, 3, (i, j) => ...), and for any number of dimensions build([2, 3, 4], at => ...), where at[0], at[1] ... say where
-public build(rows: Int, columns: Int, f):
-    data = for j in 0..<columns, i in 0..<rows: f(i, j)
-    Grid(data, [rows, columns])
-public build(m: Int, n: Int, k: Int, f):
-    data = for c in 0..<k, b in 0..<n, a in 0..<m: f(a, b, c)
-    Grid(data, [m, n, k])
-public build(shape: Array[Int], f):
-    n = cells(shape)
-    at = fill(0, length(shape))
-    data = for k in 0..<n:
-        if k > 0: step(at, shape)
-        f(CartesianIndex(at))
-    Grid(data, shape)
-# the next position, with the first dimension going fastest
-step(at: Array[Int], shape: Array[Int]):
-    for d in 0..<length(shape):
-        at[d] += 1
-        if at[d] < shape[d]: return
-        at[d] = 0
+# ---- sizes. They are tuples, so how many dimensions there are is known while compiling, and working with them needs no memory
+cells(shape: NTuple[Int, N]) -> Int:            # how many values
+    var n = 1
+    for k in shape: n *= k
+    n
+lengthat(shape: NTuple[Int, N], d: Int) -> Int = if d < N: shape[d] else: 1
+beforedim(shape: NTuple[Int, N], d: Int) -> Int:            # how far apart neighbours in dimension d lie
+    var n = 1
+    for e in 0..<d: n *= shape[e]
+    n
+afterdim(shape: NTuple[Int, N], d: Int) -> Int:             # how often dimension d is there
+    var n = 1
+    for e in d + 1..<N: n *= shape[e]
+    n
+strides(shape: NTuple[Int, N]) -> NTuple[Int, N] = ntuple(d => beforedim(shape, d), N)
+withlength(shape: NTuple[Int, N], d: Int, n: Int) -> NTuple[Int, N] = ntuple(e => if e == d: n else: shape[e], N)
+without(shape: NTuple[Int, N], d: Int) -> NTuple[Int, N - 1] = ntuple(e => if e < d: shape[e] else: shape[e + 1], N - 1)
+widened(shape: NTuple[Int, N], ones: NTuple[Int, M]) -> NTuple[Int, M] = ntuple(d => lengthat(shape, d), M)
+raised(a: Array[T, N], ones: NTuple[Int, M]) -> Array[T, M] = shaped(items(a), widened(size(a), ones))        # with as many dimensions as there are ones
+sameshape(a: NTuple[Int, N], b: NTuple[Int, N]) = check(a == b, "these arrays have different sizes: {a} and {b}")
+hasdim(a, d: Int) = check(d >= 0 and d < ndims(a), "an array of {ndims(a)} dimensions has no dimension {d}; they count from 0")
+# the position number i, and the one after this one. The first dimension goes fastest
+positionof(shape: NTuple[Int, N], i: Int) -> NTuple[Int, N] = ntuple(d => div(i, beforedim(shape, d)) % shape[d], N)
+following(at: NTuple[Int, N], shape: NTuple[Int, N]) -> NTuple[Int, N] = ntuple(d => if not atend(at, shape, d): at[d] else if at[d] + 1 == shape[d]: 0 else: at[d] + 1, N)
+atend(at: NTuple[Int, N], shape: NTuple[Int, N], d: Int) -> Bool:       # are all dimensions before d at their last place?
+    for e in 0..<d: if at[e] + 1 < shape[e]: return false
+    true
+along(far: NTuple[Int, N], at: NTuple[Int, N]) -> Int:
+    var n = 0
+    for d in 0..<N: n += far[d] * at[d]
+    n
 
-# ---- one place. g[i, j] asks place(g, i, j) where in g.data that is, and g[i] counts through all values, column after column
-# a place in all dimensions at once: p = CartesianIndex([1, 2]), and then g[p] is g[1, 2]
-public type CartesianIndex:
-    data: Array[Int]
-place(p: CartesianIndex, d: Int) -> Int = d
-extend length(p: CartesianIndex) = length(p.data)
-extend items(p: CartesianIndex) = p.data
-(a: CartesianIndex) + (b: CartesianIndex) = CartesianIndex(a.data + b.data)
-(a: CartesianIndex) - (b: CartesianIndex) = CartesianIndex(a.data - b.data)
-public cartesianindices(g: Grid[T]) -> Array[CartesianIndex] = for i in 0..<length(g.data): positionof(g.shape, i)
-positionof(shape: Array[Int], i: Int) -> CartesianIndex:
-    far = strides(shape)
-    CartesianIndex(for d in eachindex(shape): div(i, far[d]) % shape[d])
-place(g: Grid[T], i: Int) -> Int:
-    check(i >= 0 and i < length(g.data), "this is outside the grid")
+# ---- making one. The size is a tuple, or whole numbers side by side: zeros((2, 3)) or zeros(2, 3)
+public fill(value: T, shape: NTuple[Int, N]) -> Array[T, N] = reshape(fill(value, cells(shape)), shape)
+public zeros(shape: NTuple[Int, N]) -> Array[Real, N] = fill(0.0, shape)
+public zeros(as: Type[T], shape: NTuple[Int, N]) -> Array[T, N] = fill(T(0), shape)
+public ones(shape: NTuple[Int, N]) -> Array[Real, N] = fill(1.0, shape)
+public ones(as: Type[T], shape: NTuple[Int, N]) -> Array[T, N] = fill(one(T(0)), shape)
+# build(2, 3, (i, j) => ...), and for any number of dimensions build((2, 3, 4, 5), at => ...), where at is a tuple
+public build(m: Int, n: Int, f) = shaped(for j in 0..<n, i in 0..<m: f(i, j), (m, n))
+public build(m: Int, n: Int, k: Int, f) = shaped(for c in 0..<k, b in 0..<n, a in 0..<m: f(a, b, c), (m, n, k))
+public build(shape: NTuple[Int, N], f):
+    var at = ntuple(d => 0, N)
+    values = for k in 0..<cells(shape):
+        if k > 0: at = following(at, shape)
+        f(at)
+    shaped(values, shape)
+
+# ---- one place. a[i, j] asks place(size(a), (i, j)) where in items(a) that is, and a[i] counts through all values, column after column
+# a place in all dimensions at once is a tuple: p = (1, 2), and then a[p] is a[1, 2]
+public cartesianindices(a: Array[T, N]) -> Array[NTuple[Int, N]] = for i in 0..<length(items(a)): positionof(size(a), i)
+place(n: Int, i: Int) -> Int:
+    check(i >= 0 and i < n, "this is outside the array")
     i
-place(g: Grid[T], i: Int, j: Int) -> Int:
-    check(length(g.shape) == 2, "this grid does not have 2 dimensions")
-    check(i >= 0 and i < g.shape[0] and j >= 0 and j < g.shape[1], "this is outside the grid")
-    i + j * g.shape[0]
-place(g: Grid[T], i: Int, j: Int, k: Int) -> Int:
-    check(length(g.shape) == 3, "this grid does not have 3 dimensions")
-    check(i >= 0 and i < g.shape[0] and j >= 0 and j < g.shape[1] and k >= 0 and k < g.shape[2], "this is outside the grid")
-    i + g.shape[0] * (j + g.shape[1] * k)
-place(g: Grid[T], i: Int, j: Int, k: Int, l: Int) -> Int = placeat(g.shape, [i, j, k, l])
-place(g: Grid[T], i: Int, j: Int, k: Int, l: Int, m: Int) -> Int = placeat(g.shape, [i, j, k, l, m])
-place(g: Grid[T], i: Int, j: Int, k: Int, l: Int, m: Int, n: Int) -> Int = placeat(g.shape, [i, j, k, l, m, n])
-place(g: Grid[T], p: CartesianIndex) -> Int = placeat(g.shape, p.data)
-placeat(shape: Array[Int], at: Array[Int]) -> Int:
-    check(length(at) == length(shape), "this position does not have as many parts as the grid has dimensions")
+place(shape: NTuple[Int, 2], at: NTuple[Int, 2]) -> Int:
+    check(at[0] >= 0 and at[0] < shape[0] and at[1] >= 0 and at[1] < shape[1], "this is outside the array")
+    at[0] + at[1] * shape[0]
+place(shape: NTuple[Int, 3], at: NTuple[Int, 3]) -> Int:
+    check(at[0] >= 0 and at[0] < shape[0] and at[1] >= 0 and at[1] < shape[1] and at[2] >= 0 and at[2] < shape[2], "this is outside the array")
+    at[0] + shape[0] * (at[1] + shape[1] * at[2])
+place(shape: NTuple[Int, N], at: NTuple[Int, N]) -> Int:
     var p = 0
     var far = 1
-    for d in eachindex(at):
-        check(at[d] >= 0 and at[d] < shape[d], "this is outside the grid")
+    for d in 0..<N:
+        check(at[d] >= 0 and at[d] < shape[d], "this is outside the array")
         p += at[d] * far
         far *= shape[d]
     p
 
-# ---- several places: g[0, ..], g[1..2, [0, 2]], xs[yes], and giving them new values. The compiler comes here: see lower/grids.c
-places(at, xs) -> Array[Int] = placesof(at, length(xs))
-places(at: Array[CartesianIndex], g: Grid[T]) -> Array[Int] = for p in at: place(g, p)
-placesin(at, g: Grid[T], d: Int) -> Array[Int] = placesof(at, size(g, d))
-placesof(i: Int, n: Int) -> Array[Int]:
-    check(i >= 0 and i < n, "this is outside the grid")
-    [i]
-placesof(r: Range[Int], n: Int) -> Array[Int]:
+# ---- several places: a[0, ..], a[1..2, [0, 2]], a[yes], and giving them new values. The compiler comes here: see lower/arrays.c
+# The places in one dimension of length n, or among all n values, as a list
+places(i: Int, n: Int) -> Array[Int] = [place(n, i)]
+places(r: Range[Int], n: Int) -> Array[Int]:
     if length(r) == 0: return []
-    check(min(r.first, r.last) >= 0 and max(r.first, r.last) < n, "a part of this range is outside the list or the grid")
+    check(min(r.first, r.last) >= 0 and max(r.first, r.last) < n, "a part of this range is outside the array")
     items(r)
-placesof(at: Array[Int], n: Int) -> Array[Int]:
-    for i in at: check(i >= 0 and i < n, "one of these places is outside the list or the grid")
-    at
-placesof(yes: Array[Bool], n: Int) -> Array[Int]:
-    check(length(yes) == n, "there has to be one true or false for every place")
-    findall(yes)
-placesof(yes: Grid[Bool], n: Int) -> Array[Int] = placesof(yes.data, n)
-# where in g.data everything lies that has one of the places at[d] in each dimension d
-wheres(g: Grid[T], at: Array[Array[Int]]) -> Array[Int]:
-    check(length(at) == length(g.shape), "there have to be as many places between the brackets as the grid has dimensions")
-    many = for p in at: length(p)
-    far = strides(g.shape)
-    lines = for k in 0..<linesof(many):
+places(at: Array[Int, N], n: Int) -> Array[Int]:
+    for i in items(at): check(i >= 0 and i < n, "one of these places is outside the array")
+    items(at)
+places(yes: Array[Bool, N], n: Int) -> Array[Int]:
+    check(length(items(yes)) == n, "there has to be one true or false for every place")
+    findall(items(yes))
+places(at: Array[NTuple[Int, N]], shape: NTuple[Int, N]) -> Array[Int] = for p in at: place(shape, p)
+# where everything lies that has one of the places at[d] in each dimension d. space: how long the dimensions are
+wheres(space: NTuple[Int, 1], at: NTuple[Array[Int], 1]) -> Array[Int] = at[0]
+wheres(space: NTuple[Int, N], at: NTuple[Array[Int], N]) -> Array[Int]:
+    many = ntuple(d => length(at[d]), N)
+    far = strides(space)
+    lines = for k in 0..<afterdim(many, 0):
         var left = k
         var start = 0
-        for d in 1..<length(at):
+        for d in 1..<N:
             start += at[d][left % many[d]] * far[d]
             left = div(left, many[d])
         start
     for start in lines, i in at[0]: start + i
-partshape(at: Array[Int]) -> Array[Int] = [length(at)]
-partshape(at: Array[Array[Int]], stay: Array[Int]) -> Array[Int] = for d in stay: length(at[d])
-part(g: Grid[T], at: Array[Array[Int]], stay: Array[Int]) -> Grid[T] = Grid(pick(g.data, wheres(g, at)), partshape(at, stay))
-pick(g: Grid[T], at: Array[Int]) -> Array[T] = pick(g.data, at)
-putvalues(xs: Array[T], at: Array[Int], new: Array[T]):
-    for i in eachindex(at): xs[at[i]] = new[i]
-putvalues(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Array[T]): putvalues(g.data, wheres(g, at), new)
-putpart(xs: Array[T], at: Array[Int], new: Array[T]):
-    check(length(at) == length(new), "there are {length(at)} places and {length(new)} new values")
-    putvalues(xs, at, new)
-putpart(xs: Array[T], at: Array[Int], new: Range[T]): putpart(xs, at, items(new))
-putpart(xs: Array[T], at: Array[Int], new: Grid[T]): putpart(xs, at, new.data)
-putpart(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Array[T]): putpart(g, at, stay, grid(new))
-putpart(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Range[T]): putpart(g, at, stay, grid(items(new)))
-putpart(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Grid[T]):
-    shape = partshape(at, stay)
-    check(filter(n => n != 1, shape) == filter(n => n != 1, new.shape), "these places have the shape {shape}, and the new values have {new.shape}")
-    putvalues(g, at, stay, new.data)
+part(xs: Array[T], space: NTuple[Int, N], at: NTuple[Array[Int], N], shape: NTuple[Int, M]) -> Array[T, M] = shaped(pick(xs, wheres(space, at)), shape)
+putvalues(xs: Array[T], space: NTuple[Int, N], at: NTuple[Array[Int], N], new: Array[T]):
+    there = wheres(space, at)
+    for i in eachindex(there): xs[there[i]] = new[i]
+putpart(xs: Array[T], space: NTuple[Int, N], at: NTuple[Array[Int], N], shape: NTuple[Int, M], new: Array[T, K]):
+    check(filter(n => n != 1, shape) == filter(n => n != 1, size(new)), "these places have the size {shape}, and the new values have {size(new)}")
+    putvalues(xs, space, at, items(new))
 putall(xs: Array[T], new: Array[T]):
     for i in eachindex(xs): xs[i] = new[i]
-putall(g: Grid[T], new: Array[T]): putall(g.data, new)
-# the values of x, used again where x has length 1, until they have this shape
-spreadover(x: T, shape: Array[Int]) -> Array[T] = fill(x, cells(shape))
-spreadover(xs: Array[T], shape: Array[Int]) -> Array[T] = spreadover(grid(xs), shape)
-spreadover(xs: Range[T], shape: Array[Int]) -> Array[T] = spreadover(grid(items(xs)), shape)
-spreadover(g: Grid[T], shape: Array[Int]) -> Array[T]:
-    if g.shape == shape: return g.data
-    check(all(d => lengthat(g.shape, d) == lengthat(shape, d) or lengthat(g.shape, d) == 1, 0..<max(length(shape), length(g.shape))), "values of the shape {g.shape} do not fit into {shape}")
+# the values of x, used again where x has length 1, until they have this size
+spreadover(x: T, shape: NTuple[Int, M]) -> Array[T] = fill(x, cells(shape))
+spreadover(xs: Range[T], shape: NTuple[Int, M]) -> Array[T] = spreadover(items(xs), shape)
+spreadover(a: Array[T, N], shape: NTuple[Int, M]) -> Array[T]:
+    from = size(a)
+    for d in 0..<max(N, M): check(lengthat(from, d) == lengthat(shape, d) or lengthat(from, d) == 1, "values of the size {from} do not fit into {shape}")
+    if length(items(a)) == cells(shape): return items(a)
     if cells(shape) == 0: return []
-    w = widthin(g.shape, shape)
-    for start in linesin(g.shape, shape), i in 0..<lengthat(shape, 0): g.data[start + i * w]
-# the same by name: slice(g, a, b) is g[a, b], where a and b are places, ranges or lists
-public slice(xs: Array[T], at: Array[Int]) -> Array[T] = pick(xs, placesof(at, length(xs)))
-public slice(xs: Array[T], yes: Array[Bool]) -> Array[T] = pick(xs, placesof(yes, length(xs)))
-public slice(g: Grid[T], a, b) = g[a, b]
-public slice(g: Grid[T], a, b, c) = g[a, b, c]
-public selectdim(g: Grid[T], d: Int, i: Int) -> Grid[T]:        # everything that has place i in dimension d
-    axis(g, d)
-    check(i >= 0 and i < g.shape[d], "this is outside the grid")
-    beforeit = cells(g.shape[0..<d])
-    afterit = cells(g.shape[d + 1..])
-    Grid(for b in 0..<afterit, a in 0..<beforeit: g.data[a + beforeit * (i + g.shape[d] * b)], without(g.shape, d))
-without(shape: Array[Int], d: Int) -> Array[Int] = join(shape[0..<d], shape[d + 1..])
-public eachrow(g: Grid[T]) -> Array[Array[T]] = for i in 0..<size(g, 0): g[i, ..]
-public eachcol(g: Grid[T]) -> Array[Array[T]] = for j in 0..<size(g, 1): g[.., j]
-public eachslice(g: Grid[T], dims: Int) -> Array[Grid[T]] = for i in 0..<size(g, dims): selectdim(g, dims, i)
+    w = widthin(from, shape)
+    for start in linesin(from, shape), i in 0..<shape[0]: items(a)[start + i * w]
+# the same by name: slice(a, i, j) is a[i, j], where i and j are places, ranges or lists
+public slice(xs: Array[T], at: Array[Int]) -> Array[T] = pick(xs, places(at, length(xs)))
+public slice(xs: Array[T], yes: Array[Bool]) -> Array[T] = pick(xs, places(yes, length(xs)))
+public slice(a: Array[T, 2], i, j) = a[i, j]
+public slice(a: Array[T, 3], i, j, k) = a[i, j, k]
+public selectdim(a: Array[T, N], d: Int, i: Int) -> Array[T, N - 1]:          # everything that has place i in dimension d
+    hasdim(a, d)
+    n = size(a, d)
+    check(i >= 0 and i < n, "this is outside the array")
+    near = beforedim(size(a), d)
+    shaped(for b in 0..<afterdim(size(a), d), k in 0..<near: items(a)[k + near * (i + n * b)], without(size(a), d))
+public eachslice(a: Array[T, N], dims: Int) -> Array[Array[T, N - 1]] = for i in 0..<size(a, dims): selectdim(a, dims, i)
+public eachrow(a: Array[T, 2]) -> Array[Array[T]] = eachslice(a, 0)
+public eachcol(a: Array[T, 2]) -> Array[Array[T]] = eachslice(a, 1)
 
-# ---- one value at a time
-extend map(f, g: Grid[T]):
-    data = for x in g.data: f(x)
-    Grid(data, g.shape)
-# both must have the same shape, or have 1 where the other has more: then the one is used again and again.
-# A grid with fewer dimensions is lined up with the first ones.
-extend map(f, a: Grid[A], b: Grid[B]):
-    shape = commonshape(a.shape, b.shape)
-    if a.shape == b.shape:
-        same = for i in 0..<length(a.data): f(a.data[i], b.data[i])
-        return Grid(same, shape)
-    sa = stretched(a.shape, shape)
-    sb = stretched(b.shape, shape)
-    at = fill(0, length(shape))
-    data = for k in 0..<cells(shape):
-        if k > 0: step(at, shape)
-        f(a.data[dot(sa, at)], b.data[dot(sb, at)])
-    Grid(data, shape)
-lengthat(shape: Array[Int], d: Int) = if d < length(shape): shape[d] else: 1
-commonshape(a: Array[Int], b: Array[Int]) -> Array[Int]:
-    n = max(length(a), length(b))
-    for d in 0..<n:
-        x = lengthat(a, d)
-        y = lengthat(b, d)
-        check(x == y or x == 1 or y == 1, "these grids have different shapes, and neither has length 1 there")
-        if x == 1: y else: x
-# For a .+ b and f.(xs), which the compiler makes loops of: see lower/broadcast.c. A line goes along the first dimension.
+# ---- one value at a time. For f.(a, b) and a .+ b the compiler makes loops of its own: see lower/broadcast.c
+public open map(f, a: Array[T, N]) = shaped(for x in items(a): f(x), size(a))
+public open map(f, a: Array[A, N], b: Array[B, N]):
+    sameshape(size(a), size(b))
+    xs = items(a)
+    ys = items(b)
+    shaped(for i in eachindex(xs): f(xs[i], ys[i]), size(a))
+commonshape(a: NTuple[Int, N], b: NTuple[Int, N]) -> NTuple[Int, N]:
+    for d in 0..<N: check(a[d] == b[d] or a[d] == 1 or b[d] == 1, "arrays of the sizes {a} and {b} do not go together: a dimension has to be equally long, or 1")
+    ntuple(d => if a[d] == 1: b[d] else: a[d], N)
 samelength(a: Int, b: Int): check(a == b, "these lists have different lengths: {a} and {b}")
-columnshape(n: Int) -> Array[Int] = [n]
-linesof(shape: Array[Int]) -> Int = product(for d in 1..<length(shape): shape[d])
-widthin(from: Array[Int], shape: Array[Int]) -> Int = if lengthat(from, 0) == 1: 0 else: 1
-linesin(from: Array[Int], shape: Array[Int]) -> Array[Int]:        # where each line of the result begins in this one
-    s = stretched(from, shape)
+# a line goes along the first dimension
+linesof(shape: NTuple[Int, N]) -> Int = afterdim(shape, 0)
+widthin(from: NTuple[Int, N], shape: NTuple[Int, M]) -> Int = if from[0] == 1: 0 else: 1
+linesin(from: NTuple[Int, N], shape: NTuple[Int, M]) -> Array[Int]:        # where each line of the result begins in this one
+    far = ntuple(d => if lengthat(from, d) == 1: 0 else: beforedim(from, d), M)
     for k in 0..<linesof(shape):
         var left = k
         var at = 0
-        for d in 1..<length(shape):
-            at += left % shape[d] * s[d]
+        for d in 1..<M:
+            at += left % shape[d] * far[d]
             left = div(left, shape[d])
         at
-stretched(from: Array[Int], shape: Array[Int]) -> Array[Int]:
-    s = strides(from)
-    for d in 0..<length(shape): if lengthat(from, d) == 1: 0 else: s[d]
-extend filter(good, g: Grid[T]) -> Array[T] = filter(good, g.data)
-extend fold(f, g: Grid[T], start) = fold(f, g.data, start)
-extend sum(g: Grid[T]) = sum(g.data)
-extend product(g: Grid[T]) = product(g.data)
-extend min(g: Grid[T]) = min(g.data)
-extend max(g: Grid[T]) = max(g.data)
-public any(good, g: Grid[T]) -> Bool = any(good, g.data)
-public all(good, g: Grid[T]) -> Bool = all(good, g.data)
-public count(good, g: Grid[T]) -> Int = count(good, g.data)
 public count(yes: Array[Bool]) -> Int = count(y => y, yes)          # count(xs .> 3)
-public count(yes: Grid[Bool]) -> Int = count(yes.data)
-public contains(g: Grid[T], x: T) -> Bool = contains(g.data, x)
-# where something holds: findall(xs .> 3), findall(x => x > 3, xs). For a grid, every place is a CartesianIndex
-public findall(yes: Array[Bool]) -> Array[Int] = filter(i => yes[i], positions(yes))
-public findall(good, xs: Array[T]) -> Array[Int] = filter(i => good(xs[i]), positions(xs))
-public findall(yes: Grid[Bool]) -> Array[CartesianIndex] = for i in findall(yes.data): positionof(yes.shape, i)
-public findall(good, g: Grid[T]) -> Array[CartesianIndex] = for i in findall(good, g.data): positionof(g.shape, i)
-public argmax(g: Grid[T]) -> CartesianIndex = positionof(g.shape, argmax(g.data))
-public argmin(g: Grid[T]) -> CartesianIndex = positionof(g.shape, argmin(g.data))
-positions(xs: Array[T]) -> Array[Int] = for i in eachindex(xs): i
+# where something holds: findall(a .> 3), findall(x => x > 3, a). In a list a place is a number, and otherwise a tuple
+public findall(yes: Array[Bool]) -> Array[Int] = filter(i => yes[i], eachindex(yes))
+public findall(yes: Array[Bool, N]) -> Array[NTuple[Int, N]] = for i in findall(items(yes)): positionof(size(yes), i)
+public findall(good, a: Array[T, N]) = findall(map(x => good(x), a))
+public argmax(a: Array[T, N]) -> NTuple[Int, N] = positionof(size(a), argmax(items(a)))
+public argmin(a: Array[T, N]) -> NTuple[Int, N] = positionof(size(a), argmin(items(a)))
 
-(a: Grid[T]) + (b: Grid[T]) -> Grid[T]:
-    sameshape(a.shape, b.shape)
-    Grid(a.data + b.data, a.shape)
-(a: Grid[T]) - (b: Grid[T]) -> Grid[T]:
-    sameshape(a.shape, b.shape)
-    Grid(a.data - b.data, a.shape)
--(a: Grid[T]) -> Grid[T] = Grid(-a.data, a.shape)
-(s: T) * (a: Grid[T]) -> Grid[T] = Grid(s * a.data, a.shape)
-(a: Grid[T]) * (s: T) -> Grid[T] = Grid(a.data * s, a.shape)
-(a: Grid[T]) / (s: T) = Grid(a.data / s, a.shape)
+# as vectors. Multiplying two lists has no single meaning, so say dot(a, b) or a .* b
+(a: Array[T, N]) + (b: Array[T, N]) -> Array[T, N] = map((x, y) => x + y, a, b)
+(a: Array[T, N]) - (b: Array[T, N]) -> Array[T, N] = map((x, y) => x - y, a, b)
+-(a: Array[T, N]) -> Array[T, N] = map(x => -x, a)
+(s: T) * (a: Array[T, N]) -> Array[T, N] = map(x => s * x, a)
+(a: Array[T, N]) * (s: T) -> Array[T, N] = map(x => x * s, a)
+(a: Array[T, N]) / (s: T) = map(x => x / s, a)
 
 # ---- products of matrices, for any numbers that can be multiplied and added
-(a: Grid[A]) * (b: Grid[B]):
-    check(length(a.shape) == 2 and length(b.shape) == 2, "* multiplies grids of 2 dimensions; for others, say contract")
-    n = a.shape[0]
-    m = a.shape[1]
-    p = b.shape[1]
-    check(b.shape[0] == m, "the first grid needs as many columns as the second has rows")
-    check(m > 0 and length(b.data) > 0 and n > 0, "this product has nothing to add up")
-    x = a.data
-    y = b.data
+(a: Array[A, 2]) * (b: Array[B, 2]):
+    (n, m) = size(a)
+    (r, p) = size(b)
+    check(r == m, "the first matrix needs as many columns as the second has rows, and here they have {m} and {r}")
+    check(m > 0 and p > 0 and n > 0, "this product has nothing to add up")
+    x = items(a)
+    y = items(b)
     out = fill(x[0] * y[0], n * p)
     for j in 0..<p:
         for i in 0..<n: out[i + j * n] = x[i] * y[j * m]
         for k in 1..<m: addscaled(out, j * n, x, k * n, y[k + j * m], n)
-    Grid(out, [n, p])
+    shaped(out, (n, p))
 # to[a + i] += from[b + i] * s, for i up to n. The inside of every matrix product
 addscaled(to: Array[T], a: Int, from: Array[S], b: Int, s, n: Int):
     for i in 0..<n: to[a + i] = to[a + i] + from[b + i] * s
-(a: Grid[A]) * (v: Array[B]):                   # a list counts as a column
-    product = a * Grid(v, [length(v), 1])
-    product.data
-(v: Array[A]) * (b: Grid[B]) = Grid(v, [length(v), 1]) * b
+(a: Array[A, 2]) * (v: Array[B]) = items(a * reshape(v, (length(v), 1)))      # a list counts as a column
+(v: Array[A]) * (b: Array[B, 2]) = reshape(v, (length(v), 1)) * b
 public outer(a: Array[A], b: Array[B]) = build(length(a), length(b), (i, j) => a[i] * b[j])
 # Adds up over the dimensions named in `overa` and `overb`, in pairs. What is left of a comes first, then what is left of b.
-public contract(a: Grid[A], b: Grid[B], overa: Array[Int], overb: Array[Int]):
-    check(length(overa) == length(overb), "name as many dimensions of the one as of the other")
-    left = filter(d => not contains(overa, d), positions(a.shape))
-    right = filter(d => not contains(overb, d), positions(b.shape))
-    shared = pick(a.shape, overa)
-    check(shared == pick(b.shape, overb), "the dimensions that are added up have different lengths")
-    keepa = pick(a.shape, left)
-    keepb = pick(b.shape, right)
-    x = reshape(permutedims(a, join(left, overa)), [cells(keepa), cells(shared)])
-    y = reshape(permutedims(b, join(overb, right)), [cells(shared), cells(keepb)])
+public contract(a: Array[A, N], b: Array[B, M], overa: NTuple[Int, K], overb: NTuple[Int, K]):
+    left = others(size(a), overa)
+    right = others(size(b), overb)
+    shared = ntuple(i => size(a, overa[i]), K)
+    check(shared == ntuple(i => size(b, overb[i]), K), "the dimensions that are added up have different lengths")
+    keepa = ntuple(i => size(a, left[i]), N - K)
+    keepb = ntuple(i => size(b, right[i]), M - K)
+    x = reshape(permutedims(a, join(left, overa)), (cells(keepa), cells(shared)))
+    y = reshape(permutedims(b, join(overb, right)), (cells(shared), cells(keepb)))
     reshape(x * y, join(keepa, keepb))
+others(shape: NTuple[Int, N], over: NTuple[Int, K]) -> NTuple[Int, N - K]:            # the dimensions that are not named
+    left = filter(d => not contains(over, d), 0..<N)
+    check(length(left) == N - K, "name each dimension once, counted from 0")
+    ntuple(i => left[i], N - K)
 
 # ---- the same values in another shape or order
-axis(g: Grid[T], d: Int) = check(d >= 0 and d < length(g.shape), "the grid does not have that dimension")
-public vec(g: Grid[T]) -> Array[T] = g.data                          # all values as a list, column after column
-public reshape(g: Grid[T], shape: Array[Int]) -> Grid[T] = grid(g.data, shape)
-public reshape(g: Grid[T], m: Int, n: Int) -> Grid[T] = grid(g.data, [m, n])
-public reshape(g: Grid[T], m: Int, n: Int, k: Int) -> Grid[T] = grid(g.data, [m, n, k])
-public reshape(xs: Array[T], shape: Array[Int]) -> Grid[T] = grid(xs, shape)
-public reshape(xs: Array[T], m: Int, n: Int) -> Grid[T] = grid(xs, [m, n])
-public reshape(r: Range[T], m: Int, n: Int) -> Grid[T] = grid(items(r), [m, n])
-public reshape(r: Range[T], shape: Array[Int]) -> Grid[T] = grid(items(r), shape)
-public reshape(xs: Array[T], m: Int, n: Int, k: Int) -> Grid[T] = grid(xs, [m, n, k])
-public dropdims(g: Grid[T], dims: Int) -> Grid[T]:                  # without a dimension of length 1
-    axis(g, dims)
-    check(g.shape[dims] == 1, "only a dimension of length 1 can be dropped")
-    Grid(g.data, without(g.shape, dims))
-# permutedims(g, [2, 0, 1]): dimension 2 comes first, then 0, then 1
-public permutedims(g: Grid[T], order: Array[Int]) -> Grid[T]:
-    check(sort(order) == positions(g.shape), "name every dimension once")
-    if order == positions(g.shape): return g
-    shape = pick(g.shape, order)
-    s = pick(strides(g.shape), order)
-    at = fill(0, length(shape))
-    data = for k in 0..<length(g.data):
-        if k > 0: step(at, shape)
-        g.data[dot(s, at)]
-    Grid(data, shape)
-public transpose(g: Grid[T]) -> Grid[T]:
-    check(length(g.shape) == 2, "transpose needs 2 dimensions; for others, say permutedims")
-    n = g.shape[0]
-    m = g.shape[1]
-    Grid(for i in 0..<n, j in 0..<m: g.data[i + j * n], [m, n])
-public transpose(xs: Array[T]) -> Grid[T] = Grid(xs, [1, length(xs)])
-# a' is adjoint(a): rows become columns, and complex numbers are conjugated. A list becomes a grid with one row
+public vec(a: Array[T, N]) -> Array[T] = items(a)                          # all values as a list, column after column
+public reshape(a: Array[T, M], shape: NTuple[Int, N]) -> Array[T, N]:
+    for n in shape: check(n >= 0, "an array cannot have a negative size")
+    check(length(items(a)) == cells(shape), "{length(items(a))} values do not fill an array of the size {shape}")
+    shaped(items(a), shape)
+public dropdims(a: Array[T, N], dims: Int) -> Array[T, N - 1]:            # without a dimension of length 1
+    hasdim(a, dims)
+    check(size(a, dims) == 1, "only a dimension of length 1 can be dropped")
+    shaped(items(a), without(size(a), dims))
+# permutedims(a, (2, 0, 1)): dimension 2 comes first, then 0, then 1
+public permutedims(a: Array[T, N], order: NTuple[Int, N]) -> Array[T, N]:
+    check(all(d => d in order, 0..<N), "name every dimension once")
+    if order == ntuple(d => d, N): return a
+    far = ntuple(d => beforedim(size(a), order[d]), N)
+    build(ntuple(d => size(a, order[d]), N), at => items(a)[along(far, at)])
+public transpose(a: Array[T, 2]) -> Array[T, 2]:
+    (n, m) = size(a)
+    xs = items(a)
+    shaped(for i in 0..<n, j in 0..<m: xs[i + j * n], (m, n))
+public transpose(xs: Array[T]) -> Array[T, 2] = reshape(xs, (1, length(xs)))
+# a' is adjoint(a): rows become columns, and complex numbers are conjugated. A list becomes one row
 public open adjoint(x) = conjugate(x)
-extend adjoint(g: Grid[T]) -> Grid[T] = map(x => adjoint(x), transpose(g))
-extend adjoint(xs: Array[T]) -> Grid[T] = Grid(for x in xs: adjoint(x), [1, length(xs)])
-public reverse(g: Grid[T]) -> Grid[T] = Grid(reverse(g.data), g.shape)
-public reverse(g: Grid[T], dims: Int) -> Grid[T] = moved(g, dims, (k, n) => n - 1 - k)
+extend adjoint(a: Array[T, 2]) -> Array[T, 2] = map(x => adjoint(x), transpose(a))
+extend adjoint(xs: Array[T]) -> Array[T, 2] = map(x => adjoint(x), transpose(xs))
+public reverse(a: Array[T, N]) -> Array[T, N]:
+    xs = items(a)
+    shaped(for i in eachindex(xs): xs[length(xs) - 1 - i], size(a))
+public reverse(a: Array[T, N], dims: Int) -> Array[T, N] = moved(a, dims, (k, n) => n - 1 - k)
 # moves everything `by` places on; what falls off the end comes back at the start
-public circshift(xs: Array[T], by: Int) -> Array[T] = for i in eachindex(xs): xs[(i - by) % length(xs)]
-public circshift(g: Grid[T], by: Int, dims: Int) -> Grid[T] = moved(g, dims, (k, n) => (k - by) % n)
-public circshift(g: Grid[T], by: Array[Int]) -> Grid[T]:
-    check(length(by) <= length(g.shape), "this says more often how far than the grid has dimensions")
-    var out = g
-    for d in eachindex(by): out = circshift(out, by[d], dims: d)
+public circshift(xs: Array[T], by: Int) -> Array[T] = circshift(xs, by, 0)
+public circshift(a: Array[T, N], by: Int, dims: Int) -> Array[T, N] = moved(a, dims, (k, n) => (k - by) % n)
+public circshift(a: Array[T, N], by: NTuple[Int, K]) -> Array[T, N]:
+    var out = a
+    for d in 0..<K: out = circshift(out, by[d], dims: d)
     out
-moved(g: Grid[T], d: Int, from) -> Grid[T]:     # place k in dimension d gets what was at from(k, how many there are)
-    axis(g, d)
-    n = g.shape[d]
-    a = cells(g.shape[0..<d])
-    b = cells(g.shape[d + 1..])
-    Grid(for j in 0..<b, k in 0..<n, i in 0..<a: g.data[i + a * (from(k, n) + n * j)], g.shape)
-public rotl90(g: Grid[T]) -> Grid[T] = reverse(transpose(g), dims: 0)       # a quarter turn to the left
-public rotr90(g: Grid[T]) -> Grid[T] = reverse(transpose(g), dims: 1)
-public rot180(g: Grid[T]) -> Grid[T] = reverse(g)
+moved(a: Array[T, N], d: Int, from) -> Array[T, N]:     # place k in dimension d gets what was at from(k, how many there are)
+    hasdim(a, d)
+    n = size(a, d)
+    near = beforedim(size(a), d)
+    xs = items(a)
+    shaped(for j in 0..<afterdim(size(a), d), k in 0..<n, i in 0..<near: xs[i + near * (from(k, n) + n * j)], size(a))
+public rotl90(a: Array[T, 2]) -> Array[T, 2] = reverse(transpose(a), dims: 0)       # a quarter turn to the left
+public rotr90(a: Array[T, 2]) -> Array[T, 2] = reverse(transpose(a), dims: 1)
+public rot180(a: Array[T, 2]) -> Array[T, 2] = reverse(a)
 
 # ---- several become one. [a; b] and [a b] come here too
-joined(parts: Array[Array[T]]) -> Array[T] = for p in parts, x in p: x
-# side by side in dimension d. A part with fewer dimensions has length 1 in the others
-catall(parts: Array[Grid[T]], d: Int) -> Grid[T]:
-    check(d >= 0, "dimensions count from 0")
-    n = max(d + 1, max(for p in parts: length(p.shape)))
-    for p in parts:
-        for k in 0..<n: check(k == d or lengthat(p.shape, k) == lengthat(parts[0].shape, k), "parts of the shapes {parts[0].shape} and {p.shape} do not fit next to each other in dimension {d}")
-    shape = for k in 0..<n: if k == d: sum(for p in parts: lengthat(p.shape, d)) else: lengthat(parts[0].shape, k)
-    width = cells(shape[0..<d])
-    lines = cells(shape[d + 1..])
-    Grid(for j in 0..<lines, p in parts, i in 0..<width * lengthat(p.shape, d): p.data[i + j * width * lengthat(p.shape, d)], shape)
-public cat(parts: Array[Grid[T]], dims: Int) -> Grid[T]:
+catall(parts: Array[Array[T, N]], d: Int) -> Array[T, N]:         # side by side in dimension d
+    like = size(parts[0])
+    for p in parts: check(withlength(size(p), d, 1) == withlength(like, d, 1), "parts of the sizes {like} and {size(p)} do not fit next to each other in dimension {d}")
+    shape = withlength(like, d, sum(for p in parts: size(p, d)))
+    near = beforedim(shape, d)
+    shaped(for j in 0..<afterdim(shape, d), p in parts, i in 0..<near * size(p, d): items(p)[i + j * near * size(p, d)], shape)
+public cat(parts: Array[Array[T, N]], dims: Int) -> Array[T, N]:
     check(length(parts) > 0, "there is nothing to put together")
+    check(dims >= 0 and dims < N, "these have {N} dimensions, and dimension {dims} is none of them; stack puts arrays into a new one")
     catall(parts, dims)
-public cat(a: Grid[T], b: Grid[T], dims: Int) -> Grid[T] = catall([a, b], dims)
+public cat(a: Array[T, N], b: Array[T, N], dims: Int) -> Array[T, N] = cat([a, b], dims)
 public vcat(a, b) = [a; b]
 public hcat(a, b) = [a b]
-public stack(parts: Array[Array[T]]) -> Grid[T] = stack(for p in parts: grid(p))          # each list is a column
-public stack(parts: Array[Grid[T]]) -> Grid[T]:             # each grid is a page: there is one dimension more, at the end
+public stack(parts: Array[Array[T, N]]) -> Array[T, N + 1]:       # one dimension more, at the end: lists become columns, and matrices pages
     check(length(parts) > 0, "there is nothing to put together")
-    for p in parts: check(p.shape == parts[0].shape, "these have different shapes: {parts[0].shape} and {p.shape}")
-    Grid(joined(for p in parts: p.data), join(parts[0].shape, [length(parts)]))
-# the same again and again
+    for p in parts: sameshape(size(parts[0]), size(p))
+    shaped(for p in parts, x in items(p): x, join(size(parts[0]), (length(parts),)))
+# the same again and again: repeat(a, 2, 3) is two below each other and three side by side
 public repeat(xs: Array[T], times: Int) -> Array[T] = for _ in 0..<times, x in xs: x
-public repeat(xs: Array[T], m: Int, n: Int) -> Grid[T] = repeat(Grid(xs, [length(xs), 1]), [m, n])
-public repeat(g: Grid[T], m: Int, n: Int) -> Grid[T] = repeat(g, [m, n])
-public repeat(g: Grid[T], times: Array[Int]) -> Grid[T]:
-    check(length(times) == length(g.shape), "say how often for every dimension")
-    build(map((n, k) => n * k, g.shape, times), at => g[CartesianIndex(map((i, n) => i % n, at.data, g.shape))])
+public repeat(a: Array[T, N], times: NTuple[Int, M]) -> Array[T, M]:
+    check(M >= N, "say how often for every dimension")
+    from = widened(size(a), times)
+    far = strides(from)
+    build(ntuple(d => from[d] * times[d], M), at => items(a)[along(far, ntuple(d => at[d] % from[d], M))])
 
-# ---- along one dimension. sum(g, dims: 0) has the sum of every column, and keeps that dimension, with length 1
-# reduced(f, g, d): f gets every line along dimension d as a list, and gives one value
-reduced(f, g: Grid[T], d: Int):
-    axis(g, d)
-    n = g.shape[d]
-    a = cells(g.shape[0..<d])
-    b = cells(g.shape[d + 1..])
-    data = for j in 0..<b, i in 0..<a: f(for k in 0..<n: g.data[i + a * (k + n * j)])
-    Grid(data, for k in eachindex(g.shape): if k == d: 1 else: g.shape[k])
-# mapslices(sort, g, dims: 1): f gets every line along that dimension, and gives a list or one value; all must be equally long
-public mapslices(f, g: Grid[T], dims: Int):
-    axis(g, dims)
-    n = g.shape[dims]
-    a = cells(g.shape[0..<dims])
-    b = cells(g.shape[dims + 1..])
-    check(a * b > 0, "this grid has no lines")
-    firstline = aslist(f(for k in 0..<n: g.data[k * a]))
+# ---- along one dimension. sum(a, dims: 0) has the sum of every column, and keeps that dimension, with length 1
+# mapslices(sort, a, dims: 1): f gets every line along that dimension as a list, and gives a list or one value; all must be equally long
+public mapslices(f, a: Array[T, N], dims: Int):
+    hasdim(a, dims)
+    n = size(a, dims)
+    near = beforedim(size(a), dims)
+    far = afterdim(size(a), dims)
+    xs = items(a)
+    check(near * far > 0, "this array has no lines")
+    firstline = aslist(f(for k in 0..<n: xs[k * near]))
     m = length(firstline)
-    shape = for d in eachindex(g.shape): if d == dims: m else: g.shape[d]
-    if m == 0: return Grid(firstline, shape)
-    out = fill(firstline[0], a * m * b)
-    for i in 0..<a:
-        for j in 0..<b:
-            line = aslist(f(for k in 0..<n: g.data[i + a * (k + n * j)]))
+    shape = withlength(size(a), dims, m)
+    if m == 0: return shaped(firstline, shape)
+    out = fill(firstline[0], near * m * far)
+    for j in 0..<far:
+        for i in 0..<near:
+            line = aslist(f(for k in 0..<n: xs[i + near * (k + n * j)]))
             check(length(line) == m, "every line must become equally long")
-            for k in 0..<m: out[i + a * (k + m * j)] = line[k]
-    Grid(out, shape)
+            for k in 0..<m: out[i + near * (k + m * j)] = line[k]
+    shaped(out, shape)
 aslist(x: T) -> Array[T] = [x]
 aslist(xs: Array[T]) -> Array[T] = xs
-extend sum(g: Grid[T], dims: Int) = reduced(xs => sum(xs), g, dims)
-extend product(g: Grid[T], dims: Int) = reduced(xs => product(xs), g, dims)
-extend max(g: Grid[T], dims: Int) = reduced(xs => max(xs), g, dims)
-extend min(g: Grid[T], dims: Int) = reduced(xs => min(xs), g, dims)
-extend sum(g: Grid[T], dims: Array[Int]) -> Grid[T]:
-    var out = g
+reduced(f, a: Array[T, N], d: Int):             # the same where f gives one value, also if there are no lines
+    hasdim(a, d)
+    n = size(a, d)
+    near = beforedim(size(a), d)
+    xs = items(a)
+    shaped(for j in 0..<afterdim(size(a), d), i in 0..<near: f(for k in 0..<n: xs[i + near * (k + n * j)]), withlength(size(a), d, 1))
+extend sum(a: Array[T, N], dims: Int) = reduced(xs => sum(xs), a, dims)
+extend product(a: Array[T, N], dims: Int) = reduced(xs => product(xs), a, dims)
+extend max(a: Array[T, N], dims: Int) = reduced(xs => max(xs), a, dims)
+extend min(a: Array[T, N], dims: Int) = reduced(xs => min(xs), a, dims)
+extend sum(a: Array[T, N], dims: NTuple[Int, K]) -> Array[T, N]:
+    var out = a
     for d in dims: out = sum(out, dims: d)
     out
-public count(yes: Grid[Bool], dims: Int) -> Grid[Int] = reduced(xs => count(xs), yes, dims)
-public cumsum(g: Grid[T], dims: Int) = mapslices(xs => cumsum(xs), g, dims)
-public cumprod(g: Grid[T], dims: Int) = mapslices(xs => cumprod(xs), g, dims)
-public diff(g: Grid[T], dims: Int) -> Grid[T] = mapslices(xs => diff(xs), g, dims)
-public open sort(g: Grid[T], dims: Int) -> Grid[T] = mapslices(xs => sort(xs), g, dims)
+public count(yes: Array[Bool, N], dims: Int) -> Array[Int, N] = reduced(xs => count(xs), yes, dims)
+public cumsum(a: Array[T, N], dims: Int) = mapslices(xs => cumsum(xs), a, dims)
+public cumprod(a: Array[T, N], dims: Int) = mapslices(xs => cumprod(xs), a, dims)
+public diff(a: Array[T, N], dims: Int) -> Array[T, N] = mapslices(xs => diff(xs), a, dims)
+public open sort(a: Array[T, N], dims: Int) -> Array[T, N] = mapslices(xs => sort(xs), a, dims)
 
 # printed as it is written: a row on each line, and the numbers below each other
-extend show(g: Grid[T]):
-    if length(g.shape) < 2:
-        write("grid({g.data}{if length(g.shape) == 0: ", []" else: ""})")
+extend show(a: Array[T, N]):
+    if length(items(a)) == 0:
+        write("an empty array of size {size(a)}")
         return
-    if length(g.data) == 0:
-        write("an empty grid of size {g.shape}")
-        return
-    texts = for x in g.data: inlist(x)
-    m = g.shape[0]
-    n = g.shape[1]
+    texts = for x in items(a): inlist(x)
+    (m, n) = (size(a, 0), size(a, 1))
     page = m * n
     far = if any(t => contains(t, " "), texts): 2 else: 1     # values with a space in them stand further apart
     wide = for j in 0..<n: max(for k in 0..<div(length(texts), page), i in 0..<m: length(texts[i + m * j + page * k]))
@@ -1451,8 +1352,8 @@ extend show(g: Grid[T]):
             var left = k
             var d = 2
             write(";;;")
-            while left % g.shape[d] == 0:
-                left = div(left, g.shape[d])
+            while left % size(a, d) == 0:
+                left = div(left, size(a, d))
                 d += 1
                 write(";")
             write("\n ")
@@ -1462,7 +1363,7 @@ extend show(g: Grid[T]):
                 t = texts[i + m * j + page * k]
                 write(repeat(" ", wide[j] - length(t) + (if j > 0: far else: 0)))
                 write(t)
-    if g.shape[last] == 1: write(repeat(";", length(g.shape)))
+    if size(a)[last] == 1: write(repeat(";", N))
     write("]")
 inlist(x: T) -> Text:                           # as it looks in a list: text has quotes there, if it needs them
     t = "{[x]}"

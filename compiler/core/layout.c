@@ -5,7 +5,7 @@
            length: u32 where bigendian          the high byte first, on every machine; littleendian is the other way.
                                                  On the type, it holds for every number in it
            crc: u32 where at(8)                  8 bytes from the start
-           name: Array[u8, 16]                   16 letters inside the struct
+           name: NTuple[u8, 16]                  16 letters inside the struct
        type Block where bytes(64), aligned(16)   the size of the whole, and what its address is a multiple of
 
    Without any of this, the layout is what the C compiler for that machine would choose. */
@@ -21,10 +21,9 @@ Layout *core_asked(Arena *a, Type *t) {
     size_t n = (size_t)(t->nfield > 0 ? t->nfield : 0) + 1;
     Layout *k = t->layout = arena_get(a, sizeof *k);
     k->want = arena_get(a, n * sizeof(int));
-    k->count = arena_get(a, n * sizeof(int));
     k->order = arena_get(a, n);
     k->at = arena_get(a, n * sizeof(int));
-    for (size_t i = 0; i < n; i++) k->want[i] = k->count[i] = -1;
+    for (size_t i = 0; i < n; i++) k->want[i] = -1;
     return k;
 }
 /* type Clong where bytes(clong): value: i64. The number is as wide as C has it there */
@@ -47,10 +46,10 @@ static bool fits_in(Arena *a, const Type *t, int *size, int *align, const char *
         *align = k->align;
     } else {
         *wrong = t->mutable ? "is mutable, so it is shared and only Lily knows where it is; a plain type can go to C"
-                 : is_text(t) ? "is Text, which has no fixed size; use Array[u8, 16] for letters inside the struct, or "
+                 : is_text(t) ? "is Text, which has no fixed size; use NTuple[u8, 16] for letters inside the struct, or "
                                 "Address for a pointer to them"
                  : t->kind == T_ARRAY
-                     ? "is a list, so say how many go inside, as in Array[i32, 4], or use Address for a pointer to them"
+                     ? "is a list, which can have any length; NTuple[i32, 4] has 4 inside the struct, and Address is a pointer to them"
                      : "is nothing that C could have in a struct";
         return false;
     }
@@ -74,19 +73,11 @@ const Layout *core_layout(Arena *a, Type *t) {
         const Type *w = t->ftype[i];
         int size = 0, align = 1;
         const char *wrong = NULL;
-        bool list = is_list(w) && k->count[i] >= 0;
-        if (!fits_in(a, list ? w->elem : w, &size, &align, &wrong)) {
+        if (!fits_in(a, w, &size, &align, &wrong)) {
             k->wrong = strstr(wrong, "the field") == wrong
                            ? wrong
                            : arena_fmt(a, "the field '%s' of %s %s", t->field[i], t->name, wrong);
             return k;
-        }
-        if (list) {
-            if (size && k->count[i] > MOST_BYTES_IN_C / size) {
-                k->wrong = arena_fmt(a, "the field '%s' of %s is too large", t->field[i], t->name);
-                return k;
-            }
-            size *= k->count[i];
         }
         if (k->pack && align > k->pack) align = k->pack;
         int at = (end + align - 1) / align * align;

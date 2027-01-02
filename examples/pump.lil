@@ -9,20 +9,20 @@ proven pump(level: i32, wason: Bool, faults: i32) -> (on: Bool)
     else if level < 2000: true
     else: wason
 
-proven countfaults(readings: Array[i32, n]) -> (faults: i32)
-    where 0 <= faults <= n:
+proven countfaults(readings: Array[i32]) -> (faults: i32)
+    where 0 <= faults <= length(readings):
     var bad: i32 = 0
-    for i in 0..<n where 0 <= bad <= i:
+    for i in 0..<length(readings) where 0 <= bad <= i:
         if readings[i] < 0 or readings[i] > 10_000: bad += 1
     bad
 
-proven averagelevel(readings: Array[i32, n]) -> (level: i32)
-    where 0 < n <= 1000
-    where for all i in 0..<n: 0 <= readings[i] <= 10_000
+proven averagelevel(readings: Array[i32]) -> (level: i32)
+    where 0 < length(readings) <= 1000
+    where for all i in 0..<length(readings): 0 <= readings[i] <= 10_000
     where 0 <= level <= 10_000:
     var sum: i32 = 0
-    for i in 0..<n where 0 <= sum <= 10_000 * i:
+    for i in 0..<length(readings) where 0 <= sum <= 10_000 * i:
         sum += readings[i]
-    div(sum, n)
+    div(sum, length(readings))
 
 print(pump(1500, false, 0), pump(9500, true, 0), pump(5000, true, 3))

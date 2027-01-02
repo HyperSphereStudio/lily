@@ -3,8 +3,8 @@
 #include "../../core/module.h"
 #include <string.h>
 
-/* How a struct lies in C, for the bridges: a line for the type, and one for each field: how many it holds, how many bytes lie unused
-   in front of it, and where it is. core/layout.c works that out. */
+/* How a struct lies in C, for the bridges: a line for the type, and one for each field: how many it holds and of what, if it is
+   an NTuple, which is an array inside the struct in C, how many bytes lie unused in front of it, and where it is. core/layout.c works that out. */
 static void show_layout(Core *m, Buf *b, const Type *k) {
     int size, align, end = 0;
     const char *wrong;
@@ -13,15 +13,18 @@ static void show_layout(Core *m, Buf *b, const Type *k) {
     bool narrow = core_narrow(k);
     for (int j = 0; j < k->nfield && !narrow; j++) {
         const Type *w = k->ftype[j];
-        bool list = is_list(w);
+        bool row = w->tuple;
+        for (int i = 1; i < w->nfield && row; i++) row = w->ftype[i] == w->ftype[0];
         int each, a, gap = l->want[j] >= 0 ? l->at[j] - end : 0;
-        core_in_c(m->ly->arena, list ? w->elem : w, &each, &a, &wrong);
+        core_in_c(m->ly->arena, w, &each, &a, &wrong);
         if (gap > 0) { /* only what C would not leave free by itself */
             if (l->pack && a > l->pack) a = l->pack;
             if ((end + a - 1) / a * a == l->at[j]) gap = 0;
         }
-        buf_fmt(b, "field %s.%s %d %d %d\n", k->name, k->field[j], list ? l->count[j] : -1, gap, l->at[j]);
-        end = l->at[j] + each * (list ? l->count[j] : 1);
+        buf_fmt(b, "field %s.%s %d %d %d ", k->name, k->field[j], row ? w->nfield : -1, gap, l->at[j]);
+        core_print_type(b, row ? w->ftype[0] : w);
+        buf_fmt(b, "\n");
+        end = l->at[j] + each;
     }
     bool longer = l->bytes && !narrow && (end + align - 1) / align * align < size;
     buf_fmt(b, "layout %s %d %d %d %s %d\n", k->name, l->pack, l->asked_align, longer ? size - end : 0,

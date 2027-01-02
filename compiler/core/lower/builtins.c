@@ -303,16 +303,16 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         *out = ntuple(l, n, args);
         return true;
     }
-    if (is_same(s, "fill") && k == 2) { /* fill(0, 100) is a list, and fill(0, [3, 4]) a grid */
+    if (is_same(s, "fill") && k == 2) { /* fill(0, 100) is a list, and fill(0, (3, 4)) has two dimensions */
         const Node *many = args->kid[1];
-        Type *wanted = is_list(want) ? want->elem : want && in_base(l, want, "Grid") ? want->ftype[0]->elem : NULL;
+        Type *wanted = is_list(want) ? want->elem : in_base(l, want, "Array") ? want->ftype[0]->elem : NULL;
         Atom v = expr(l, a0, wanted);
         v = wanted && !v.type ? coerce(l, a0, v, wanted) : settle(l, a0, v, NULL);
         Atom c = expr(l, many, NULL);
-        if (is_list(c.type)) {
+        if (is_tuple(c.type)) {
             Atom both[2] = {v, c};
             l->via = l->g->base;
-            *out = call(l, n, "filledgrid", both, NULL, 2, want, true);
+            *out = call(l, n, "fill", both, NULL, 2, want, true);
             return true;
         }
         if (c.kind == A_INT ? c.i < 0 || (l->fn->proven && (c.i < 1 || c.i > 1 << 20)) : l->fn->proven)

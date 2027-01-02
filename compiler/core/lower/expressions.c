@@ -124,7 +124,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         }
         Atom xs = expr(l, n->kid[0], NULL);
         sure(l, n->kid[0], xs);
-        if (in_base(l, xs.type, "Grid") && !l->fn->proven) return grid_index(l, n, xs, want);
+        if (in_base(l, xs.type, "Array")) return array_index(l, n, xs, want);
         if (is_tuple(xs.type)) return tuple_index(l, n, xs);
         if (n->kid[1]->n == 1 && is_range(n->kid[1]->kid[0], NULL)) return part_of(l, n, xs, want);
         Atom got;
@@ -139,7 +139,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         }
         if (is_text(xs.type)) array(l, n->kid[0]);
         if (!is_list(xs.type)) AT(l, n, "'%s' is not a list, and only a list works here", show(l, n->kid[0]));
-        if (n->kid[1]->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
+        right_many(l, n, xs.type, n->kid[1]->n);
         Atom i = index_atom(l, n->kid[1]->kid[0], xs);
         if (i.type != INT && i.type->kind != T_I32) { /* xs[r], where r = 0..<3, and xs[[2, 0]] */
             Atom v[2] = {xs, i};
@@ -199,8 +199,8 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
             if (!like && v[i].type && (is_list(v[i].type) || v[i].type->kind == T_STRUCT) && !v[i].type->calls)
                 like = v[i].type;
         }
-        if (want && in_base(l, want, "Grid"))
-            AT(l, n, "a grid goes here, and this is a list; the rows of a grid are written like this: [1 2; 3 4]");
+        if (in_base(l, want, "Array"))
+            AT(l, n, "%s goes here, which has %d dimensions, and this is a list, which has one; rows are written like this: [1 2; 3 4]", type_text(l, want), dims_in(l, want));
         return gather(l, n, (const Node *const *)xs->kid, v, xs->n, t);
     }
     case N_GRID: return grid_value(l, n, want);

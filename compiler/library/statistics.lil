@@ -1,4 +1,4 @@
-# Statistics of lists. For one direction of a grid, say mean(g, dims: 0), or mapslices(median, g, dims: 0).
+# Statistics of lists. For one dimension of an array, say mean(a, dims: 0), or mapslices(median, a, dims: 0).
 public open mean(xs: Array[T]) -> T:
     check(length(xs) > 0, "the mean of no values is not defined")
     scaled(sum(xs), 1.0 / Real(length(xs)))
@@ -12,8 +12,7 @@ public open mean(xs: Array[Real]) -> Real:
     first = sum(xs) / n
     if not isfinite(first): return first
     first + sum(for x in xs: x - first) / n
-public open mean(g: Grid[T]) = mean(g.data)
-public open mean(g: Grid[T], dims: Int) = mapslices(xs => mean(xs), g, dims)
+public open mean(a: Array[T, N], dims: Int) = mapslices(xs => mean(xs), a, dims)
 public weightedmean(xs: Array[Real], weights: Array[Real]) = dot(xs, weights) / sum(weights)
 # divides by n - 1, as for a sample. Julia and MATLAB do the same
 public open variance(xs: Array[Real]) -> Real:
@@ -41,8 +40,8 @@ public covariance(xs: Array[Real], ys: Array[Real]) -> Real:
     sum(for (x, y) in zip(xs, ys): (x - a) * (y - b)) / Real(length(xs) - 1)
 public correlation(xs: Array[Real], ys: Array[Real]) = covariance(xs, ys) / (std(xs) * std(ys))
 # every row is one observation, every column one quantity
-public covariance(g: Grid[Real]) -> Grid[Real] = build(g.shape[1], g.shape[1], (i, j) => covariance(g[.., i], g[.., j]))
-public correlation(g: Grid[Real]) -> Grid[Real] = build(g.shape[1], g.shape[1], (i, j) => correlation(g[.., i], g[.., j]))
+public covariance(a: Array[Real, 2]) -> Array[Real, 2] = build(size(a, 1), size(a, 1), (i, j) => covariance(a[.., i], a[.., j]))
+public correlation(a: Array[Real, 2]) -> Array[Real, 2] = build(size(a, 1), size(a, 1), (i, j) => correlation(a[.., i], a[.., j]))
 # the k-th average power of the distance from the mean
 public moment(xs: Array[Real], k: Int) -> Real:
     m = mean(xs)

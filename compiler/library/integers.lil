@@ -102,7 +102,7 @@ public digits(n: Int, base: Int) -> Array[Int]:
         left = div(left, base)
     reverse(found)
 
-# Numbers modulo m. With a prime m they form a field, so solve, inverse and determinant work on grids of them.
+# Numbers modulo m. With a prime m they form a field, so solve, inverse and determinant work on matrices of them.
 public type Mod:
     value: Int
     m: Int

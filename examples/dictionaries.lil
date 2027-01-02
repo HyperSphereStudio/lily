@@ -74,10 +74,10 @@ memo(f: A -> B, xs: Array[A]) -> Array[B]:
         if not (x in seen): seen[x] = f(x)
         seen[x]
 print(memo(x => x * x, [1, 2, 1]), memo(t => length(t) > 1, ["a", "bb"]))
-gridof: Dict[Text, Grid[Real]] = Dict()
-gridof["a"] = [1 2; 3 4]
-gridof["a"][0, 1] = 9.0
-print(gridof)
+matrixof: Dict[Text, Array[Real, 2]] = Dict()
+matrixof["a"] = [1 2; 3 4]
+matrixof["a"][0, 1] = 9.0
+print(matrixof)
 n: Dict[i8, f32] = Dict()
 n[3] = 1.5
 n[3] *= 2

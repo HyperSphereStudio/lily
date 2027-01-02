@@ -19,7 +19,7 @@
 #         kind: u8
 #         length: u32 where bigendian          the high byte first, as in most files and network messages
 #         crc: u32 where at(8)                  exactly 8 bytes from the start
-#         name: Array[u8, 16]                   char name[16]
+#         name: NTuple[u8, 16]                  char name[16]
 #     type Block where bytes(64), aligned(16)   the size of the whole, and what its address is a multiple of
 #
 # print(layout(Header)) shows all of it. sizeof(Header), alignof(Header) and offsetof(Header.crc) give one number.
@@ -65,11 +65,11 @@ extend write(x: T, to: Address): write(bytes(x), to)
 public memory(n: Int) -> Address = c.calloc(u64(max(n, 1)), 1)           # filled with zeros; give it back with free
 public free(a: Address) -> nothing = c.free(a)
 
-# a text inside a struct: char name[16] with a zero at its end, and back
-public withzero(t: Text, room: Int) -> Array[u8]:
+# a text inside a struct, with a zero at its end, and back: withzero(NTuple[u8, 16], "zoe") for char name[16]
+public withzero(as: Type[NTuple[u8, N]], t: Text) -> NTuple[u8, N]:
     raw = bytes(t)
-    check(length(raw) < room, "'{t}' needs {length(raw) + 1} bytes with the zero at its end, and there is room for {room}")
-    for i in 0..<room: if i < length(raw): raw[i] else: u8(0)
+    check(length(raw) < N, "'{t}' needs {length(raw) + 1} bytes with the zero at its end, and there is room for {N}")
+    ntuple(i => if i < length(raw): raw[i] else: u8(0), N)
 # what is no UTF-8 in it shows as the letter U+FFFD
 public untilzero(raw: Array[u8]) -> Text = Text.words(raw[0..<(find(b => b == 0, raw) catch length(raw))])
 

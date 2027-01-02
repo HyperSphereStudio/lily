@@ -140,7 +140,7 @@ static void way_to(L *l, const Node *n, Where *w) {
            is_text(t) ? "'%s' is text, and its letters cannot be changed one by one; build a new one instead"
                         : "'%s' is not a list, and only a list works here",
            show(l, n->kid[0]));
-    if (args->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
+    right_many(l, n, t, args->n);
     Atom i = index_atom(l, args->kid[0], says_last(args->kid[0]) ? value_at(l, n, w) : of(w->v));
     if (i.type != INT && i.type->kind != T_I32) AT(l, args->kid[0], "one place gets a new value at a time; for several, write for i in %s: ...", show(l, args->kid[0]));
     go_element(l, n, w, i, false);
@@ -203,7 +203,7 @@ static bool put_in(L *l, const Node *n, const Node *t, const char *op, const Nod
     Type *w = expr(l, t->kid[0], NULL).type; /* only its type is wanted */
     l->out = now;
     now->n = before;
-    if (!w || w->kind != T_STRUCT || !w->home) return false;
+    if (!w || w->kind != T_STRUCT || !w->home || in_base(l, w, "Array")) return false;
     bool takes = false, asks = false; /* asks: for a var */
     const Space *home = NULL;
     for (Def *d = defs_of(l->g, "put"); d && !takes; d = d->next) {
@@ -310,11 +310,6 @@ static void assign(L *l, const Node *n) {
     }
     if (l->dead) return;
     a = coerce(l, e, a, w.type);
-    if (t->kind == N_FIELD && w.n && w.path[w.n - 1] >= 0) { /* name: Array[u8, 4] keeps its 4 */
-        const Type *in = w.v->type;
-        for (int i = 0; i + 1 < w.n; i++) in = w.path[i] < 0 ? in->elem : in->ftype[w.path[i]];
-        if (fixed_length(l, in, w.path[w.n - 1]) >= 0) right_length(l, n, in, w.path[w.n - 1], a);
-    }
     change(l, n, t, &w, a);
 }
 static void declare(L *l, const Node *n) {
@@ -337,13 +332,6 @@ static void declare(L *l, const Node *n) {
     Atom a = expr(l, v, t);
     if (l->dead) return;
     define(l, n, s, coerce(l, v, a, t), var);
-    if (is_list(t) && n->kid[2]->kind == N_INDEX && n->kid[2]->kid[1]->n == 2 &&
-        n->kid[2]->kid[1]->kid[1]->kind == N_NUM) {
-        Atom want = number(l, n->kid[2]->kid[1]->kid[1]);
-        const Instr *x = l->out->at[l->out->n - 1];
-        if ((x->op == O_LIST ? x->narg : x->op == O_FILL ? x->arg[0].i : want.i) != want.i)
-            AT(l, n, "'%s' must have %s values", s, want.text);
-    }
 }
 static void while_loop(L *l, const Node *n) {
     Bind *env = l->env;

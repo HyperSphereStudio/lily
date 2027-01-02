@@ -96,15 +96,7 @@ void c_store(const Trip *trip, const Type *t, const Cell *c, unsigned char *to, 
     for (int i = 0; i < t->nfield; i++) {
         const Type *w = t->ftype[i];
         int its = k->order[i] ? k->order[i] : order;
-        if (is_list(w)) {
-            if (run_thing(c)->n != k->count[i])
-                run_stop_in(trip->r, trip->f, "%s:%d: '%s' of %s has %lld values, and its place in C holds exactly %d",
-                            trip->f->file, trip->line, t->field[i], t->name, (long long)run_thing(c)->n, k->count[i]);
-            int each = c_size(keep, w->elem);
-            Cell room[MOST_TIGHT];
-            for (int j = 0; j < k->count[i]; j++)
-                c_store(trip, w->elem, run_look(w->elem, c, j, room), to + k->at[i] + j * each, its);
-        } else c_store(trip, w, c, to + k->at[i], its);
+        c_store(trip, w, c, to + k->at[i], its);
         c += run_cells(w);
     }
 }
@@ -126,7 +118,6 @@ void c_replace(const Trip *trip, const Type *t, const unsigned char *from, Cell 
     run_replace(trip->r, t, now, c);
     trip->r->top = mark;
 }
-/* The lists in it are made here. */
 void c_load(const Trip *trip, const Type *t, const unsigned char *from, Cell *c, int order) {
     if (!order) order = ly_target->high_first ? HIGH_FIRST : LOW_FIRST;
     Arena *keep = trip->r->m->ly->arena;
@@ -143,11 +134,7 @@ void c_load(const Trip *trip, const Type *t, const unsigned char *from, Cell *c,
     for (int i = 0; i < t->nfield; i++) {
         const Type *w = t->ftype[i];
         int its = k->order[i] ? k->order[i] : order;
-        if (is_list(w)) {
-            c->p = (Cell *)(void *)run_new_list(trip->r, w, k->count[i]);
-            int each = c_size(keep, w->elem);
-            for (int j = 0; j < k->count[i]; j++) c_load_nth(trip, w->elem, from + k->at[i] + j * each, c, j, its, true);
-        } else c_load(trip, w, from + k->at[i], c, its);
+        c_load(trip, w, from + k->at[i], c, its);
         c += run_cells(w);
     }
 }
@@ -192,12 +179,7 @@ void c_from_bytes(Frame *f, const Instr *x, const Cell *c, Cell *out) {
 int c_parts(Arena *a, const Type *t, int at, CPart *part, int n, int most) {
     if (t->kind == T_STRUCT && !core_narrow(t)) {
         const Layout *k = core_layout(a, (Type *)t);
-        for (int i = 0; i < t->nfield && n <= most; i++) {
-            const Type *w = t->ftype[i];
-            int many = is_list(w) ? k->count[i] : 1, each = c_size(a, one_of(w));
-            for (int j = 0; j < many && n <= most; j++)
-                n = c_parts(a, one_of(w), at + k->at[i] + j * each, part, n, most);
-        }
+        for (int i = 0; i < t->nfield && n <= most; i++) n = c_parts(a, t->ftype[i], at + k->at[i], part, n, most);
         return n;
     }
     if (n < most) part[n] = (CPart){at, c_size(a, t), is_float(t)};

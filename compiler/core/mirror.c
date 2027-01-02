@@ -46,7 +46,7 @@ static const Field Type_fields[] = {ENUM(Type, kind, TypeKind), ONE(Type, name),
 static const Field Value_fields[] = {ONE(Value, name), ONE(Value, type), ONE(Value, id), ONE(Value, var), ONE(Value, element), ONE(Value, lent), END};
 static const Field Atom_fields[] = {ENUM(Atom, kind, AtomKind), ONE(Atom, type), ONE(Atom, v), ONE(Atom, i), ONE(Atom, big), ONE(Atom, f), ONE(Atom, b), ONE(Atom, text), END};
 static const Field Data_fields[] = {ONE(Data, type), ONE(Data, i), ONE(Data, f), ONE(Data, text), ONE(Data, n), ONE(Data, which), END};
-static const Field Param_fields[] = {ONE(Param, v), ONE(Param, size), ONE(Param, fixed), END};
+static const Field Param_fields[] = {ONE(Param, v), END};
 static const Field Step_fields[] = {MANY(Step, path, npath), END};
 static const Field Instr_fields[] = {ENUM(Instr, kind, InstrKind), ENUM(Instr, op, Op), ONE(Instr, line), ONE(Instr, out), ONE(Instr, type), MANY(Instr, arg, narg), MANY(Instr, path, npath),
     ONE(Instr, callee), ONE(Instr, yes), ONE(Instr, no), SOME(Instr, arm, narm), SOME(Instr, bind, narm), ONE(Instr, to), ONE(Instr, slot), ONE(Instr, data), MANY(Instr, where, nwhere), ONE(Instr, text), END};

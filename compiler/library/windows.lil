@@ -22,9 +22,9 @@ public type FindData:                           # WIN32_FIND_DATAW
     written: FileTime
     sizehigh: u32
     sizelow: u32
-    reserved: Array[u32, 2]
-    name: Array[u16, 260]
-    shortname: Array[u16, 14]
+    reserved: NTuple[u32, 2]
+    name: NTuple[u16, 260]
+    shortname: NTuple[u16, 14]
 public type SystemInfo:                         # SYSTEM_INFO
     kind: u16
     reserved: u16
@@ -56,7 +56,7 @@ public type StartupInfo:                        # STARTUPINFOW
     reserved: Address
     desktop: Address
     title: Address
-    place: Array[u32, 7]
+    place: NTuple[u32, 7]
     flags: u32
     show: u16
     more: u16
@@ -76,7 +76,7 @@ public type ScreenInfo:                         # CONSOLE_SCREEN_BUFFER_INFO
     size: Coordinates
     cursor: Coordinates
     attributes: u16
-    window: Array[i16, 4]                       # left, top, right, bottom
+    window: NTuple[i16, 4]                      # left, top, right, bottom
     largest: Coordinates
 public type InputRecord:                        # INPUT_RECORD, as it is for a key
     kind: u16

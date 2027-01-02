@@ -335,11 +335,7 @@ void core_show_types(Core *m, Buf *t) {
                 continue;
             }
             buf_fmt(t, "    %s: ", k->field[j]);
-            if (k->layout && k->layout->count[j] >= 0) { /* Array[u8, 16] */
-                buf_fmt(t, "Array[");
-                core_print_type(t, k->ftype[j]->elem);
-                buf_fmt(t, ", %d]", k->layout->count[j]);
-            } else core_print_type(t, k->ftype[j]);
+            core_print_type(t, k->ftype[j]);
             core_layout_words(t, k, j);
             buf_fmt(t, "\n");
         }

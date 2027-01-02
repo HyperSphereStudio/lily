@@ -240,7 +240,7 @@ static bool says(const Node *n, const char *which) {
     return false;
 }
 static bool says_last(const Node *n) { return says(n, "last") || says(n, "first"); }
-/* The name stays until the caller puts l->env back. which: the how-manieth of `many` places this is, for a grid */
+/* The name stays until the caller puts l->env back. which: the how-manieth of `many` places this is */
 static void say_last(L *l, const Node *n, Atom xs, int which, int many) {
     const Bind *b = find(l->env, "first");
     if (says(n, "first") && (!b || b->ours)) {
@@ -258,7 +258,7 @@ static void say_last(L *l, const Node *n, Atom xs, int which, int many) {
         return;
     }
     if (is_list(xs.type)) z = size_of(l, n, xs);
-    else if (many == 1 && in_base(l, xs.type, "Grid")) z = size_of(l, n, get(l, n, xs, field_of(xs.type, "data")));
+    else if (in_base(l, xs.type, "Array")) z = many == 1 ? size_of(l, n, cells_of(l, n, xs)) : get(l, n, shape_of(l, n, xs), which);
     else if (shape >= 0 && is_list(xs.type->ftype[shape]) && (many > 1 || field_of(xs.type, "data") >= 0))
         z = op2(l, n, O_LOAD, NULL, INT, get(l, n, xs, shape), coerce(l, n, whole(l, which), INT));
     else {

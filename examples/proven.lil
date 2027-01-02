@@ -22,42 +22,42 @@ proven addsaturating(a: i32, b: i32) -> (out: i32)
     i32(wide)
 
 # where the key belongs in a sorted table
-proven position(xs: Array[i32, n], key: i32) -> (at: i32)
-    where for all i, j in 0..<n: i > j or xs[i] <= xs[j]
-    where 0 <= at <= n
+proven position(xs: Array[i32], key: i32) -> (at: i32)
+    where for all i, j in 0..<length(xs): i > j or xs[i] <= xs[j]
+    where 0 <= at <= length(xs)
     where for all i in 0..<at: xs[i] < key
-    where for all i in at..<n: key <= xs[i]:
+    where for all i in at..<length(xs): key <= xs[i]:
     var low: i32 = 0
-    var high: i32 = n
+    var high: i32 = length(xs)
     while low < high
-        where 0 <= low <= high <= n
+        where 0 <= low <= high <= length(xs)
         where for all i in 0..<low: xs[i] < key
-        where for all i in high..<n: key <= xs[i]
+        where for all i in high..<length(xs): key <= xs[i]
         where shrinks(high - low):
         mid: i32 = low + div(high - low, 2)
         if xs[mid] < key: low = mid + 1
         else: high = mid
     low
 
-proven sumbytes(xs: Array[u8, n]) -> (total: u32)
-    where n <= 4096
+proven sumbytes(xs: Array[u8]) -> (total: u32)
+    where length(xs) <= 4096
     where total <= 1_044_480:
     var sum: u32 = 0
-    for i in 0..<n where sum <= 255 * i:
+    for i in 0..<length(xs) where sum <= 255 * i:
         sum += u32(xs[i])
     sum
 
-proven average(xs: Array[u8, n]) -> (mean: u32)
-    where 0 < n <= 4096
+proven average(xs: Array[u8]) -> (mean: u32)
+    where 0 < length(xs) <= 4096
     where mean <= 255:
     sum: u32 = sumbytes(xs)
-    answer: u32 = div(sum, u32(n))
+    answer: u32 = div(sum, u32(length(xs)))
     if answer > 255: 255
     else: answer
 
-proven fill(xs: var Array[i32, n], value: i32) -> (done: Bool)
-    where for all i in 0..<n: xs[i] == value or not done:
-    for i in 0..<n where for all k in 0..<i: xs[k] == value:
+proven fill(xs: var Array[i32], value: i32) -> (done: Bool)
+    where for all i in 0..<length(xs): xs[i] == value or not done:
+    for i in 0..<length(xs) where for all k in 0..<i: xs[k] == value:
         xs[i] = value
     true
 

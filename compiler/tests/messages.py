@@ -47,7 +47,7 @@ bad = [
     ("print(1.5 % 2)", 1, "whole numbers"),
     ("match 3:\n    k: print(k)\n    4: print(4)", 3, "nothing gets this far"),
     ("print(99999999999999999999)", 1, "larger than any whole number"),
-    ("a: Array[f64, 3] = [1, 2]", 1, "must have 3 values"),
+    ("a: NTuple[f64, 3] = (1, 2)", 1, "NTuple[f64, 3]"),
     # if try, and calls without parentheses
     ('n = 4\nif try read(Int, "3", var n): print(n)', 2, "'n' already has a value"),
     ('if not try read(Int, "3", var n): print(1)', 1, "works right after if or while"),

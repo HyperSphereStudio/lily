@@ -102,6 +102,54 @@ static bool match(L *l, Def *d, const Atom *v, const char **label, int n, int *o
     }
     return true;
 }
+/* f(xs: Array[T]) says more than f(xs: Array[T, N]): how many parameters leave a number open? */
+static int open_counts(L *l, const Def *d) {
+    int k = 0;
+    for (int i = 0; i < d->nparam; i++) {
+        bool var;
+        const Node *p = pattern(d->params->kid[i], &var);
+        if (p && p->kind == N_INDEX)
+            for (int j = 1; j < p->kid[1]->n; j++) k += p->kid[1]->kid[j]->kind == N_NAME && is_counting_place(l, p, j);
+    }
+    return k;
+}
+/* zeros(2, 3) is zeros((2, 3)): whole numbers side by side fill the place of an NTuple[Int, N], if nothing else fits. Which place is it? */
+static int gathering(const Def *d) {
+    for (int i = 0; i < d->nparam; i++) {
+        bool var;
+        const Node *p = pattern(d->params->kid[i], &var);
+        if (p && is_ntuple(p) && p->kid[1]->n == 2 && is_name(p->kid[1]->kid[0], "Int") && p->kid[1]->kid[1]->kind == N_NAME) return i;
+    }
+    return -1;
+}
+static bool gathered(L *l, const Node *at, const char *s, const Space *home, const Atom *v, const char **label, int n, Type *want, Atom *out) {
+    for (const Def *d = defs_of(l->g, s); d; d = d->next) {
+        if (!among(l->g, home, d) || d->nparam > n || d->node->kid[4]->kind == N_NONE) continue;
+        const int from = gathering(d), many = n - d->nparam + 1;
+        bool fit = from >= 0;
+        for (int i = from; fit && i < from + many; i++) fit = (v[i].type ? v[i].type == INT : v[i].kind == A_INT) && !(label && label[i]);
+        if (!fit) continue;
+        Block *now = l->out;
+        const int before = now->n;
+        Atom *w = arena_get(l->ly->arena, ((size_t)n + 1) * sizeof *w), *in = arena_get(l->ly->arena, (size_t)many * sizeof *in);
+        const char **say = arena_get(l->ly->arena, ((size_t)n + 1) * sizeof *say);
+        memcpy(in, v + from, (size_t)many * sizeof *in);
+        for (int i = 0; i < d->nparam; i++) {
+            const int k = i <= from ? i : i + many - 1;
+            w[i] = i == from ? tuple_of(l, at, in, many) : v[k];
+            say[i] = label ? label[k] : NULL;
+        }
+        for (int lists = 0; lists < 2; lists++) { /* reshape(0..<6, 2, 3): the range may have to become a list as well */
+            if (lists && !as_lists(l, at, s, home, w, d->nparam, w)) break;
+            l->via = home;
+            *out = call(l, at, s, w, say, d->nparam, want, false);
+            if (out->kind == A_VALUE || out->type || l->dead) return true;
+        }
+        l->out = now;
+        now->n = before;
+    }
+    return false;
+}
 static bool rounding(const Node *w) {
     return w->kind == N_FIELD && is_name(w->kid[0], "rounding") && is_same(w->kid[1]->text, "allowed");
 }
@@ -275,7 +323,7 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
             lacking = d;
             continue;
         }
-        sc[n] += d->sure;
+        sc[n] = 64 * (sc[n] + d->sure) - open_counts(l, d);
         if (nfit < 16) fit_at[nfit++] = d;
         bool up = !best, down = false;
         for (int i = 0; best && i < n; i++) {
@@ -378,10 +426,17 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
                 (op || takes_as_many(l->g, home, s, n)) && defines_for_one(l, s, home, op, n, k, v[k].type))
                 return call_each(l, at, s, home, v, label, n, k, want);
         if (!op) {
+            Atom r;
+            if (gathered(l, at, s, home, v, label, n, want, &r)) return r;
             Atom *w = arena_get(a, z * sizeof *w);
             if (as_lists(l, at, s, home, v, n, w)) {
+                Block *now = l->out;
+                const int before = now->n;
                 l->via = home;
-                return call(l, at, s, w, label, n, want, true);
+                r = call(l, at, s, w, label, n, want, false);
+                if (r.kind == A_VALUE || r.type || l->dead) return r;
+                l->out = now;
+                now->n = before;
             }
         }
         if (lacking) AT(l, at, "'%s' needs %s, and nothing claims that", s, missing);
@@ -459,12 +514,7 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
         Space *here = enter(l->g, best->from);
         for (int k = 0; k < n; k++) {
             const Node *p = best->params->kid[k];
-            bool var;
-            const Node *t = pattern(p, &var);
             bind_atom(l, param_name(l, p), arg[k]);
-            if (t && t->kind == N_INDEX && t->kid[1]->n == 2 && t->kid[1]->kid[1]->kind == N_NAME) {
-                bind_atom(l, str(t->kid[1]->kid[1]), op1(l, at, O_SIZE, &ly_type[T_I32], &ly_type[T_I32], arg[k]));
-            }
         }
         requirements(l, best->node->kid[3], f->result, f->name);
         l->env = was;

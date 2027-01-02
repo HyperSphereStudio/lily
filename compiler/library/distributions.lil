@@ -114,15 +114,15 @@ extend variance(d: Binomial) = Real(d.n) * d.p * (1.0 - d.p)
 extend variance(d: Poisson) = d.rate
 
 # one random value
-public open draw(dice: Array[u64, 4], d: Normal) = normal(dice, d.mean, d.std)
-public open draw(dice: Array[u64, 4], d: Uniform) = uniform(dice, d.low, d.high)
-public open draw(dice: Array[u64, 4], d: Exponential) = exponential(dice, d.rate)
-public open draw(dice: Array[u64, 4], d: Gamma) = d.scale * gamma(dice, d.shape)
-public open draw(dice: Array[u64, 4], d: ChiSquared) = 2.0 * gamma(dice, 0.5 * d.freedom)
-public open draw(dice: Array[u64, 4], d: StudentT) = normal(dice) / sqrt(draw(dice, ChiSquared(d.freedom)) / d.freedom)
-public open draw(dice: Array[u64, 4], d: Poisson) = poisson(dice, d.rate)
-public open draw(dice: Array[u64, 4], d: Binomial) -> Int = sum(for i in 0..<d.n: if uniform(dice) < d.p: 1 else: 0)
-public open draw(dice: Array[u64, 4], d: Beta) -> Real:
+public open draw(dice: Array[u64], d: Normal) = normal(dice, d.mean, d.std)
+public open draw(dice: Array[u64], d: Uniform) = uniform(dice, d.low, d.high)
+public open draw(dice: Array[u64], d: Exponential) = exponential(dice, d.rate)
+public open draw(dice: Array[u64], d: Gamma) = d.scale * gamma(dice, d.shape)
+public open draw(dice: Array[u64], d: ChiSquared) = 2.0 * gamma(dice, 0.5 * d.freedom)
+public open draw(dice: Array[u64], d: StudentT) = normal(dice) / sqrt(draw(dice, ChiSquared(d.freedom)) / d.freedom)
+public open draw(dice: Array[u64], d: Poisson) = poisson(dice, d.rate)
+public open draw(dice: Array[u64], d: Binomial) -> Int = sum(for i in 0..<d.n: if uniform(dice) < d.p: 1 else: 0)
+public open draw(dice: Array[u64], d: Beta) -> Real:
     x = gamma(dice, d.a)
     x / (x + gamma(dice, d.b))
 

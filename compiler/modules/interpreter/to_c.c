@@ -29,7 +29,7 @@ typedef struct Way {
 } Way;
 /* type Window: handle: u64 goes over as the number in it, and so does a type such as Clong */
 static const Type *number_in(const Type *t) {
-    while (t->kind == T_STRUCT && t->nfield == 1) t = t->ftype[0];
+    while (t->kind == T_STRUCT && t->nfield == 1 && !t->ftype[0]->tuple) t = t->ftype[0];
     return t;
 }
 static Crossing crossing(Arena *a, const Type *t, bool var) {
@@ -37,8 +37,7 @@ static Crossing crossing(Arena *a, const Type *t, bool var) {
     const Type *n = number_in(t);
     if (is_text(n)) c.as = AS_TEXT, c.type = n;
     else if (is_list(t)) c.as = AS_LIST, c.type = t->elem;
-    else if (is_list(n) && !is_num(t))
-        c.as = t->layout && t->layout->count[0] >= 0 ? AS_STRUCT : AS_LIST, c.type = c.as == AS_LIST ? n->elem : t;
+    else if (is_list(n)) c.as = AS_LIST, c.type = n->elem;
     else if (var) c.as = AS_ADDRESS;
     else if (is_num(n)) { /* Clong stays Clong, because it has a size of its own in C */
         while (!core_narrow(c.type) && !is_num(c.type)) c.type = c.type->ftype[0];

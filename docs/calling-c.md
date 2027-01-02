@@ -93,7 +93,7 @@ type Header where packed:               # no gaps between the fields
     kind: u8
     length: u32 where bigendian        # the high byte first, as in network messages
     crc: u32 where at(8)                # exactly 8 bytes from the start
-    name: Array[u8, 4]                  # char name[4]
+    name: NTuple[u8, 4]                 # char name[4]
 print(layout(Header))
 ```
 
@@ -103,7 +103,7 @@ Header: 16 bytes, at multiples of 1
      1     4  length: u32, bigendian
      5     3  (nothing)
      8     4  crc: u32
-    12     4  name: Array[u8, 4]
+    12     4  name: NTuple[u8, 4]
 ```
 
 The first number is where the field begins, the second how many bytes it takes. When something does not fit together, print this first and compare it with the documentation of the library.
@@ -116,7 +116,7 @@ The first number is where the field begins, the second how many bytes it takes. 
 | `bytes(64)` | the type | `sizeof` is 64, with room left at the end |
 | `aligned(16)` | the type | `__attribute__((aligned(16)))` |
 | `bigendian`, `littleendian` | both | the order of the bytes, the same on every machine |
-| `Array[u8, 16]` | a field | `uint8_t x[16]`; the list must have exactly 16 |
+| `NTuple[u8, 16]` | a field | `uint8_t x[16]`. `withzero(NTuple[u8, 16], "zoe")` makes one from a text, and `untilzero(p.name)` reads it |
 | `Address`, `Clong`, `Csize` | a field or a value | `void *`, `long`, `size_t`, as wide as this machine has them |
 
 These are ordinary `where` conditions: each says what must hold. One that cannot hold, such as a field at 4 when the one before it ends at 5, is refused when the program is read.
@@ -133,7 +133,7 @@ How a struct goes over:
 | `f() -> Point` | `struct Point f(void)` |
 | `f() -> Address`, then `p = try read(Point, a)` | `struct Point *f(void)` |
 
-**A union** in C is the same bytes read in several ways. Write it as bytes, `data: Array[u8, 24]`, and read the one you want: `key = try read(KeyEvent, e.data[0..<sizeof(KeyEvent)])`.
+**A union** in C is the same bytes read in several ways. Write it as bytes, `data: NTuple[u8, 24]`, and read the one you want: `key = try read(KeyEvent, items(e.data)[0..<sizeof(KeyEvent)])`.
 
 ## What is not there yet
 

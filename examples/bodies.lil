@@ -1,8 +1,7 @@
 # n bodies in any number of dimensions, from one definition. Row i of x and v belongs to body i.
 accelerations(x, m, soft):
-    n = x.shape[0]
-    d = x.shape[1]
-    a = zeros([n, d])
+    (n, d) = size(x)
+    a = zeros(n, d)
     for i in 0..<n:
         for j in 0..<n:
             if i == j: continue
@@ -12,8 +11,8 @@ accelerations(x, m, soft):
             for k in 0..<d: a[i, k] += f * (x[j, k] - x[i, k])
     a
 type Bodies:
-    x: Grid[Real]
-    v: Grid[Real]
+    x: Array[Real, 2]
+    v: Array[Real, 2]
 # leapfrog
 move(b, m, dt, steps):
     var x = b.x
@@ -26,10 +25,10 @@ move(b, m, dt, steps):
         v = v + 0.5 * dt * a
     Bodies(x, v)
 start(d) = build(3, d, (i, k) => sin(Real(3 * i + k)))
-for d in 2..5: print(d, move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0.001, 1000).x)
+for d in 2..5: print(d, move(Bodies(start(d), zeros(3, d)), [1.0, 2.0, 3.0], 0.001, 1000).x)
 
 testmomentum():
     for d in 2..5:
-        b = move(Bodies(start(d), zeros([3, d])), [1.0, 2.0, 3.0], 0.001, 100)
+        b = move(Bodies(start(d), zeros(3, d)), [1.0, 2.0, 3.0], 0.001, 100)
         check(length(b.x) == 3 * d, "the shape stays")
-        expectclose(sum(map((v, m) => v * m, b.v, [1.0; 2.0; 3.0;;]), dims: 0).data, fill(0.0, d), 1e-12)
+        expectclose(vec(sum(b.v .* [1.0, 2.0, 3.0], dims: 0)), fill(0.0, d), 1e-12)

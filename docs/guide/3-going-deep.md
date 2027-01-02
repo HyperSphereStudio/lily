@@ -163,7 +163,7 @@ It shows:
 
 ``` text
 [1 2 3
- 4 5 6] [2, 3] 3 6
+ 4 5 6] (2, 3) 3 6
 6 [1, 2, 3] [2 3
  5 6] [3 1
  6 4] [4, 5, 6]
@@ -178,17 +178,21 @@ It shows:
 
 If you know Julia, you know this already: the way to write them, the names and nearly all rules are Julia's. Two things differ. Places and dimensions count from 0, and a range is `0..2`, or `..` for everything.
 
-**Writing them down.** `[1, 2, 3]` with commas is a list, and `[[1, 2], [3]]` is a list of lists. Spaces and `;` make a grid. Between the brackets there can also be lists and grids, which are put together: `[a b; c d]`, `[xs ys]`. `;;;` starts the next page of a third dimension. A column is `[1; 2;;]`, because `[1; 2]` is a list. Mind the minus: `[1 -2]` has two values, and `[1 - 2]` has one.
+**Writing them down.** `[1, 2, 3]` with commas is a list, and `[[1, 2], [3]]` is a list of lists. Spaces and `;` make a matrix. Between the brackets there can also be lists and matrices, which are put together: `[a b; c d]`, `[xs ys]`. `;;;` starts the next page of a third dimension. A column is `[1; 2;;]`, because `[1; 2]` is a list. Mind the minus: `[1 -2]` has two values, and `[1 - 2]` has one.
 
-**Taking parts.** Each dimension takes a place, a range, a list of places, or a `true` or `false` for every place. A dimension with one place goes away, so `g[0, ..]` is a list. `g[4]` counts through all values, column after column. `findall(g .> 3)` says where, and `g[p]` takes such a place.
+**Taking parts.** Each dimension takes a place, a range, a list of places, or a `true` or `false` for every place. A dimension with one place goes away, so `g[0, ..]` is a list. `g[4]` counts through all values, column after column. `findall(g .> 3)` says where, and `g[p]` takes such a place, which is a tuple: `g[(1, 2)]` is `g[1, 2]`.
 
-**Size.** `size(g)` is `[2, 3]`, `size(g, 1)` is 3, `length(g)` counts all values. `(m, n) = size(g)` gives both a name.
+**Size.** `size(g)` is the tuple `(2, 3)`, `size(g, 1)` is 3, `length(g)` counts all values. `(m, n) = size(g)` gives both a name.
 
 **Along one dimension.** `sum`, `max`, `min`, `product`, `cumsum`, `sort` and `reverse` take `dims`. `sum(g, dims: 0)` adds up each column and keeps the dimension with length 1, so that `g ./ sum(g, dims: 0)` works. `mapslices(f, g, dims: 1)` does it with any function.
 
-`*` between two grids is the matrix product, and `a .* b` goes value by value. With a dot, a length of 1 is stretched, and a list is a column: `g .- [10 20 30]` takes 10 from the first column, `g .- [10, 20]` takes 10 from the first row. `g'` turns rows into columns. The first dimension lies together in memory, as in Julia and MATLAB, so put the first index in the innermost loop.
+`*` between two matrices is the matrix product, and `a .* b` goes value by value. With a dot, a length of 1 is stretched, and a list is a column: `g .- [10 20 30]` takes 10 from the first column, `g .- [10, 20]` takes 10 from the first row. `g'` turns rows into columns. The first dimension lies together in memory, as in Julia and MATLAB, so put the first index in the innermost loop.
 
-`build([2, 3, 4], at => at[0] + at[1] * at[2])` makes a grid of any number of dimensions from a function. `use linear` adds `a \ b`, `inv`, `det`, `eigen`, `svd` and more, for every kind of number that can do what they need: reals, complex numbers, exact fractions, or a type of yours. [The library](../library.md#grids) has the whole list.
+`build((2, 3, 4), at => at[0] + at[1] * at[2])` makes an array of any number of dimensions from a function.
+
+**In a type** they are all called `Array[T, N]`: the type of the values, then the number of dimensions. `Array[Real, 2]` is a matrix of reals, and `Array[Real]` is a list, short for `Array[Real, 1]`. A function for `Array[T, N]` works for all of them.
+
+ `use linear` adds `a \ b`, `inv`, `det`, `eigen`, `svd` and more, for every kind of number that can do what they need: reals, complex numbers, exact fractions, or a type of yours. [The library](../library.md#arrays) has the whole list.
 
 ## Exact derivatives
 

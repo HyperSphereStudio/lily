@@ -13,7 +13,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 
 | Module | What is in it |
 |---|---|
-| base (no `use`) | `copy` for a value of its own; lists, sorting and searching; grids, see [below](#grids); `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
+| base (no `use`) | `copy` for a value of its own; lists, sorting and searching; arrays of any number of dimensions, see [below](#arrays); `tan`, `atan`, `hypot`, `clamp`, `spaced` and other small functions |
 | base, for keys and sets | `Dict`, `dict`, `get`, `remove`, `keys`, `values`, `merge`, `mapvalues`, `counts`, `groupby`; `Set`, `set`, `add`, `union`, `common`, `without`, `issubset`; `map` and `filter` on both; `enumerate`, `pairs`, `sortby`, `takelast`, `insert`, `removeat` |
 | `collections` | `Queue` and `Heap`: `queue`, `heap`, `add`, `next`, `take` |
 | base, for text | `letters`, `slice`, `split`, `lines`, `join`, `trim`, `replace`, `find`, `contains`, `startswith`, `endswith`, `repeat`, `uppercase`, `lowercase`, `bytes`; `\x1b` for the character with that number; `round(x, digits: 2)` for the closest number with two digits after the dot |
@@ -42,13 +42,13 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `signal` | `fft` of any length in any number of dimensions, `convolve`, `powerspectrum` |
 | `polynomials`, `fitting` | arithmetic, division and `roots`; splines, interpolation, `fit(Polynomial[Real], x, y, degree)` |
 
-## Grids
+## Arrays
 
-A `Grid[T]` has any number of dimensions, and all of this is in base. [Guide 3](guide/3-going-deep.md#arrays-with-any-number-of-dimensions) shows how it is written. Names and rules are Julia's.
+An `Array[T, N]` holds values of the type `T` in `N` dimensions: `Array[Real, 2]` is a matrix of reals. `Array[T]` is short for `Array[T, 1]`, a list. All of this is in base, and nearly everything is written once, for every `N`. [Guide 3](guide/3-going-deep.md#arrays-with-any-number-of-dimensions) shows how it is written. Names and rules are Julia's.
 
 | For | There is |
 |---|---|
-| making one | `[1 2; 3 4]`, `zeros(2, 3)`, `ones(Int, 2, 3)`, `fill(7, 2, 3)`, `build(2, 3, (i, j) => ...)`, `reshape(xs, 2, 3)`, `grid(xs, shape)` |
+| making one | `[1 2; 3 4]`, `zeros(2, 3)`, `ones(Int, 2, 3)`, `fill(7, 2, 3)`, `build(2, 3, (i, j) => ...)`, `reshape(xs, 2, 3)` |
 | its size | `size`, `length`, `ndims`, `axes`, `eachindex`, `cartesianindices` |
 | parts | `g[a, b]`, `slice(g, a, b)`, `selectdim`, `eachrow`, `eachcol`, `eachslice`, `vec`, `dropdims` |
 | putting together | `[a b; c d]`, `cat(a, b, dims: 1)`, `vcat`, `hcat`, `stack`, `repeat` |
@@ -57,7 +57,9 @@ A `Grid[T]` has any number of dimensions, and all of this is in base. [Guide 3](
 | searching | `findall`, `argmax`, `argmin`, `count`, `any`, `all`, `x in g`. The last three of the functions take a question, `any(x => x > 3, g)`, or the answers, `any(g .> 3)` |
 | products | `a * b`, `outer`, `contract` for any number of dimensions |
 
-What is not as in Julia: counting starts at 0. `size` gives a list. A list is a plain column, so `v' * v` is a list of one value; `dot(v, v)` is the number. `div` rounds down, as `fld` does there, and not towards 0. A part is a copy, never a view.
+A size, and a place in all dimensions at once, is a tuple: `size(g)` is `(2, 3)`, and `g[(1, 2)]` is `g[1, 2]`. Where a size goes, the numbers can also stand side by side: `zeros(2, 3)` is `zeros((2, 3))`. To work with any array in a function of your own, ask for `size(a)` and `items(a)`, which is all values as a list.
+
+What is not as in Julia: counting starts at 0. `map` needs arrays of one size, and a dot stretches. A list is a plain column, so `v' * v` is a list of one value; `dot(v, v)` is the number. `div` rounds down, as `fld` does there, and not towards 0. A part is a copy, never a view.
 
 ## How it fits together
 
@@ -67,28 +69,28 @@ There is one name for one idea, and the types decide what happens. `read` reads 
 
 `(1, "a", 2.5)` puts values together without a type of its own, in any length. `t[0]` and `t[last]` are its parts, and `(a, b, c) = t` gives each a name. How long it is, is part of its type, so it needs no memory from a list.
 
-If all parts have one type, it is an `NTuple[N, T]` and can do what a list can: loops, `t[i]`, `sum`, `in`, `sort`. `N` is then an ordinary number in the function, and known before the program runs:
+If all parts have one type, it is an `NTuple[T, N]` and can do what a list can: loops, `t[i]`, `sum`, `in`, `sort`. `N` is then an ordinary number in the function, and known before the program runs:
 
 ```lily
-scalar(a: NTuple[N, T], b: NTuple[N, T]) = sum(for i in 0..<N: a[i] * b[i])
+scalar(a: NTuple[T, N], b: NTuple[T, N]) = sum(for i in 0..<N: a[i] * b[i])
 print(scalar((1.0, 2.0, 2.0), (3.0, 0.0, 1.0)))    # 5.0
 print(ntuple(i => i * i, 4))                       # (0, 1, 4, 9)
 ```
 
 ## How general it is
-- Dictionaries, sets, queues, heaps, pairs and everything about lists work for every type, yours included, and for lists, grids and dictionaries inside each other.
+- Dictionaries, sets, queues, heaps, pairs and everything about lists work for every type, yours included, and for arrays and dictionaries inside each other.
 - `solve`, `inv`, `det`, `lu`, products and `contract` work for every number type that can be added, multiplied and divided.
 - `qr`, `leastsquares`, `cholesky`, `eigen` and `exp` work for reals and complex numbers. `svd` and `eigensymmetric` are for reals only.
-- The number of dimensions is checked while running, not while compiling: sizes are not part of types yet.
+- The number of dimensions is part of the type and known before the program runs. How long they are is checked while it runs.
 - Statistics, distributions, optimisation and curves are for `Real` only.
 
 ## Limits
 
-- No upper and lower case, CSV, JSON, dates or sparse grids yet.
+- No upper and lower case, CSV, JSON, dates or sparse matrices yet.
 - A dictionary gives the same order on every machine, so its hashes are no secret. Someone who chooses the keys on purpose can make it slow; for keys from strangers, set a limit on how many you accept.
 - `get(d, key)` gives `none` when nothing is there. If the values themselves can be `none`, the two look the same, so ask `key in d`.
-- `Grid` keeps the first dimension together in memory, as Julia, MATLAB and Fortran do. NumPy and C do the opposite. When two grids with a different number of dimensions are combined, their first dimensions are lined up.
+- An array keeps the first dimension together in memory, as Julia, MATLAB and Fortran do. NumPy and C do the opposite. When two arrays with a different number of dimensions are combined, their first dimensions are lined up.
 - Numbers have their true size in a list, but a list of `i4` or `i2` still takes a whole byte for each; `pack` puts two or four into one. There are no small real numbers, such as `f16` or `bf16`, yet.
 - Everything is interpreted, so heavy calculations are many times slower than C or NumPy.
-- `solve` refuses only grids that are exactly singular. Look at `cond` when the answer matters.
+- `solve` refuses only matrices that are exactly singular. Look at `cond` when the answer matters.
 - Matrices are kept in full, so the module suits hundreds of rows, not tens of thousands.

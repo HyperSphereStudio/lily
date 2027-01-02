@@ -128,14 +128,17 @@ static void data(Buf *b, const Data *d) { /* as the source would write it */
         else buf_fmt(b, "%llu", (unsigned long long)d->u);
     } else {
         if (t->kind == T_STRUCT) {
-            if (spoken) type_say(b, t);
-            else buf_fmt(b, "%s", t->name);
+            const bool tuple = spoken && t->tuple, array = spoken && t->def && t->def->kid[1]->kind == N_INDEX && is_same(t->def->kid[1]->kid[0]->kid[0]->text, "Array");
+            if (array) buf_fmt(b, "reshape"); /* only the base library may make one from its parts */
+            else if (!spoken) buf_fmt(b, "%s", t->name);
+            else if (!tuple) type_say(b, t);
             if (d->n) buf_fmt(b, "(");
         } else buf_fmt(b, "[");
         for (long long i = 0; i < d->n; i++) {
             if (i) buf_fmt(b, ", ");
             data(b, t->kind == T_STRUCT && t->boxed && t->boxed[i] && d->kid[i]->n ? d->kid[i]->kid[0] : d->kid[i]);
         }
+        if (spoken && t->tuple && d->n == 1) buf_fmt(b, ",");
         if (t->kind == T_ARRAY || d->n) buf_fmt(b, t->kind == T_ARRAY ? "]" : ")");
     }
 }
@@ -364,12 +367,7 @@ void core_print(Buf *b, const Function *f) {
     for (int i = 0; i < f->nparam; i++) {
         const Param *p = &f->param[i];
         buf_fmt(b, "%s%s: %s", i ? ", " : "", p->v->name, p->v->var ? "var " : "");
-        if (p->v->type->kind == T_ARRAY && (p->size || p->fixed >= 0)) {
-            buf_fmt(b, "Array[");
-            core_print_type(b, p->v->type->elem);
-            if (p->size) buf_fmt(b, ", %s]", p->size->name);
-            else buf_fmt(b, ", %lld]", p->fixed);
-        } else core_print_type(b, p->v->type);
+        core_print_type(b, p->v->type);
     }
     buf_fmt(b, ")");
     if (f->ret->kind == T_NOTHING) buf_fmt(b, " -> nothing");
@@ -502,13 +500,6 @@ void core_trap(Buf *b, const char *file, const Instr *x, bool zero) {
         buf_fmt(b, "there is nothing at '%s', because it is outside the list", x->text);
     else if (zero) buf_fmt(b, "'%s' divides by zero", x->text);
     else buf_fmt(b, "'%s' does not fit in %s", x->text, type_said(x->type));
-}
-void core_sizes(Buf *b, const char *file, const Function *f, const Param *p, bool too_long) {
-    buf_fmt(b, "%s:%d: ", file, f->line);
-    if (too_long) buf_fmt(b, "the array '%s' of %s is too long", p->v->name, f->name);
-    else if (p->size)
-        buf_fmt(b, "the arrays of %s that share the length '%s' have different lengths", f->name, p->size->name);
-    else buf_fmt(b, "the array '%s' of %s must have length %lld", p->v->name, f->name, p->fixed);
 }
 bool core_leaves(const Block *b) { /* is there a break that ends this loop? */
     for (int i = 0; i < b->n; i++) {

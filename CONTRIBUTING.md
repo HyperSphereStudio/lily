@@ -18,7 +18,7 @@ make format                             # lays out the code, with clang-format a
 |---|---|
 | anything | `make test` |
 | the parser, or how programs are compiled | `make test SET=language` |
-| arithmetic, lists, grids or the library | `make test SET=numbers` |
+| arithmetic, arrays or the library | `make test SET=numbers` |
 | contexts, systems, or calling C | `make test SET=machines` |
 | memory, packages, or anything a stranger's program can reach | `make test SET=safety` |
 

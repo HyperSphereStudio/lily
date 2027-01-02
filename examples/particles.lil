@@ -6,8 +6,8 @@ type Body:
     vy: Real
     mass: Real
 
-pull(bodies: Array[Body, n], i, vertical) =
-    sum(for j in 0..<n: if i == j: 0.0 else: strength(bodies[i], bodies[j], vertical))
+pull(bodies, i, vertical) =
+    sum(for (j, b) in enumerate(bodies): if i == j: 0.0 else: strength(bodies[i], b, vertical))
 
 strength(a: Body, b: Body, vertical) -> Real:
     dx = b.x - a.x
@@ -15,20 +15,19 @@ strength(a: Body, b: Body, vertical) -> Real:
     d = dx^2 + dy^2 + 0.01
     b.mass * (if vertical: dy else: dx) / (d * sqrt(d))
 
-step(bodies: Array[Body, n], dt):
-    for i in 0..<n:
+step(bodies, dt):
+    for i in eachindex(bodies):
         ax = pull(bodies, i, false)
         ay = pull(bodies, i, true)
         bodies[i].vx += ax * dt
         bodies[i].vy += ay * dt
-    for i in 0..<n:
+    for i in eachindex(bodies):
         bodies[i].x += bodies[i].vx * dt
         bodies[i].y += bodies[i].vy * dt
 
-energy(bodies: Array[Body, n]) -> Real:
+energy(bodies) -> Real:
     var e = 0.0
-    for i in 0..<n:
-        a = bodies[i]
+    for (i, a) in enumerate(bodies):
         e += a.mass * (a.vx^2 + a.vy^2) / 2
         for j in 0..<i: e -= a.mass * bodies[j].mass / sqrt((a.x - bodies[j].x)^2 + (a.y - bodies[j].y)^2 + 0.01)
     e

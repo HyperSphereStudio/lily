@@ -568,10 +568,6 @@ void core_check(Ly *ly, Function *f) {
             ly_fail(ly, f->line, 0, "Core error in %s: '%s' is handed over in the wrong way", f->name, p->v->name);
         c.known[p->v->id] = p->v;
         c.ready[p->v->id] = 1;
-        if (p->size) {
-            c.known[p->size->id] = p->size;
-            c.ready[p->size->id] = 1;
-        }
     }
     if (block(&c, f->body) && f->ret->kind != T_NOTHING)
         ly_fail(ly, f->line, 0, "%s does not give a result on every path", f->name);

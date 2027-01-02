@@ -1,5 +1,5 @@
-/* A part of lower.c. Grids: [1 2; 3 4] as it is written, g[0, ..] and g[1..2, [0, 2]] for several places at once, and giving those
-   places new values. The work is done by functions of the base library; here it is found out which one is meant. */
+/* A part of lower.c. Arrays: [1, 2] and [1 2; 3 4] as they are written, a[0, ..] and a[1..2, [0, 2]] for several places at once, and giving
+   those places new values. The work is done by functions of the base library; here it is found out which one is meant. */
 
 /* ---- lists and the values in them */
 /* The values v, which were written at these places, as one list */
@@ -28,9 +28,16 @@ static Atom gather(L *l, const Node *n, const Node *const *at, Atom *v, int many
 static Node *number_node(L *l, const Node *at, long long k) {
     return node_new(l->ly, N_NUM, at->line, at->col, 1, node_str(l->ly, arena_fmt(l->ly->arena, "%lld", k), at->line, at->col));
 }
+static Node *tuple_node(L *l, const Node *at, Node *parts) { return node_new(l->ly, N_TUPLE, at->line, at->col, 1, parts); }
+static Node *ones(L *l, const Node *at, int n) { /* (1, 1, 1) tells a function of the library how many dimensions are meant */
+    Node *all = node_new(l->ly, N_LIST, at->line, at->col, 0);
+    while (n--) node_add(l->ly, all, number_node(l, at, 1));
+    return tuple_node(l, at, all);
+}
+static int dims_in(const L *l, const Type *t) { return in_base(l, t, "Array") ? (int)t->arg[1]->count : 1; }
 static Node *list_node(L *l, const Node *at, Node *values) { return node_new(l->ly, N_ARRAY, at->line, at->col, 1, values); }
 
-/* ---- [1 2; 3 4] and [a b; c d], where a to d are single values, lists or grids */
+/* ---- [1 2; 3 4] and [a b; c d], where a to d are single values or arrays */
 enum { MOST_DIMS = 16 };
 typedef struct {
     const Node **at;
@@ -40,7 +47,7 @@ typedef struct {
 } Leaves;
 static void find_leaves(L *l, const Node *n, Leaves *s, Type *like) { /* worked out in the order in which they are written */
     if (n->kind == N_GRID) {
-        if (atoi(n->kid[0]->text) >= MOST_DIMS) AT(l, n, "a grid can be written with up to %d dimensions", MOST_DIMS);
+        if (atoi(n->kid[0]->text) >= MOST_DIMS) AT(l, n, "an array can be written with up to %d dimensions", MOST_DIMS);
         for (int i = 0; i < n->kid[1]->n && !l->dead; i++) find_leaves(l, n->kid[1]->kid[i], s, like);
         return;
     }
@@ -57,14 +64,14 @@ static void find_leaves(L *l, const Node *n, Leaves *s, Type *like) { /* worked 
     }
     Atom a = expr(l, n, like);
     if (l->dead) return;
-    if (a.type == NOTHING) AT(l, n, "'%s' gives no value to put in a grid", show(l, n));
+    if (a.type == NOTHING) AT(l, n, "'%s' gives no value to put in an array", show(l, n));
     s->at[s->n] = n;
     s->v[s->n++] = a;
 }
-/* What is in a list, a range or a grid. NULL for a single value */
+/* What is in an array or a range. NULL for a single value */
 static Type *inside_of(L *l, const Type *t) {
     if (is_list(t)) return t->elem;
-    return in_base(l, t, "Grid") || in_base(l, t, "Range") || in_base(l, t, "Spaced") ? t->arg[0] : NULL;
+    return in_base(l, t, "Array") || in_base(l, t, "Range") || in_base(l, t, "Spaced") ? t->arg[0] : NULL;
 }
 static void measure(L *l, const Node *n, long long *len) { /* how long it is in each dimension, if it has only single values */
     for (int i = 0; i < MOST_DIMS; i++) len[i] = 1;
@@ -105,37 +112,33 @@ static int dims_of(const Node *n) { /* how many dimensions the way it is written
     }
     return most;
 }
-static Node *put_together(L *l, const Node *n, Leaves *s, bool list) {
+static Node *put_together(L *l, const Node *n, Leaves *s, int dims) {
     if (n->kind != N_GRID) {
         const int k = s->next++;
         const Type *t = s->v[k].type;
         Node *x = word_node(l, n, arena_fmt(l->ly->arena, ".part %d", k));
-        if (in_base(l, t, "Grid")) return x;
         if (!inside_of(l, t)) x = list_node(l, n, node_new(l->ly, N_LIST, n->line, n->col, 1, x));
-        else if (!is_list(t)) x = from_base(l, n, "items", node_new(l->ly, N_LIST, n->line, n->col, 1, x));
-        return list ? x : from_base(l, n, "grid", node_new(l->ly, N_LIST, n->line, n->col, 1, x));
+        return is_list(t) && dims == 1 ? x : from_base(l, n, "raised", node_new(l->ly, N_LIST, n->line, n->col, 2, x, ones(l, n, dims)));
     }
     Node *parts = node_new(l->ly, N_LIST, n->line, n->col, 0);
-    for (int i = 0; i < n->kid[1]->n; i++) node_add(l->ly, parts, put_together(l, n->kid[1]->kid[i], s, list));
-    Node *args = node_new(l->ly, N_LIST, n->line, n->col, 1, list_node(l, n, parts));
-    if (!list) node_add(l->ly, args, number_node(l, n, atoi(n->kid[0]->text)));
-    return from_base(l, n, list ? "joined" : "catall", args);
+    for (int i = 0; i < n->kid[1]->n; i++) node_add(l->ly, parts, put_together(l, n->kid[1]->kid[i], s, dims));
+    return from_base(l, n, "catall", node_new(l->ly, N_LIST, n->line, n->col, 2, list_node(l, n, parts), number_node(l, n, atoi(n->kid[0]->text))));
 }
 static Atom grid_value(L *l, const Node *n, Type *want) {
-    if (l->fn->proven) AT(l, n, "proven code can't use grids yet");
+    if (l->fn->proven) AT(l, n, "proven code can't use arrays of more than one dimension yet");
     if (can_fail(want)) want = want->ftype[0];
     Leaves s = {0};
     Atom out = {.type = NOTHING};
     find_leaves(l, n, &s, want ? inside_of(l, want) : NULL);
     if (l->dead) return out;
-    const int dims = dims_of(n);
+    int dims = dims_of(n);
     Type *in = NULL;
-    bool grid = dims > 1, single = true;
+    bool single = true;
     for (int i = 0; i < s.n; i++) {
         Type *t = s.v[i].type ? inside_of(l, s.v[i].type) : NULL;
         if (t && !in) in = t;
         single = single && !t;
-        grid = grid || in_base(l, s.v[i].type, "Grid");
+        if (dims_in(l, s.v[i].type) > dims) dims = dims_in(l, s.v[i].type);
     }
     Bind *env = l->env;
     if (!single) {
@@ -143,7 +146,7 @@ static Atom grid_value(L *l, const Node *n, Type *want) {
             if (!s.v[i].type) s.v[i] = coerce(l, s.at[i], s.v[i], in);
             bind_atom(l, arena_fmt(l->ly->arena, ".part %d", i), s.v[i]);
         }
-        out = expr(l, put_together(l, n, &s, !grid), NULL);
+        out = expr(l, put_together(l, n, &s, dims), NULL);
         l->env = env;
         return out;
     }
@@ -159,21 +162,22 @@ static Atom grid_value(L *l, const Node *n, Type *want) {
         v[p] = s.v[i];
     }
     Atom all = gather(l, n, at, v, s.n, want ? inside_of(l, want) : NULL);
-    if (!grid) return all;
+    if (dims < 2) return all;
     Node *shape = node_new(l->ly, N_LIST, n->line, n->col, 0);
     for (int d = 0; d < dims; d++) node_add(l->ly, shape, number_node(l, n, len[d]));
     bind_atom(l, ".cells", all);
-    out = expr(l, from_base(l, n, "Grid", node_new(l->ly, N_LIST, n->line, n->col, 2, word_node(l, n, ".cells"), list_node(l, n, shape))), NULL);
+    out = expr(l, from_base(l, n, "shaped", node_new(l->ly, N_LIST, n->line, n->col, 2, word_node(l, n, ".cells"), tuple_node(l, n, shape))), NULL);
     l->env = env;
     return out;
 }
 
 /* ---- several places at once */
+static bool is_position(const Type *t) { return is_tuple(t) && all_one(t) && t->ftype[0] == INT; } /* (1, 2): one place in all dimensions */
 /* Is this one place, or are there several? A list of whole numbers says which, and a list of yes and no says so for every place. */
 static bool many_places(L *l, const Node *n, const Type *t) {
     const Type *in = inside_of(l, t);
     if (!in) return false;
-    if (in != INT && in != FLAG && !in_base(l, in, "CartesianIndex"))
+    if (in != INT && in != FLAG && !is_position(in))
         AT(l, n, "'%s' has values of type %s in it; places are whole numbers, or true and false for every place", show(l, n), type_text(l, in));
     return true;
 }
@@ -182,54 +186,75 @@ static Atom place_atom(L *l, const Node *n, Atom xs, int i, int many) {
     say_last(l, n, xs, i, many);
     Atom a = settle(l, n, expr(l, n, INT), INT);
     l->env = env;
-    if (!l->dead && a.type != INT && !in_base(l, a.type, "CartesianIndex") && !inside_of(l, a.type))
+    if (!l->dead && a.type != INT && !(many == 1 && is_position(a.type)) && !inside_of(l, a.type))
         AT(l, n, "'%s' is %s, and a place is a whole number of type Int, a range or a list of them", show(l, n), type_text(l, a.type));
     return a;
 }
-/* The lists of places for [..., ..., ...], and which of the dimensions stay: one with a single place goes away. They get names, and
-   args the nodes that stand for them. */
-static int name_places(L *l, const Node *n, Atom g, Atom *v, const Node *at, Node *args) {
-    Node *lists = node_new(l->ly, N_LIST, n->line, n->col, 0), *stay = node_new(l->ly, N_LIST, n->line, n->col, 0);
-    for (int i = 0; i < at->n; i++) {
-        if (many_places(l, at->kid[i], v[i].type)) node_add(l->ly, stay, number_node(l, n, i));
-        Atom w[3] = {v[i], g, coerce(l, n, whole(l, i), INT)};
-        l->via = l->g->base;
-        Atom p = call(l, at->kid[i], at->n == 1 ? "places" : "placesin", w, NULL, at->n == 1 ? 2 : 3, NULL, true);
-        const char *s = arena_fmt(l->ly->arena, ".places %d", i);
-        bind_atom(l, s, p);
-        node_add(l->ly, lists, word_node(l, n, s));
-    }
-    if (at->n == 1) node_add(l->ly, args, lists->kid[0]);
-    else {
-        node_add(l->ly, args, list_node(l, n, lists));
-        node_add(l->ly, args, list_node(l, n, stay));
-    }
-    return stay->n;
+/* One place counts through all values, and otherwise there is one for each dimension */
+static void right_many(L *l, const Node *n, const Type *t, int places) {
+    const int dims = dims_in(l, t);
+    if (places != 1 && places != dims)
+        AT(l, n, dims == 1 ? "a list has one dimension, and here are %d places" : "here are %d places for an array of %d dimensions; a[i, j] has one for each, and a[i] counts through all values", places, dims);
 }
-/* g[i, j] on a grid: one value, or a part of it */
-static Atom grid_index(L *l, const Node *n, Atom g, Type *want) {
+static Atom from_library(L *l, const Node *n, const char *s, Atom a, Atom b) {
+    Atom v[2] = {a, b};
+    l->via = l->g->base;
+    return call(l, n, s, v, NULL, 2, NULL, true);
+}
+static Atom shape_of(L *l, const Node *n, Atom a) { return get(l, n, a, field_of(a.type, "shape")); }
+static Atom cells_of(L *l, const Node *n, Atom a) { return is_list(a.type) ? a : get(l, n, a, field_of(a.type, "data")); }
+/* Where in the values of this array is a[i, j], a[i] or a[(i, j)]? */
+static Atom one_place(L *l, const Node *n, Atom a, Atom *v, int many) {
+    right_many(l, n, a.type, many);
+    if (many == 1 && v[0].type == INT) return from_library(l, n, "place", size_of(l, n, cells_of(l, n, a)), v[0]);
+    Atom at = many == 1 ? v[0] : tuple_of(l, n, v, many);
+    if (at.type->nfield != dims_in(l, a.type)) right_many(l, n, a.type, at.type->nfield > 1 ? at.type->nfield : 2);
+    return from_library(l, n, "place", shape_of(l, n, a), at);
+}
+/* The places for a[.., [0, 2], 1], as four values that the library needs: how long each dimension is, where in each of them, and the
+   shape of what is there, in which a dimension with a single place is gone. The lists of places get names, so they are worked out once. */
+typedef struct { Node *space, *at, *shape; } Places;
+static Places name_places(L *l, const Node *n, Atom a, Atom *v, const Node *at) {
+    Node *space = node_new(l->ly, N_LIST, n->line, n->col, 0), *lists = node_new(l->ly, N_LIST, n->line, n->col, 0), *shape = node_new(l->ly, N_LIST, n->line, n->col, 0);
+    right_many(l, n, a.type, at->n);
+    for (int i = 0; i < at->n; i++) {
+        const Type *in = inside_of(l, v[i].type);
+        Atom long_ = at->n > 1 ? get(l, n, shape_of(l, n, a), i) : size_of(l, n, cells_of(l, n, a));
+        Atom p = from_library(l, at->kid[i], "places", v[i], is_position(in) ? shape_of(l, n, a) : long_);
+        const char *s = arena_fmt(l->ly->arena, ".places %d", i), *k = arena_fmt(l->ly->arena, ".length %d", i);
+        bind_atom(l, s, p);
+        bind_atom(l, k, long_);
+        node_add(l->ly, space, word_node(l, n, k));
+        node_add(l->ly, lists, word_node(l, n, s));
+        if (many_places(l, at->kid[i], v[i].type)) node_add(l->ly, shape, from_base(l, n, "length", node_new(l->ly, N_LIST, n->line, n->col, 1, word_node(l, n, s))));
+    }
+    return (Places){tuple_node(l, n, space), tuple_node(l, n, lists), tuple_node(l, n, shape)};
+}
+static Node *part_node(L *l, const Node *n, const char *cells, Places p) {
+    return from_base(l, n, "part", node_new(l->ly, N_LIST, n->line, n->col, 4, word_node(l, n, cells), p.space, p.at, p.shape));
+}
+/* a[i, j] on an array of several dimensions: one value, or a part of it */
+static Atom array_index(L *l, const Node *n, Atom a, Type *want) {
     const Node *at = n->kid[1];
     Atom *v = arena_get(l->ly->arena, ((size_t)at->n + 1) * sizeof *v);
     bool part = false;
-    v[0] = g;
+    right_many(l, n, a.type, at->n);
     for (int i = 0; i < at->n; i++) {
-        v[i + 1] = place_atom(l, at->kid[i], g, i, at->n);
-        part = many_places(l, at->kid[i], v[i + 1].type) || part;
+        v[i] = place_atom(l, at->kid[i], a, i, at->n);
+        if (l->dead) return (Atom){.type = NOTHING};
+        part = many_places(l, at->kid[i], v[i].type) || part;
     }
+    Atom cells = cells_of(l, n, a);
     if (!part) {
-        l->via = l->g->base;
-        Atom i = call(l, n, "place", v, NULL, at->n + 1, INT, true), data = get(l, n, g, field_of(g.type, "data"));
-        Atom got = op2(l, n, O_LOAD, NULL, data.type->elem, data, i);
+        Atom got = op2(l, n, O_LOAD, NULL, cells.type->elem, cells, one_place(l, n, a, v, at->n));
         l->out->at[l->out->n - 1]->slot = 1; /* what the list inside has is not what the reader asked about */
         return got;
     }
     Bind *env = l->env;
-    bind_atom(l, ".grid", g);
-    Node *args = node_new(l->ly, N_LIST, n->line, n->col, 1, word_node(l, n, ".grid"));
-    const int stay = name_places(l, n, g, v + 1, at, args);
-    Atom out = expr(l, from_base(l, n, at->n == 1 ? "pick" : "part", args), at->n == 1 || stay > 1 ? want : NULL);
+    bind_atom(l, ".cells", cells);
+    Atom out = expr(l, part_node(l, n, ".cells", name_places(l, n, a, v, at)), want);
     l->env = env;
-    return at->n > 1 && stay == 1 ? get(l, n, out, field_of(out.type, "data")) : out;
+    return out;
 }
 static Type *type_only(L *l, const Node *n, Atom xs, int i, int many) { /* xs: of no type if this is not an index */
     Block *now = l->out;
@@ -242,7 +267,7 @@ static Type *type_only(L *l, const Node *n, Atom xs, int i, int many) { /* xs: o
     now->n = before;
     return a.type;
 }
-/* g[0, ..] = xs, xs[1..3] = ys, g .= 0 and g[0, ..] .+= 1. False if it is an ordinary assignment after all */
+/* a[0, ..] = xs, xs[1..3] = ys, a .= 0 and a[0, ..] .+= 1. False if it is an ordinary assignment after all */
 static bool put_several(L *l, const Node *n, const Node *t, const char *o, const Node *e) {
     const bool dot = o[0] == '.';
     if (l->fn->proven || l->dead) return false;
@@ -251,20 +276,16 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
     const Node *r = root_of(t);
     if (r->kind != N_NAME || !find(l->env, str(r))) return false;
     Type *type = type_only(l, of_what, (Atom){0}, 0, 0);
-    const bool grid = in_base(l, type, "Grid");
-    if (!grid && !is_list(type)) return false;
-    Node *args = node_new(l->ly, N_LIST, n->line, n->col, 1, (Node *)of_what);
+    if (!is_list(type) && !in_base(l, type, "Array")) return false;
     Bind *env = l->env;
-    const char *say = o;
-    const Node *now_there = t; /* what is there now, for .+= */
+    Places p = {0};
+    Atom xs;
     if (t->kind == N_INDEX) {
         const Node *at = t->kid[1];
-        if (!grid && at->n != 1) return false;
-        bool any = false;
+        right_many(l, t, type, at->n);
+        bool any = false, plain = true;
         for (int i = 0; i < at->n && !any; i++) any = is_range(at->kid[i], NULL);
-        Atom xs = {0};
         if (!any) {
-            bool plain = true;
             for (int i = 0; i < at->n; i++) plain = plain && written_down(at->kid[i]);
             if (plain) return false;
             Block *now = l->out;
@@ -278,16 +299,11 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
         xs = expr(l, of_what, NULL);
         Atom *v = arena_get(l->ly->arena, (size_t)at->n * sizeof *v);
         for (int i = 0; i < at->n; i++) v[i] = place_atom(l, at->kid[i], xs, i, at->n);
-        const int stay = name_places(l, n, xs, v, at, args);
-        if (grid && at->n == 1)
-            args->kid[0] = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)of_what, node_str(l->ly, "data", t->line, t->col));
-        Node *same_places = node_new(l->ly, N_LIST, n->line, n->col, 1, args->kid[0]); /* g[next(var n), ..] .+= 1 asks for the place once */
-        for (int i = 1; i < args->n; i++) node_add(l->ly, same_places, args->kid[i]);
-        now_there = from_base(l, t, at->n == 1 ? "pick" : "part", same_places);
-        if (at->n > 1 && stay == 1) now_there = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)now_there, node_str(l->ly, "data", t->line, t->col));
-    }
-    if (!is_same(say, "=") && !is_same(say, ".=")) /* xs[1..3] += ys, g .*= 2 */
-        e = node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, arena_text(l->ly->arena, say, strlen(say) - 1), n->line, n->col), (Node *)now_there, (Node *)e);
+        p = name_places(l, n, xs, v, at);
+    } else xs = expr(l, of_what, NULL);
+    bind_atom(l, ".cells", cells_of(l, n, xs));
+    if (!is_same(o, "=") && !is_same(o, ".=")) /* xs[1..3] += ys, a .*= 2. The places are worked out once: a[next(var n), ..] .+= 1 */
+        e = node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, arena_text(l->ly->arena, o, strlen(o) - 1), n->line, n->col), p.at ? part_node(l, t, ".cells", p) : (Node *)t, (Node *)e);
     Type *in = inside_of(l, type);
     Atom a = expr(l, e, e->kind == N_ARRAY ? list_of(l, e, in) : e->kind == N_GRID ? type : is_num(in) && !dotted(e) ? in : NULL);
     if (l->dead) return true;
@@ -295,15 +311,16 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
     if (!dot && !inside_of(l, a.type))
         AT(l, n, "'%s' is several places, and this is one value; to put it into each of them, write %s .= %s", show(l, t), show(l, t), show(l, e));
     bind_atom(l, ".new", a);
-    Node *new = word_node(l, e, ".new");
-    if (dot) { /* a length of 1 is stretched, and a single value goes everywhere */
-        Node *shape = node_new(l->ly, N_LIST, n->line, n->col, 0);
-        if (t->kind != N_INDEX) node_add(l->ly, shape, (Node *)t);
-        for (int i = 1; i < args->n; i++) node_add(l->ly, shape, args->kid[i]);
-        new = from_base(l, n, "spreadover", node_new(l->ly, N_LIST, n->line, n->col, 2, new, from_base(l, n, t->kind != N_INDEX ? "size" : "partshape", shape)));
+    Node *new = word_node(l, e, ".new"), *args = node_new(l->ly, N_LIST, n->line, n->col, 1, word_node(l, n, ".cells"));
+    if (dot) /* a length of 1 is stretched, and a single value goes everywhere */
+        new = from_base(l, n, "spreadover", node_new(l->ly, N_LIST, n->line, n->col, 2, new, p.at ? p.shape : from_base(l, n, "size", node_new(l->ly, N_LIST, n->line, n->col, 1, (Node *)t))));
+    if (p.at) {
+        node_add(l->ly, args, p.space);
+        node_add(l->ly, args, p.at);
+        if (!dot) node_add(l->ly, args, p.shape);
     }
     node_add(l->ly, args, new);
-    call_with(l, n, !dot ? "putpart" : t->kind == N_INDEX ? "putvalues" : "putall", l->g->base, args, NULL, true);
+    call_with(l, n, !p.at ? "putall" : dot ? "putvalues" : "putpart", l->g->base, args, NULL, true);
     l->env = env;
     return true;
 }

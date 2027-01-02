@@ -43,7 +43,7 @@ deep_ifs = (
 LILY = [
     (1, "use foreign\ntype B where bytes(536870912):\n    a: i64\nb = try read(B, [1])", "is too large"),
     (1, "use foreign\ntype B where bytes(6):\n    a: i64\nb = try read(B, [1, 2, 3, 4, 5, 6])", "1, 2, 4 or 8 bytes"),
-    (1, "type B:\n    a: Array[u8, 999999999]\nprint(sizeof(B))", "too large"),
+    (1, "type B:\n    a: NTuple[u8, 999999999]\nprint(sizeof(B))", "at most 65536 parts"),
     (1, "type B:\n    a: u8\n    b: u8 where at(2147483647)\nprint(sizeof(B))", "at needs the number"),
     (1, "print(length(fill((1, 2), 4611686018427387904)))", "list of that length"),
     (1, "print(length(fill(3, -1)))", "shorter than 0"),
@@ -100,7 +100,7 @@ LILY = [
         "type Budget:\n    data: Array[Int] where sum(data) <= 10\nplace(b: Budget, i: Int) -> Int = i\nvar b = Budget([1, 2])\nb[0] = 1000\nprint(b)",
         "conditions that must always hold",
     ),
-    (7, "type N:\n    name: Array[u8, 4]\nvar n = N([1, 2, 3, 4])\nn.name = [1]", "always holds exactly 4"),
+    (7, "type N:\n    name: NTuple[u8, 4]\nvar n = N((1, 2, 3, 4))\nn.name = (1,)", "NTuple[u8, 4]"),
     (7, "type Big:\n    bigendian: Bool\n    length: u32 where bigendian\nprint(Big(true, 1))", "could mean two things"),
     (
         9,

@@ -50,7 +50,7 @@ public type Size:
     rows: Int
 public screensize() -> Size:
     if iswindows():
-        var i = ScreenInfo(Coordinates(0, 0), Coordinates(0, 0), 0, fill(i16(0), 4), Coordinates(0, 0))
+        var i = ScreenInfo(Coordinates(0, 0), Coordinates(0, 0), 0, (0, 0, 0, 0), Coordinates(0, 0))
         if kernel32.GetConsoleScreenBufferInfo(screenout(), var i) == 0: return Size(80, 24)
         return Size(Int(i.window[2]) - Int(i.window[0]) + 1, Int(i.window[3]) - Int(i.window[1]) + 1)
     var w = WindowSize(0, 0, 0, 0)

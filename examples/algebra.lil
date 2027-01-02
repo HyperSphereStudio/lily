@@ -28,7 +28,7 @@ claim Monoid[Real, +] where rounding.allowed:
     unit = 0.0
 
 # one definition, for everything that can be added up
-total(xs: Array[T, n]) -> T where Monoid[T, +]:
+total(xs: Array[T]) -> T where Monoid[T, +]:
     var sofar = unit
     for x in xs: sofar += x
     sofar

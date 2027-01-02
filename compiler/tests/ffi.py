@@ -567,7 +567,7 @@ def l_value(t, v):
     return (
         f"{t.name}("
         + ", ".join(
-            l_value(k, x) if many is None else "[" + ", ".join(l_value(k, y) for y in x) + "]"
+            l_value(k, x) if many is None else "(" + ", ".join(l_value(k, y) for y in x) + (",)" if len(x) == 1 else ")")
             for (n, k, many, w), x in zip(t.fields, v)
         )
         + ")"
@@ -577,7 +577,7 @@ def l_value(t, v):
 def l_struct(s):
     w = lambda words: " where " + ", ".join(words) if words else ""
     return f"type {s.name}{w(s.words)}:\n" + "".join(
-        f"    {n}: {l_type(k) if many is None else f'Array[{l_type(k)}, {many}]'}{w(words)}\n"
+        f"    {n}: {l_type(k) if many is None else f'NTuple[{l_type(k)}, {many}]'}{w(words)}\n"
         for n, k, many, words in s.fields
     )
 
@@ -604,15 +604,15 @@ machine(m: Machine, p: var Machine) -> Clong = foreign("LIB")
 var m = Machine(nowhere, Clong(-70000), Csize(7), -3)
 say("as wide as the machine has it", machine(Machine(nowhere, Clong(-70000), Csize(7), -3), var m) == Clong(-69999))
 type Person:
-    name: Array[u8, 16]
+    name: NTuple[u8, 16]
     age: i32
 birthday(p: var Person) -> nothing = foreign("LIB")
 oldest(ps: Array[Person], n: i32) -> Address = foreign("LIB")
-var zoe = Person(withzero("zoe", 16), 41)
+var zoe = Person(withzero(NTuple[u8, 16], "zoe"), 41)
 birthday(var zoe)
 say("letters in a struct", untilzero(zoe.name) == "ZOE" and zoe.age == 42)
 place = memory(2 * sizeof(Person))
-write([zoe, Person(withzero("bo", 16), 50)], place)
+write([zoe, Person(withzero(NTuple[u8, 16], "bo"), 50)], place)
 both = try read(Array[Person], place, 2)
 say("through an address", untilzero(both[1].name) == "bo" and offsetof(Person.age) == 16)
 free(place)
@@ -864,9 +864,9 @@ REFUSED = [
     ('type H:\n    a: Array[u8]\nf(h: H, n: i32) -> nothing = foreign("c")\nf(H([1]), 1)', None),
     (
         'type H:\n    a: Array[u8]\n    b: i32\nf(h: H) -> nothing = foreign("c")\nf(H([1], 2))',
-        "say how many go inside",
+        "NTuple[",
     ),
-    ("type H:\n    a: Array[u8, 4]\nprint(bytes(H([1, 2])))", "always holds exactly 4"),
+    ("type H:\n    a: NTuple[u8, 4]\nprint(bytes(H((1, 2))))", "NTuple[u8, 4]"),
     ("type H:\n    a: i32\nh = try read(H, [u8(1), u8(2)])\nprint(h)", "takes 4 bytes, and these are more or fewer"),
     ("type H where a > 1:\n    a: i32", "put it on a field"),
     ("print(offsetof(3))", "offsetof(Header.length)"),

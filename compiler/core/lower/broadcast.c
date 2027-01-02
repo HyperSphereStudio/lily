@@ -1,13 +1,14 @@
 /* Part of core/lower.c: working on many values at once.
 
-   sqrt.(xs .* 2 .+ 1) is a list, or a grid, of sqrt(x * 2 + 1). Whatever has a dot belongs to one loop, so nothing is stored on the way:
+   sqrt.(xs .* 2 .+ 1) is an array of sqrt(x * 2 + 1). Whatever has a dot belongs to one loop, so nothing is stored on the way:
    the parts without a dot are worked out first, once, and then one pass after the other works out the whole expression.
 
-   Lists and ranges have to be equally long. If there is a grid among them, a length of 1 is stretched, and a list counts as a column. */
+   Lists and ranges have to be equally long. If something with more dimensions is among them, a length of 1 is stretched, and a list counts
+   as a column. */
 enum { MOST_PARTS = 64 };
 typedef struct {
     const char *name, *data, *shape; /* data: what is indexed. NULL for a single value, which every pass uses */
-    bool grid;
+    int dims;
 } Part;
 typedef struct {
     Part part[MOST_PARTS];
@@ -55,9 +56,9 @@ static void add_part(L *l, Spread *s, const Node *n) {
         if (is_same(s->part[i].name, p->name)) p->name = arena_fmt(l->ly->arena, "%s (%d)", show(l, n), s->n);
     s->n++;
     bind_atom(l, p->name, a);
-    if (is_list(a.type) || in_base(l, a.type, "Range") || in_base(l, a.type, "Spaced")) p->data = p->name;
-    else if (in_base(l, a.type, "Grid")) {
-        p->grid = true;
+    if (is_list(a.type) || in_base(l, a.type, "Range") || in_base(l, a.type, "Spaced")) p->data = p->name, p->dims = 1;
+    else if (in_base(l, a.type, "Array")) {
+        p->dims = dims_in(l, a.type);
         bind_atom(l, p->data = arena_fmt(l->ly->arena, "%s.data", p->name), get(l, n, a, field_of(a.type, "data")));
         bind_atom(l, p->shape = arena_fmt(l->ly->arena, "%s.shape", p->name), get(l, n, a, field_of(a.type, "shape")));
     }
@@ -145,16 +146,18 @@ static Atom broadcast(L *l, const Node *n, Type *want) {
     find_parts(l, &s, n);
     Atom out = {.type = NOTHING};
     if (l->dead) return out;
-    int many = 0;
-    bool grid = false;
-    for (int i = 0; i < s.n; i++) many += !!s.part[i].data, grid |= s.part[i].grid;
+    int many = 0, dims = 0;
+    for (int i = 0; i < s.n; i++) {
+        many += !!s.part[i].data;
+        if (s.part[i].dims > dims) dims = s.part[i].dims;
+    }
     if (!many) { /* only single values, so the dots change nothing */
         out = expr(l, one_pass(l, &s, n), want);
         l->env = env;
         return out;
     }
     Node *groups = node_new(ly, N_LIST, n->line, n->col, 0);
-    if (!grid) {
+    if (dims == 1) {
         Atom size = {0};
         for (int i = 0, seen = 0; i < s.n; i++) {
             if (!s.part[i].data) continue;
@@ -173,7 +176,16 @@ static Atom broadcast(L *l, const Node *n, Type *want) {
     for (int i = 0, seen = 0; i < s.n; i++) {
         Part *p = &s.part[i];
         if (!p->data) continue;
-        if (!p->shape) bind_atom(l, p->shape = arena_fmt(ly->arena, ".shape %d", i), ask_helper(l, n, "columnshape", length_of(l, n, p), (Atom){0}, 1, NULL));
+        if (!p->shape) { /* a list */
+            Atom *only = arena_get(ly->arena, sizeof *only);
+            *only = length_of(l, n, p);
+            bind_atom(l, p->shape = arena_fmt(ly->arena, ".shape %d", i), tuple_of(l, n, only, 1));
+        }
+        if (p->dims < dims) {
+            const char *longer = arena_fmt(ly->arena, ".widened %d", i);
+            bind_atom(l, longer, ask_helper(l, n, "widened", expr(l, word_node(l, n, p->shape), NULL), expr(l, ones(l, n, dims), NULL), 2, NULL));
+            p->shape = longer;
+        }
         Atom its = expr(l, word_node(l, n, p->shape), NULL);
         shape = seen++ ? ask_helper(l, n, "commonshape", shape, its, 2, NULL) : its;
     }
@@ -202,7 +214,7 @@ static Atom broadcast(L *l, const Node *n, Type *want) {
         Node *arm = node_new(ly, N_PAIR, n->line, n->col, 2, alike, steps_node(l, n, as_step(l, n, data), NULL));
         data = node_new(ly, N_IF, n->line, n->col, 2, node_new(ly, N_LIST, n->line, n->col, 1, arm), node_new(ly, N_BLOCK, n->line, n->col, 1, ready));
     }
-    out = expr(l, from_base(l, n, "Grid", node_new(ly, N_LIST, n->line, n->col, 2, data, word_node(l, n, ".shape"))), want);
+    out = expr(l, from_base(l, n, "shaped", node_new(ly, N_LIST, n->line, n->col, 2, data, word_node(l, n, ".shape"))), want);
     l->env = env;
     return out;
 }

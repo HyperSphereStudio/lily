@@ -5,27 +5,26 @@ public interpolate(xs: Array[Real], ys: Array[Real], x: Real) -> Real:
     check(length(xs) == length(ys) and length(xs) >= 2, "give at least 2 points")
     i = clamp(search(xs, x) - 1, 0, length(xs) - 2)
     ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i])
-# on a grid of any number of dimensions, at a position between whole numbers
-public interpolate(g: Grid[Real], at: Array[Real]) -> Real:
-    n = length(g.shape)
-    check(length(at) == n, "give a position in every dimension")
-    base = for d in 0..<n: clamp(Int(floor(at[d])), 0, max(g.shape[d] - 2, 0))
+# in an array of any number of dimensions, at a position between whole numbers
+public interpolate(a: Array[Real, N], at: Array[Real]) -> Real:
+    check(length(at) == N, "give a position in every dimension")
+    base = for d in 0..<N: clamp(Int(floor(at[d])), 0, max(size(a, d) - 2, 0))
     var corners = 1
-    for _ in 1..n: corners *= 2
+    for _ in 1..N: corners *= 2
     var total = 0.0
     for k in 0..<corners:
         var factor = 1.0
         var left = k
         var place = 0
         var step = 1
-        for d in 0..<n:
+        for d in 0..<N:
             up = left % 2
             left = div(left, 2)
             t = at[d] - Real(base[d])
             factor *= if up == 1: t else: 1.0 - t
-            place += step * min(base[d] + up, g.shape[d] - 1)
-            step *= g.shape[d]
-        if factor != 0.0: total += factor * g.data[place]
+            place += step * min(base[d] + up, size(a, d) - 1)
+            step *= size(a, d)
+        if factor != 0.0: total += factor * a[place]
     total
 # a smooth curve through all points (cubic spline, with the bend at the ends as MATLAB and SciPy choose it)
 public type Spline:

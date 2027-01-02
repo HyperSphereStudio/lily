@@ -425,7 +425,7 @@ def run_all(lily, safe, check):
     )
     says(
         "a failed check names the file it is in",
-        {"app.lil": "use lib\nprint(f([1, 2], 5))", P("lib"): "public f(xs: Array[Int, n], i: Int) = xs[i]"},
+        {"app.lil": "use lib\nprint(f([1, 2], 5))", P("lib"): "public f(xs: Array[Int], i: Int) = xs[i]"},
         "app.lil:2: there is nothing at 'xs[i]', because it is outside the list\n  (./packages/lib/lib.lil:1 is where this came up)",
     )
     d = tempfile.mkdtemp()

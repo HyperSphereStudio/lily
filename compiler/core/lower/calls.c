@@ -42,31 +42,36 @@ static TypeBind *mixed(L *l, const Def *d, const Node *a, const Node *p, TypeBin
     }
     return env;
 }
+static int gathering(const Def *);
 static Type *arg_wanted(L *l, const char *s, const Space *via, const Atom *v, int i, int n, const Node *a, Type *want) {
     if (a->kind == N_NUM || a->kind == N_TEXT || a->kind == N_LAMBDA || (a->kind == N_NAME && find(l->env, str(a))))
         return NULL;
     Type *t = NULL;
     const Space *home = via ? via : l->g->now;
     for (Def *d = defs_of(l->g, s); d; d = d->next) {
-        if (!among(l->g, home, d) || d->nparam != n || d->node->kid[4]->kind == N_NONE) continue;
+        const int from = d->nparam < n ? gathering(d) : n; /* the values from there on are its size: reshape([1, 2], 2, 1) */
+        if (!among(l->g, home, d) || d->nparam > n || i >= from || d->node->kid[4]->kind == N_NONE) continue;
         bool var, fit = true;
         const Node *p = pattern(d->params->kid[i], &var);
         if (!p || p->kind == N_ARROW) return NULL;
         Space *here = enter(l->g, d->from);
         TypeBind *was = l->types, *env = d->types;
-        for (int k = 0; k < n && fit; k++) {
+        for (int k = 0; k < from && fit; k++) {
             if (k == i) continue;
             bool other;
             const Node *q = pattern(d->params->kid[k], &other);
             if (q && v[k].type) fit = fits(l, q, v[k].type, &env) >= 0 || accepts_as(l, q, v[k].type);
         }
         if (fit) from_want(l, d, want, &env);
-        for (int k = 0; k < n && fit; k++) { /* a bare 3 is an Int, if nothing says otherwise */
+        for (int k = 0; k < from && fit; k++) { /* a bare 3 is an Int, if nothing says otherwise */
             bool other;
             const Node *q = k != i && !v[k].type && v[k].text ? pattern(d->params->kid[k], &other) : NULL;
             if (q && q->kind == N_NAME && unknown_letter(l, str(q)) && !lookup_type(env, str(q)))
                 env = bind_type(l->ly->arena, env, str(q), natural(v[k]));
         }
+        const Node *many = a->kind == N_ARRAY && p->kind == N_INDEX && p->kid[1]->n == 2 && array_name(str(p->kid[0])) ? p->kid[1]->kid[1] : NULL;
+        if (many && many->kind == N_NAME && unknown_letter(l, str(many)) && !lookup_type(env, str(many)))
+            env = bind_type(l->ly->arena, env, str(many), count_type(l->g, 1)); /* a list was written, which has one dimension */
         env = fit ? mixed(l, d, a, p, env) : env;
         l->types = env;
         Type *u = fit ? resolve(l, p, false) : NULL;
@@ -75,6 +80,7 @@ static Type *arg_wanted(L *l, const char *s, const Space *via, const Atom *v, in
         if (!fit) continue;
         if (u && a->kind == N_ARRAY && !is_list(u) && !(u->kind == T_STRUCT && field_of(u, "data") == 0))
             continue; /* a list was written */
+        if (!u && from < n) continue;
         if (!u || (t && t != u)) return NULL;
         t = u;
     }
@@ -175,13 +181,14 @@ static bool type_value(L *l, const Node *a, Atom *out) {
     if (f->kind != N_NAME && f->kind != N_FIELD) return false;
     if (f->kind == N_NAME) {
         const char *s = str(f);
-        if (find(l->env, s) || find(l->g->now->consts, s) || find(l->g->now->script, s)) return false;
-        TypeDef *d =
-            f->n == 1 && !lookup_type(l->types, s) && !type_base(s) && !array_name(s) ? named_type(l, f) : NULL;
-        if (!lookup_type(l->types, s) && !type_base(s) && !array_name(s) && !d) return false;
+        const Type *number = lookup_type(l->types, s);
+        if (find(l->env, s) || find(l->g->now->consts, s) || find(l->g->now->script, s) || (number && number->counts)) return false;
+        const bool many = array_name(s) || is_same(s, "NTuple"), known = lookup_type(l->types, s) || type_base(s) || many;
+        TypeDef *d = f->n == 1 && !known ? named_type(l, f) : NULL;
+        if (!known && !d) return false;
         if (is_same(s, "none") || (d && !d->nparam && d->node->kid[3]->kind == N_NONE))
             return false; /* a value already */
-        if (a == f && ((d && d->nparam) || array_name(s))) return false;
+        if (a == f && ((d && d->nparam) || many)) return false;
     } else if ((f->kid[0]->kind != N_NAME && f->kid[0]->kind != N_FIELD) || find(l->env, str(root_of(f))) ||
                !named_type(l, f))
         return false;

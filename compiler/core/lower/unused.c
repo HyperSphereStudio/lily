@@ -108,8 +108,6 @@ static void names_known(L *l, Def *d) {
         bool var;
         const Node *p = d->params->kid[i], *t = pattern(p, &var);
         know(l, &k, param_name(l, p));
-        if (t && t->kind == N_INDEX && t->kid[1]->n == 2 && t->kid[1]->kid[1]->kind == N_NAME)
-            know(l, &k, str(t->kid[1]->kid[1]));
         if (t && t->kind == N_INDEX)
             for (int j = 0; j < t->kid[1]->n; j++)
                 if (t->kid[1]->kid[j]->kind == N_NAME) know(l, &k, str(t->kid[1]->kid[j]));

@@ -63,10 +63,7 @@ Plan *run_plan(Run *r, Function *f) {
     Arena *a = r->m->ly->arena;
     Plan *p = f->plan = arena_get(a, sizeof *p);
     p->at = arena_get(a, ((size_t)f->nvalue + 1) * sizeof(int));
-    for (int i = 0; i < f->nparam; i++) {
-        run_place(p, f->param[i].v);
-        if (f->param[i].size) run_place(p, f->param[i].size);
-    }
+    for (int i = 0; i < f->nparam; i++) run_place(p, f->param[i].v);
     lay_out(a, p, f, f->body);
     int *uses = calloc((size_t)f->nvalue + 1, sizeof *uses);
     if (uses) count_uses(f->body, uses), used_once(f->body, uses);

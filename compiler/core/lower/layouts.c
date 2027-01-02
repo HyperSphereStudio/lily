@@ -75,12 +75,7 @@ static void note_layout(L *l, Type *t, const Node *on_type, const Node *fields) 
     }
     bool said = on_type->n > 0;
     for (int f = 0; f < t->nfield; f++) {
-        const Node *d = fields->kid[f], *type = d->kid[2];
-        long long n;
-        if (is_list(t->ftype[f]) && type->kind == N_INDEX && type->kid[1]->n == 2 &&
-            plain_int(type->kid[1]->kid[1], &n)) {
-            core_asked(a, t)->count[f] = (int)n; /* Array[u8, 16] */
-        }
+        const Node *d = fields->kid[f];
         for (int i = 0; i < d->kid[3]->n; i++) {
             const Node *w = d->kid[3]->kid[i];
             int word = layout_word(w, fields, false);
@@ -124,13 +119,11 @@ static const char *layout_table(L *l, const Node *n, Type *t) {
         if (at > end) buf_fmt(&b, "  %4d  %4d  (nothing)\\n", end, at - end);
         if (i == t->nfield) break;
         const Type *w = t->ftype[i];
-        int each, a, many = is_list(w) ? k->count[i] : 1;
-        in_c(l, n, is_list(w) ? w->elem : w, &each, &a);
-        buf_fmt(&b, "  %4d  %4d  %s: %s", at, each * many, t->field[i], is_list(w) ? "Array[" : "");
-        buf_fmt(&b, "%s", type_text(l, is_list(w) ? w->elem : w));
-        if (is_list(w)) buf_fmt(&b, ", %d]", many);
+        int size_in_c, a;
+        in_c(l, n, w, &size_in_c, &a);
+        buf_fmt(&b, "  %4d  %4d  %s: %s", at, size_in_c, t->field[i], type_text(l, w));
         buf_fmt(&b, k->order[i] == HIGH_FIRST ? ", bigendian\\n" : k->order[i] ? ", littleendian\\n" : "\\n");
-        end = at + each * many;
+        end = at + size_in_c;
     }
     const char *s = arena_text(l->g->keep, b.data, b.len - 2);
     buf_free(&b);

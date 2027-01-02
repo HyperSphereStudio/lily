@@ -16,7 +16,7 @@ public degree(p: Polynomial[T]) -> Int:
         for j in eachindex(b.terms): out[i + j] = out[i + j] + a.terms[i] * b.terms[j]
     Polynomial(out)
 (s: T) * (p: Polynomial[T]) = Polynomial(s * p.terms)
-# the value at x, which may be another kind of number, such as a grid's or a complex one
+# the value at x, which may be another kind of number, such as a matrix or a complex one
 public open evaluate(p: Polynomial[T], x):
     n = length(p.terms)
     var y = p.terms[n - 1] * one(x)

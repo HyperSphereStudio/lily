@@ -63,6 +63,11 @@ for what, typed, want in [
         "I don't know a function named 'foo' that takes these values\n    foo(x)\n    ^\n",
     ),
     (
+        "matrices and tuples are kept",
+        "m = [1 2; 3 4]\na = zeros(i8, 1, 2)\ne = zeros(0, 2)\nt = (1,)\nn: NTuple[u8, 4] = (1, 2, 3, 4)\nm\na\nsize(e)\nt\nn\n",
+        "[1 2\n 3 4]\n[0 0]\n(0, 2)\n(1,)\n(1, 2, 3, 4)\n",
+    ),
+    (
         "text, types and lists are kept",
         'type P:\n    a: Text\nvar ps = [P("é\\n")]\nadd(ps, P("b"))\nlength(ps[0].a)\nps[1]\n',
         "2\nP(a: b)\n",
@@ -117,7 +122,7 @@ want = [
     "[0.8, 1.4]",
     "none",
     "Node(l: Node(l: Leaf, v: 1), v: 2)",
-    "m: Grid[Real]",
+    "m: Array[Real, 2]",
     "A clean page.",
     "I don't know 'x' here",
     "Bye for now.",

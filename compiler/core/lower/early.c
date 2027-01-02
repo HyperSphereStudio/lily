@@ -123,7 +123,6 @@ static Function *caller(G *g, Arrow *a,
     g->ly->arena = g->keep;
     Function *f = a->fn = new_function(g, arena_fmt(g->keep, "call_%s", a->type->name), a->n + 1, at->line);
     for (int i = 0; i <= a->n; i++) {
-        f->param[i].fixed = -1;
         f->param[i].v = arena_get(g->keep, sizeof(Value));
         *f->param[i].v =
             (Value){.name = i ? arena_fmt(g->keep, "x%d", i) : "f", .type = i ? a->takes[i - 1] : a->type, .id = i};
@@ -253,6 +252,12 @@ static bool has_place(const L *l, const Type *t) {
 }
 /* m[i, j] on a type of someone's own: the function place(m, i, j) of the file that made the type says where in m.data it is. */
 static Atom placed(L *l, const Node *n, Atom m, const Node *args) {
+    if (in_base(l, m.type, "Array")) {
+        Atom *v = arena_get(l->ly->arena, ((size_t)args->n + 1) * sizeof *v);
+        right_many(l, n, m.type, args->n);
+        for (int i = 0; i < args->n; i++) v[i] = place_atom(l, args->kid[i], m, i, args->n);
+        return one_place(l, n, m, v, args->n);
+    }
     if (!has_place(l, m.type))
         AT(l, n,
            "%s cannot be indexed yet. Its file can say what that means: extend at(x: %s, i) = ..., and extend put(x: %s, i, value) for a new value",

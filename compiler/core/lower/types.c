@@ -11,6 +11,7 @@ static TypeDef *tuple_def(G *, const Node *, int);
 static Type *count_type(G *, long long);
 static bool is_count(const Node *), is_ntuple(const Node *), is_tuple(const Type *), count_of(L *, const Node *, const TypeBind *, long long *);
 static Type *resolve_ntuple(L *, const Node *, bool must);
+static bool in_base(const L *, const Type *, const char *);
 static int fits_count(L *, const Node *, Type *, TypeBind **), fits_ntuple(L *, const Node *, Type *, TypeBind **);
 static TypeDef *type_in(const Space *s, const char *n) {
     TypeDef *d = s->types;
@@ -127,6 +128,11 @@ static bool leads(Arena *a, TypesSeen *seen, const Type *t, const Type *in, bool
 static Type *part_type(const Type *t, int i) {
     return t->boxed && t->boxed[i] ? t->ftype[i]->elem : t->ftype[i];
 } /* as the source sees it */
+static bool same_all(Type *const *arg, int n) {
+    for (int i = 1; i < n; i++)
+        if (arg[i] != arg[0]) return false;
+    return true;
+}
 static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
     G *g = l->g;
     if (other_name(d)) {
@@ -162,7 +168,8 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
     for (int k = 0; k < d->nparam; k++) {
         t->arg[k] = arg[k];
         l->types = bind_type(g->keep, l->types, d->param[k], arg[k]);
-        name = arena_fmt(g->keep, "%s_%s", name, arg[k]->name);
+        if (!d->tuple || d->nparam < 4 || !same_all(arg, d->nparam)) name = arena_fmt(g->keep, "%s_%s", name, arg[k]->name);
+        else if (!k) name = arena_fmt(g->keep, "NTuple_%s_%d", arg[0]->name, d->nparam); /* NTuple[u16, 260] */
     }
     if (strlen(name) > 4000)
         AT(l, at,
@@ -280,7 +287,37 @@ static Type *resolve_arrow(L *l, const Node *n, bool must) {
     l->ly->arena = was;
     return t;
 }
-static bool array_name(const char *s) { return is_same(s, "Array") || is_same(s, "Span"); }
+static bool array_name(const char *s) { return is_same(s, "Array"); }
+/* Array[T, N]: with one dimension it is a list, which the compiler knows by itself. With more it is a type of the base library. */
+static Type *resolve_array(L *l, const Node *n, bool must) {
+    const Node *a = n->kid[1];
+    long long dims = 1;
+    if (a->n > 2) AT(l, n, "Array takes the type of its values, and how many dimensions it has, as in Array[Real, 2]");
+    if (a->n == 2 && !count_of(l, a->kid[1], l->types, &dims)) {
+        if (must) AT(l, a->kid[1], "how many dimensions an array has is a whole number, as in Array[Real, 2], and I can't work out '%s'", show(l, a->kid[1]));
+        return NULL;
+    }
+    if (dims < 1) AT(l, a->kid[1], "an array has at least one dimension");
+    Type *e = resolve(l, a->kid[0], must);
+    if (!e) return NULL;
+    if (dims > 1) {
+        Type *arg[2] = {e, count_type(l->g, dims)};
+        return make_struct(l, base_type(l, n, "Array"), arg, n);
+    }
+    Arena *was = l->ly->arena;
+    l->ly->arena = l->g->keep;
+    Type *t = type_array(l->ly, e);
+    l->ly->arena = was;
+    return t;
+}
+static int fits(L *, const Node *, Type *, TypeBind **);
+static int fits_array(L *l, const Node *p, Type *t, TypeBind **env) {
+    const Node *a = p->kid[1];
+    const bool more = in_base(l, t, "Array");
+    if ((!is_list(t) && !more) || (more && a->n == 1)) return -1;
+    const int k = fits(l, a->kid[0], more ? t->arg[0] : t->elem, env), d = a->n == 1 ? 3 : fits_count(l, a->kid[1], more ? t->arg[1] : count_type(l->g, 1), env);
+    return k < 0 || d < 0 ? -1 : k == 3 && d == 3 ? 3 : 2;
+}
 /* which of the functions in an arrow is this? A new one is added */
 static int function_in(L *l, const Node *at, Arrow *a, Type *f) {
     G *g = l->g;
@@ -300,7 +337,7 @@ static int function_in(L *l, const Node *at, Arrow *a, Type *f) {
     PUSH(g->keep, a->type->ftype, a->type->nfield, a->cap, one);
     return n;
 }
-/* what is between the brackets of Grid[Real, 2]: a type or a number */
+/* what is between the brackets of a type: a type or a number */
 static Type *type_part(L *l, const Node *n, bool must) {
     const Type *t = n->kind == N_NAME ? lookup_type(l->types, str(n)) : NULL;
     long long k;
@@ -339,15 +376,7 @@ static Type *resolve(L *l, const Node *n, bool must) {
     if (n->kind == N_INDEX && (n->kid[0]->kind == N_NAME || n->kid[0]->kind == N_FIELD)) {
         const char *base = n->kid[0]->kind == N_NAME ? str(n->kid[0]) : "";
         const Node *a = n->kid[1];
-        if (array_name(base) && a->n >= 1 && a->n <= 2) {
-            Type *e = resolve(l, a->kid[0], must);
-            if (!e) return NULL;
-            Arena *was = l->ly->arena;
-            l->ly->arena = l->g->keep;
-            Type *t = type_array(l->ly, e);
-            l->ly->arena = was;
-            return t;
-        }
+        if (array_name(base) && a->n) return resolve_array(l, n, must);
         TypeDef *d = named_type(l, n->kid[0]);
         if (d && a->n == d->nparam && d->nparam) {
             Type **arg = arena_get(l->ly->arena, (size_t)a->n * sizeof *arg);
@@ -485,9 +514,7 @@ static bool has_letter(L *l, const Node *n) {
     if (n->kind == N_NAME) return unknown_letter(l, str(n));
     if (n->kind == N_INDEX) {
         for (int i = 0; i < n->kid[1]->n; i++)
-            if (!(i == 1 && n->kid[0]->kind == N_NAME && array_name(str(n->kid[0]))) &&
-                has_letter(l, n->kid[1]->kid[i]))
-                return true;
+            if (has_letter(l, n->kid[1]->kid[i])) return true;
         return false;
     }
     if (n->kind == N_ARROW) return true;
@@ -569,11 +596,7 @@ static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
     if (p->kind == N_INDEX && (p->kid[0]->kind == N_NAME || p->kid[0]->kind == N_FIELD)) {
         const char *base = p->kid[0]->kind == N_NAME ? str(p->kid[0]) : "";
         const Node *a = p->kid[1];
-        if (array_name(base) && a->n >= 1) {
-            if (!is_list(t)) return -1;
-            int k = fits(l, a->kid[0], t->elem, env);
-            return k < 0 ? -1 : k == 3 ? 3 : 2;
-        }
+        if (array_name(base) && a->n) return fits_array(l, p, t, env);
         TypeDef *d = named_type(l, p->kid[0]);
         if (d && d->nparam && other_name(d)) {
             if (has_letter(l, p)) AT(l, p, "%s is only another name; where a type is left open, please write out what it stands for", d->name);

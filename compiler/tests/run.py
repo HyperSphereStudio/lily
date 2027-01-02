@@ -2,7 +2,7 @@
 
 python3 tests/run.py                 quick: most of the language, for after every change
 python3 tests/run.py language        how programs are read and compiled, with random programs
-python3 tests/run.py numbers         arithmetic, mathematics, ranges, lists and grids, and the library against NumPy
+python3 tests/run.py numbers         arithmetic, mathematics, ranges, lists and arrays, and the library against NumPy
 python3 tests/run.py machines        contexts, other machines and systems, and calling C
 python3 tests/run.py safety          attacks, damaged programs, and letting go of memory
 python3 tests/run.py full            all of it, with many more random programs: before a version is complete
@@ -20,12 +20,12 @@ import time
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 SETS = {
-    "quick": "samples mutable stops messages reach small ranges grids tuples operators promotion broadcast partial docs shorter compiler learning untyped",
-    "language": "mutable proofs conversation random_programs samples contexts stops messages reach parallel storage ranges grids tuples operators promotion broadcast partial docs shorter compiler learning untyped",
-    "numbers": "models random_programs maths small ranges grids tuples operators promotion broadcast samples",
+    "quick": "samples mutable stops messages reach small ranges arrays tuples operators promotion broadcast partial docs shorter compiler learning untyped",
+    "language": "mutable proofs conversation random_programs samples contexts stops messages reach parallel storage ranges arrays tuples operators promotion broadcast partial docs shorter compiler learning untyped",
+    "numbers": "models random_programs maths small ranges arrays tuples operators promotion broadcast samples",
     "machines": "ffi system foreign maths modules parallel contexts targets definitions",
     "safety": "mutable damaged security random_programs stops storage",
-    "full": "models mutable ffi damaged security system foreign random_programs conversation maths samples proofs stops reach modules small parallel contexts ranges grids tuples messages targets operators promotion broadcast storage partial definitions docs shorter compiler learning untyped",
+    "full": "models mutable ffi damaged security system foreign random_programs conversation maths samples proofs stops reach modules small parallel contexts ranges arrays tuples messages targets operators promotion broadcast storage partial definitions docs shorter compiler learning untyped",
 }  # the slow ones first, so that none of them is left over at the end
 
 

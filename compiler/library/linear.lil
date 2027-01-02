@@ -5,24 +5,24 @@ public type Singular
 public type NotPositive
 
 # ---- making and taking apart
-public identity(n: Int) -> Grid[Real] = build(n, n, (i, j) => if i == j: 1.0 else: 0.0)
+public identity(n: Int) -> Array[Real, 2] = build(n, n, (i, j) => if i == j: 1.0 else: 0.0)
 # the same with the kind of number that `like` is
-public identity(n: Int, like: T) -> Grid[T] = build(n, n, (i, j) => if i == j: one(like) else: zero(like))
-public diag(a: Grid[T]) -> Array[T] = for i in 0..<min(size(a, 0), size(a, 1)): a[i, i]
-public diagm(xs: Array[T]) -> Grid[T] = build(length(xs), length(xs), (i, j) => if i == j: xs[i] else: zero(xs[0]))
-public tr(a: Grid[T]) = sum(diag(a))
+public identity(n: Int, like: T) -> Array[T, 2] = build(n, n, (i, j) => if i == j: one(like) else: zero(like))
+public diag(a: Array[T, 2]) -> Array[T] = for i in 0..<min(size(a, 0), size(a, 1)): a[i, i]
+public diagm(xs: Array[T]) -> Array[T, 2] = build(length(xs), length(xs), (i, j) => if i == j: xs[i] else: zero(xs[0]))
+public tr(a: Array[T, 2]) = sum(diag(a))
 # the upper and the lower triangle; the rest becomes 0
-public triu(a: Grid[T]) -> Grid[T] = build(size(a, 0), size(a, 1), (i, j) => if j >= i: a[i, j] else: zero(a[i, j]))
-public tril(a: Grid[T]) -> Grid[T] = build(size(a, 0), size(a, 1), (i, j) => if j <= i: a[i, j] else: zero(a[i, j]))
-public issymmetric(a: Grid[T]) -> Bool = ndims(a) == 2 and a == transpose(a)
-public ishermitian(a: Grid[T]) -> Bool = ndims(a) == 2 and a == a'
+public triu(a: Array[T, 2]) -> Array[T, 2] = build(size(a, 0), size(a, 1), (i, j) => if j >= i: a[i, j] else: zero(a[i, j]))
+public tril(a: Array[T, 2]) -> Array[T, 2] = build(size(a, 0), size(a, 1), (i, j) => if j <= i: a[i, j] else: zero(a[i, j]))
+public issymmetric(a: Array[T, 2]) -> Bool = a == transpose(a)
+public ishermitian(a: Array[T, 2]) -> Bool = a == a'
 public cross(a: Array[T], b: Array[T]) -> Array[T]:
     check(length(a) == 3 and length(b) == 3, "cross needs two lists of 3")
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-# every number of a times the whole of b, for grids of any number of dimensions
-public kron(a: Grid[A], b: Grid[B]):
-    check(ndims(a) == ndims(b), "kron needs grids with as many dimensions as each other")
-    build(map((n, m) => n * m, size(a), size(b)), at => a[CartesianIndex(map((i, m) => div(i, m), at.data, size(b)))] * b[CartesianIndex(map((i, m) => i % m, at.data, size(b)))])
+# every number of a times the whole of b, for arrays of any number of dimensions
+public kron(a: Array[A, N], b: Array[B, N]):
+    k = size(b)
+    build(ntuple(d => size(a, d) * k[d], N), at => a[ntuple(d => div(at[d], k[d]), N)] * b[ntuple(d => at[d] % k[d], N)])
 
 # ---- sizes of things
 # the length of a vector, without overflow on the way
@@ -33,25 +33,24 @@ public norm(xs: Array[T]) -> Real:
     biggest * sqrt(sum(for x in xs: (weight(x) / biggest) * (weight(x) / biggest)))
 # norm(xs, 1.0) adds up sizes; the larger p, the more only the largest counts
 public norm(xs: Array[T], p: Real) -> Real = pow(sum(for x in xs: pow(weight(x), p)), 1.0 / p)
-public norm(a: Grid[T]) -> Real = norm(a.data)
 public normalize(xs: Array[T]) -> Array[T]:
     n = norm(xs)
     check(n > 0.0, "a list of zeros has no direction")
     for x in xs: scaled(x, 1.0 / n)
 
-square(a: Grid[T]) = check(length(a.shape) == 2 and a.shape[0] == a.shape[1], "this needs as many rows as columns")
+square(a: Array[T, 2]) = check(size(a, 0) == size(a, 1), "this needs as many rows as columns")
 
 # ---- solving
-# a with its rows in this order is l * u; both are kept in one grid
+# a with its rows in this order is l * u; both are kept in one matrix
 public type LU[T]:
-    packed: Grid[T]
+    packed: Array[T, 2]
     order: Array[Int]
     swaps: Int
     singular: Bool
-public lu(a: Grid[T]) -> LU[T]:
+public lu(a: Array[T, 2]) -> LU[T]:
     square(a)
-    n = a.shape[0]
-    m = copy(a.data)
+    n = size(a, 0)
+    m = copy(items(a))
     order = for i in 0..<n: i
     var swaps = 0
     var singular = false
@@ -75,13 +74,13 @@ public lu(a: Grid[T]) -> LU[T]:
             factor = m[i + k * n] / m[k + k * n]
             m[i + k * n] = factor
             for j in k + 1..<n: m[i + j * n] = m[i + j * n] - factor * m[k + j * n]
-    LU(Grid(m, [n, n]), order, swaps, singular)
+    LU(reshape(m, n, n), order, swaps, singular)
 # x with a * x == b
 public solve(f: LU[T], b: Array[T]) -> Array[T] or Singular:
     if f.singular: return Singular
     n = length(b)
-    check(n == f.packed.shape[0], "the right side has the wrong length")
-    m = f.packed.data
+    check(n == size(f.packed, 0), "the right side has the wrong length")
+    m = items(f.packed)
     x = pick(b, f.order)
     for i in 0..<n:
         for j in 0..<i: x[i] = x[i] - m[i + j * n] * x[j]
@@ -90,44 +89,44 @@ public solve(f: LU[T], b: Array[T]) -> Array[T] or Singular:
         for j in i + 1..<n: x[i] = x[i] - m[i + j * n] * x[j]
         x[i] = x[i] / m[i + i * n]
     x
-public solve(a: Grid[T], b: Array[T]) -> Array[T] or Singular = solve(lu(a), b)
+public solve(a: Array[T, 2], b: Array[T]) -> Array[T] or Singular = solve(lu(a), b)
 # one solution for every column of b
-public solve(a: Grid[T], b: Grid[T]) -> Grid[T] or Singular:
+public solve(a: Array[T, 2], b: Array[T, 2]) -> Array[T, 2] or Singular:
     f = lu(a)
     if f.singular: return Singular
-    check(length(b.shape) == 2 and b.shape[0] == a.shape[0], "the right side has the wrong shape")
+    check(size(b, 0) == size(a, 0), "the right side has the wrong size")
     mapslices(c => solve(f, c) catch c, b, dims: 0)
-public inv(a: Grid[T]) -> Grid[T] or Singular:
+public inv(a: Array[T, 2]) -> Array[T, 2] or Singular:
     square(a)
-    if length(a.data) == 0: return a
-    try solve(a, identity(a.shape[0], a.data[0]))
-public det(a: Grid[T]) -> T:
-    check(length(a.data) > 0, "an empty grid has no determinant here")
+    if length(a) == 0: return a
+    try solve(a, identity(size(a, 0), a[0]))
+public det(a: Array[T, 2]) -> T:
+    check(length(a) > 0, "an empty matrix has no determinant here")
     f = lu(a)
-    if f.singular: return zero(a.data[0])
+    if f.singular: return zero(a[0])
     d = product(diag(f.packed))
     if f.swaps % 2 == 1: zero(d) - d else: d
 
 # ---- a = q * r, where the columns of q are at right angles and r is upper triangular
 # Whole numbers cannot be divided and stay whole, so these go on with real ones
-reals(a: Grid[Int]) -> Grid[Real] = map(x => Real(x), a)
-public lu(a: Grid[Int]) = lu(reals(a))
-public qr(a: Grid[Int]) = qr(reals(a))
-public inv(a: Grid[Int]) = inv(reals(a))
-public det(a: Grid[Int]) = det(reals(a))
-public solve(a: Grid[Int], b: Array[Int]) = solve(reals(a), for x in b: Real(x))
-public solve(a: Grid[Int], b: Array[Real]) = solve(reals(a), b)
-public solve(a: Grid[Real], b: Array[Int]) = solve(a, for x in b: Real(x))
+reals(a: Array[Int, 2]) -> Array[Real, 2] = map(x => Real(x), a)
+public lu(a: Array[Int, 2]) = lu(reals(a))
+public qr(a: Array[Int, 2]) = qr(reals(a))
+public inv(a: Array[Int, 2]) = inv(reals(a))
+public det(a: Array[Int, 2]) = det(reals(a))
+public solve(a: Array[Int, 2], b: Array[Int]) = solve(reals(a), for x in b: Real(x))
+public solve(a: Array[Int, 2], b: Array[Real]) = solve(reals(a), b)
+public solve(a: Array[Real, 2], b: Array[Int]) = solve(a, for x in b: Real(x))
 
 public type QR[T]:
-    q: Grid[T]
-    r: Grid[T]
-public qr(a: Grid[T]) -> QR[T]:
-    check(length(a.shape) == 2 and length(a.data) > 0, "qr needs 2 dimensions")
-    n = a.shape[0]
-    m = a.shape[1]
-    r = copy(a.data)
-    q = copy(identity(n, a.data[0]).data)
+    q: Array[T, 2]
+    r: Array[T, 2]
+public qr(a: Array[T, 2]) -> QR[T]:
+    check(length(a) > 0, "an empty matrix has no qr")
+    n = size(a, 0)
+    m = size(a, 1)
+    r = copy(items(a))
+    q = copy(items(identity(n, a[0])))
     for k in 0..<min(n - 1, m):
         x = for i in k..<n: r[i + k * n]
         sizex = norm(x)
@@ -146,7 +145,7 @@ public qr(a: Grid[T]) -> QR[T]:
             for j in eachindex(w): q[i + (k + j) * n] = q[i + (k + j) * n] - s * conjugate(w[j])
     for i in 1..<n:
         for j in 0..<min(i, m): r[i + j * n] = zero(r[i + j * n])
-    QR(Grid(q, [n, n]), Grid(r, [n, m]))
+    QR(reshape(q, n, n), reshape(r, n, m))
 twice(x) = x + x
 # conjugate(w) times the part of a column of m that starts at `from`
 sumover(w: Array[T], m: Array[T], from: Int) -> T:
@@ -154,8 +153,8 @@ sumover(w: Array[T], m: Array[T], from: Int) -> T:
     for i in 1..<length(w): s = s + conjugate(w[i]) * m[from + i]
     s
 # r * x == b for an upper triangular r
-public solveupper(r: Grid[T], b: Array[T]) -> Array[T] or Singular:
-    n = r.shape[1]
+public solveupper(r: Array[T, 2], b: Array[T]) -> Array[T] or Singular:
+    n = size(r, 1)
     x = slice(b, 0, n)
     for k in 0..<n:
         i = n - 1 - k
@@ -163,8 +162,8 @@ public solveupper(r: Grid[T], b: Array[T]) -> Array[T] or Singular:
         if weight(r[i, i]) == 0.0: return Singular
         x[i] = x[i] / r[i, i]
     x
-public solvelower(l: Grid[T], b: Array[T]) -> Array[T] or Singular:
-    n = l.shape[1]
+public solvelower(l: Array[T, 2], b: Array[T]) -> Array[T] or Singular:
+    n = size(l, 1)
     x = slice(b, 0, n)
     for i in 0..<n:
         for j in 0..<i: x[i] = x[i] - l[i, j] * x[j]
@@ -172,15 +171,15 @@ public solvelower(l: Grid[T], b: Array[T]) -> Array[T] or Singular:
         x[i] = x[i] / l[i, i]
     x
 # the x that brings a * x closest to b, for more rows than columns
-public leastsquares(a: Grid[T], b: Array[T]) -> Array[T] or Singular:
-    check(a.shape[0] >= a.shape[1] and length(b) == a.shape[0], "leastsquares needs at least as many rows as columns, and one value for row")
+public leastsquares(a: Array[T, 2], b: Array[T]) -> Array[T] or Singular:
+    check(size(a, 0) >= size(a, 1) and length(b) == size(a, 0), "leastsquares needs at least as many rows as columns, and one value for row")
     f = qr(a)
     try solveupper(f.r, f.q' * b)
-# a = l * adjoint(l), for a symmetric (or, if complex, hermitian) grid that is positive
-public cholesky(a: Grid[T]) -> Grid[T] or NotPositive:
+# a = l * adjoint(l), for a symmetric (or, if complex, hermitian) matrix that is positive
+public cholesky(a: Array[T, 2]) -> Array[T, 2] or NotPositive:
     square(a)
-    n = a.shape[0]
-    l = for x in a.data: zero(x)
+    n = size(a, 0)
+    l = for x in a: zero(x)
     for j in 0..<n:
         var d = a[j, j]
         for k in 0..<j: d = d - l[j + k * n] * conjugate(l[j + k * n])
@@ -191,22 +190,22 @@ public cholesky(a: Grid[T]) -> Grid[T] or NotPositive:
             var s = a[i, j]
             for k in 0..<j: s = s - l[i + k * n] * conjugate(l[j + k * n])
             l[i + j * n] = scaled(s, 1.0 / root)
-    Grid(l, [n, n])
+    reshape(l, n, n)
 positiveroot(d: Real) = if d > 0.0: sqrt(d) else: 0.0
 positiveroot(d: Complex[Real]) = positiveroot(d.re)
 
 # ---- eigenvalues
 public type Eigen[T]:
     values: Array[T]
-    vectors: Grid[T]                          # column j belongs to values[j]
-# of a symmetric grid of reals: real values from small to large, and vectors at right angles
-public eigensymmetric(a: Grid[Real]) -> Eigen[Real]:
+    vectors: Array[T, 2]                          # column j belongs to values[j]
+# of a symmetric matrix of reals: real values from small to large, and vectors at right angles
+public eigensymmetric(a: Array[Real, 2]) -> Eigen[Real]:
     square(a)
-    n = a.shape[0]
+    n = size(a, 0)
     for i in 0..<n:
-        for j in 0..<i: check(close(a[i, j], a[j, i]), "this grid is not symmetric")
-    m = copy(a.data)
-    v = copy(identity(n).data)
+        for j in 0..<i: check(close(a[i, j], a[j, i]), "this matrix is not symmetric")
+    m = copy(items(a))
+    v = copy(items(identity(n)))
     small = 1e-32 * sum(for x in m: x * x)
     for _ in 1..60:
         var off = 0.0
@@ -232,15 +231,15 @@ turn(m: Array[Real], a: Int, b: Int, c: Real, s: Real):
     y = m[b]
     m[a] = c * x - s * y
     m[b] = s * x + c * y
-# of any square grid, real or complex. The results are complex. Vectors have length 1.
-public eigen(a: Grid[T]) -> Eigen[Complex[Real]]:
+# of any square matrix, real or complex. The results are complex. Vectors have length 1.
+public eigen(a: Array[T, 2]) -> Eigen[Complex[Real]]:
     square(a)
-    n = a.shape[0]
+    n = size(a, 0)
     f = schur(map(x => complex(x), a))
     t = f.t
-    big = norm(t.data)
+    big = norm(t)
     # solve (t - value) y = 0 from below, then turn y back
-    y = copy(identity(n, Complex(1.0, 0.0)).data)
+    y = copy(items(identity(n, Complex(1.0, 0.0))))
     for k in 0..<n:
         for back in 0..<k:
             i = k - 1 - back
@@ -248,20 +247,20 @@ public eigen(a: Grid[T]) -> Eigen[Complex[Real]]:
             for j in i + 1..<k: s = s + t[i, j] * y[j + k * n]
             gap = t[k, k] - t[i, i]
             y[i + k * n] = s / (if abs(gap) < 1e-16 * big: Complex(1e-16 * big + 1e-300, 0.0) else: gap)
-    v = f.q * Grid(y, [n, n])
+    v = f.q * reshape(y, n, n)
     lengths = mapslices(xs => norm(xs), v, dims: 0)
     Eigen(diag(t), build(n, n, (i, j) => v[i, j] / lengths[j]))
-public eigvals(a: Grid[T]) -> Array[Complex[Real]] = diag(schur(map(x => complex(x), a)).t)
+public eigvals(a: Array[T, 2]) -> Array[Complex[Real]] = diag(schur(map(x => complex(x), a)).t)
 # a = q * t * adjoint(q), with t upper triangular
 public type Schur:
-    q: Grid[Complex[Real]]
-    t: Grid[Complex[Real]]
-public schur(a: Grid[Complex[Real]]) -> Schur:
+    q: Array[Complex[Real], 2]
+    t: Array[Complex[Real], 2]
+public schur(a: Array[Complex[Real], 2]) -> Schur:
     square(a)
-    n = a.shape[0]
+    n = size(a, 0)
     blank = Complex(0.0, 0.0)
-    h = copy(a.data)
-    q = copy(identity(n, Complex(1.0, 0.0)).data)
+    h = copy(items(a))
+    q = copy(items(identity(n, Complex(1.0, 0.0))))
     # first make everything below the line under the diagonal zero
     for k in 0..<n - 2:
         for back in 0..<n - 2 - k:
@@ -284,7 +283,7 @@ public schur(a: Grid[Complex[Real]]) -> Schur:
             tries = 0
             continue
         tries += 1
-        check(tries < 500, "the eigenvalues did not settle; look for nan or inf in this grid")
+        check(tries < 500, "the eigenvalues did not settle; look for nan or inf in this matrix")
         shift = if tries % 11 == 10: h[high + high * n] + Complex(abs(h[high + (high - 1) * n]), 0.0) else: nearestroot(h[high - 1 + (high - 1) * n], h[high - 1 + high * n], h[high + (high - 1) * n], h[high + high * n])
         var x = h[low + low * n] - shift
         var y = h[low + 1 + low * n]
@@ -294,7 +293,7 @@ public schur(a: Grid[Complex[Real]]) -> Schur:
             if k + 1 < high:
                 x = h[k + 1 + k * n]
                 y = h[k + 2 + k * n]
-    Schur(Grid(q, [n, n]), triu(Grid(h, [n, n])))
+    Schur(reshape(q, n, n), triu(reshape(h, n, n)))
 # the eigenvalue of [[a, b], [c, d]] that lies closest to d
 nearestroot(a: Complex[Real], b: Complex[Real], c: Complex[Real], d: Complex[Real]) -> Complex[Real]:
     half = (a - d) / 2.0
@@ -323,18 +322,18 @@ rotateaway(h: Array[Complex[Real]], q: Array[Complex[Real]], n: Int, i: Int, j: 
 
 # ---- a = u * diagm(values) * v', the values from large to small
 public type SVD:
-    u: Grid[Real]
+    u: Array[Real, 2]
     values: Array[Real]
-    v: Grid[Real]
-public svd(a: Grid[Real]) -> SVD:
-    check(length(a.shape) == 2 and length(a.data) > 0, "svd needs 2 dimensions")
-    if a.shape[0] < a.shape[1]:
+    v: Array[Real, 2]
+public svd(a: Array[Real, 2]) -> SVD:
+    check(length(a) > 0, "an empty matrix has no svd")
+    if size(a, 0) < size(a, 1):
         other = svd(transpose(a))
         return SVD(other.v, other.values, other.u)
-    n = a.shape[0]
-    m = a.shape[1]
-    u = copy(a.data)
-    v = copy(identity(m).data)
+    n = size(a, 0)
+    m = size(a, 1)
+    u = copy(items(a))
+    v = copy(items(identity(m)))
     for _ in 1..60:                             # turn columns until all are at right angles
         var turned = false
         for p in 0..<m:
@@ -364,10 +363,10 @@ public svd(a: Grid[Real]) -> SVD:
     raw = build(n, m, (i, j) => if values[j] > tiny: u[i + bysize[j] * n] / values[j] else: 0.0)
     SVD(completed(raw), values, build(m, m, (i, j) => v[i + bysize[j] * m]))
 # replaces columns of zeros by directions at right angles to all the others
-completed(u: Grid[Real]) -> Grid[Real]:
-    n = u.shape[0]
-    m = u.shape[1]
-    out = copy(u.data)
+completed(u: Array[Real, 2]) -> Array[Real, 2]:
+    n = size(u, 0)
+    m = size(u, 1)
+    out = copy(items(u))
     var next = 0
     for j in 0..<m:
         if sum(for i in 0..<n: abs(out[i + j * n])) > 0.0: continue
@@ -382,34 +381,34 @@ completed(u: Grid[Real]) -> Grid[Real]:
             if length > 0.001:
                 for i in 0..<n: out[i + j * n] = c[i] / length
                 break
-    Grid(out, [n, m])
-public svdvals(a: Grid[Real]) -> Array[Real] = svd(a).values
+    reshape(out, n, m)
+public svdvals(a: Array[Real, 2]) -> Array[Real] = svd(a).values
 # how many rows are independent
-public rank(a: Grid[Real]) -> Int:
+public rank(a: Array[Real, 2]) -> Int:
     values = svdvals(a)
-    limit = Real(max(a.shape)) * 2.3e-16 * max(values)
+    limit = Real(max(size(a, 0), size(a, 1))) * 2.3e-16 * max(values)
     count(x => x > limit, values)
 # how much errors in b can grow in solve(a, b)
-public cond(a: Grid[Real]) -> Real:
+public cond(a: Array[Real, 2]) -> Real:
     values = svdvals(a)
     max(values) / min(values)
 # works for any shape, and when solve cannot: the smallest x that brings a * x closest to b is pinv(a) * b
-public pinv(a: Grid[Real]) -> Grid[Real]:
+public pinv(a: Array[Real, 2]) -> Array[Real, 2]:
     f = svd(a)
-    limit = Real(max(a.shape)) * 2.3e-16 * max(f.values)
-    turned = map((x, s) => if s > limit: x / s else: 0.0, f.v, f.values')
+    limit = Real(max(size(a, 0), size(a, 1))) * 2.3e-16 * max(f.values)
+    turned = ((x, s) => if s > limit: x / s else: 0.0).(f.v, f.values')
     turned * f.u'
 # exp of a matrix: 1 + a + a^2/2 + ..., the solution of x' = a x. For exp of each value by itself, write exp.(a)
-extend exp(a: Grid[T]) -> Grid[T]:
+extend exp(a: Array[T, 2]) -> Array[T, 2]:
     square(a)
-    n = a.shape[0]
+    n = size(a, 0)
     var halvings = 0
     var big = max(mapslices(xs => sum(for x in xs: weight(x)), a, dims: 1))
     while big > 0.5:
         big /= 2.0
         halvings += 1
     x = map(v => scaled(v, pow(0.5, Real(halvings))), a)
-    unit = identity(n, a.data[0])
+    unit = identity(n, a[0])
     var c = 0.5
     var power = x
     var top = unit + map(v => scaled(v, 0.5), x)

@@ -36,6 +36,7 @@ static Atom index_atom(L *l, const Node *n, Atom xs) {
     say_last(l, n, xs, 0, 1);
     Atom i = settle(l, n, expr(l, n, l->fn->proven ? &ly_type[T_I32] : INT), l->fn->proven ? &ly_type[T_I32] : INT);
     l->env = env;
+    if (is_position(i.type) && i.type->nfield == 1) return get(l, n, i, 0); /* (3,), from code that works for any number of dimensions */
     if (in_base(l, i.type, "Range") || (!l->fn->proven && is_list(i.type) && (i.type->elem == INT || i.type->elem == FLAG))) return i;
     if (i.type->kind != T_I32 && i.type->kind != T_I64)
         AT(l, n, "an index is a whole number of type i32 or Int, not %s", type_text(l, i.type));
@@ -114,9 +115,7 @@ static const char *open_type(L *l, const Node *p, const TypeBind *env) {
     if (p->kind == N_NAME) return unknown_letter(l, str(p)) && !lookup_type((TypeBind *)env, str(p)) ? str(p) : NULL;
     const char *s = NULL;
     if (p->kind == N_INDEX) {
-        bool list = p->kid[0]->kind == N_NAME && array_name(str(p->kid[0]));
-        for (int i = 0; i < p->kid[1]->n && !s; i++)
-            if (!(i && list)) s = open_type(l, p->kid[1]->kid[i], env);
+        for (int i = 0; i < p->kid[1]->n && !s; i++) s = open_type(l, p->kid[1]->kid[i], env);
     } else if (p->kind != N_NAMED && p->kind != N_STR)
         for (int i = 0; i < p->n && !s; i++) s = open_type(l, p->kid[i], env);
     return s;
@@ -158,26 +157,6 @@ static bool is_empty(L *l, const Node *n) {
     if (n->kind != N_CALL || n->kid[1]->n || n->kid[0]->kind != N_NAME) return false;
     const TypeDef *d = typedef_of(l->g, str(n->kid[0]));
     return d && d->nparam;
-}
-/* name: Array[u8, 4] always holds 4 */
-static int fixed_length(L *l, const Type *t, int i) {
-    const Node *fs =
-        t->def && t->def->kind == N_TYPE && t->def->kid[3]->kind == N_BLOCK ? t->def->kid[3]->kid[0] : NULL;
-    const Node *p = fs && i < fs->n && fs->kid[i]->kind == N_DECLARE ? fs->kid[i]->kid[2] : NULL;
-    long long n;
-    (void)l;
-    return p && p->kind == N_INDEX && p->kid[0]->kind == N_NAME && array_name(str(p->kid[0])) && p->kid[1]->n == 2 &&
-                   plain_int(p->kid[1]->kid[1], &n) && n >= 0 && n <= INT32_MAX
-               ? (int)n
-               : -1;
-}
-static void right_length(L *l, const Node *at, const Type *t, int i, Atom a) {
-    int n = fixed_length(l, t, i);
-    if (l->fn->proven) return;
-    act(l, at, I_CHECK,
-        arena_fmt(l->ly->arena, "%s of %s always holds exactly %d, and this list is longer or shorter", t->field[i],
-                  type_text(l, t), n),
-        1, op2(l, at, O_EQ, INT, FLAG, op1(l, at, O_SIZE, INT, INT, a), coerce(l, at, whole(l, n), INT)));
 }
 static Atom construct(L *l, const Node *n, TypeDef *d, Type *t, const Node *args, Type *want) {
     if (!t && d->nparam) t = wanted_as(d, want);
@@ -273,8 +252,6 @@ static Atom construct(L *l, const Node *n, TypeDef *d, Type *t, const Node *args
                                                          : expr(l, from[i], part_type(t, i));
     }
     for (int i = 0; i < nf; i++) v[i] = coerce(l, from[i], v[i], part_type(t, i));
-    for (int i = 0; i < nf; i++)
-        if (is_list(v[i].type) && fixed_length(l, t, i) >= 0) right_length(l, from[i], t, i, v[i]);
     Atom made = make(l, n, t, v);
     if (t->rules) {
         const char *text;

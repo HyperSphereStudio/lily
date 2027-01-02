@@ -20,15 +20,15 @@ proven drive(error: f32, total: f32, step: f32) -> (power: f32)
     else if wanted > 100: 100
     else: wanted
 
-proven mean(xs: Array[f32, n], limit: f32) -> (m: f32)
+proven mean(xs: Array[f32], limit: f32) -> (m: f32)
     where arithmetic.exact
-    where n > 0
-    where for all i in 0..<n: 0 <= xs[i] <= limit
+    where length(xs) > 0
+    where for all i in 0..<length(xs): 0 <= xs[i] <= limit
     where 0 <= m <= limit:
     var sum: f32 = 0
-    for i in 0..<n where 0 <= sum <= limit * i:
+    for i in 0..<length(xs) where 0 <= sum <= limit * i:
         sum += xs[i]
-    sum / f32(n)
+    sum / f32(length(xs))
 
 proven distance(x: f32, y: f32) -> (d: f32)
     where arithmetic.exact

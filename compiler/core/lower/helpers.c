@@ -200,15 +200,16 @@ void type_say(Buf *b, const Type *t) {
         buf_fmt(b, "]");
         return;
     }
-    if (t->tuple) { /* (Int, Text), and NTuple[5, Int] */
+    if (t->tuple) { /* (Int, Text), and NTuple[Int, 5] */
         bool one = t->nfield > 3;
         for (int i = 1; i < t->nfield; i++) one = one && t->arg[i] == t->arg[0];
-        buf_fmt(b, one ? "NTuple[%d, " : "(", t->nfield);
+        buf_fmt(b, one ? "NTuple[" : "(");
         for (int i = 0; i < (one ? 1 : t->nfield); i++) {
             if (i) buf_fmt(b, ", ");
             type_say(b, t->arg[i]);
         }
-        buf_fmt(b, one ? "]" : t->nfield == 1 ? ",)" : ")");
+        if (one) buf_fmt(b, ", %d]", t->nfield);
+        else buf_fmt(b, t->nfield == 1 ? ",)" : ")");
         return;
     }
     if ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->narg && t->def) {

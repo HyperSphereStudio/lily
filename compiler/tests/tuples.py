@@ -13,10 +13,10 @@ def said(t):
 
 lines, want = [
     "hold(n: Int) -> Int = n",
-    "scalar(a: NTuple[N, Int], b: NTuple[N, Int]) -> Int = sum(for i in 0..<N: a[i] * b[i])",
-    "shorter(t: NTuple[N, T]) -> NTuple[N - 1, T] = t[1..]",
-    "turned(t: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => t[N - 1 - i], N)",
-    "largest(t: NTuple[N, Int]) -> Int:\n    var m = t[0]\n    for x in t: m = max(m, x)\n    m",
+    "scalar(a: NTuple[Int, N], b: NTuple[Int, N]) -> Int = sum(for i in 0..<N: a[i] * b[i])",
+    "shorter(t: NTuple[T, N]) -> NTuple[T, N - 1] = t[1..]",
+    "turned(t: NTuple[T, N]) -> NTuple[T, N] = ntuple(i => t[N - 1 - i], N)",
+    "largest(t: NTuple[Int, N]) -> Int:\n    var m = t[0]\n    for x in t: m = max(m, x)\n    m",
 ], []
 for n in range(40):
     k = R.randint(1, 9)
@@ -65,13 +65,13 @@ def stops(name, src, text):
 
 
 runs("parts of several types", 't = (1, "a", 2.5, true)\n(a, b, c, d) = t\nprint(t, t[1], t[last], b, d, t[1..2], length(t))\n', '(1, a, 2.5, true) a true a true (a, 2.5) 4\n')
-runs("in a field, in a list, as a key", 'type Cell:\n    at: NTuple[2, Int]\nd = dict([((1, 2), "a"), ((3, 4), "b")])\nprint(Cell((1, 2)).at[1], d[(3, 4)], sort([(2, 1, 0, 0), (1, 5, 0, 0)]))\n', "2 b [(1, 5, 0, 0), (2, 1, 0, 0)]\n")
-runs("numbers that are written down become what is wanted", "t: NTuple[3, Real] = (1, 2, 3)\nprint(t, -t, t - t)\n", "(1.0, 2.0, 3.0) (-1.0, -2.0, -3.0) (0.0, 0.0, 0.0)\n")
+runs("in a field, in a list, as a key", 'type Cell:\n    at: NTuple[Int, 2]\nd = dict([((1, 2), "a"), ((3, 4), "b")])\nprint(Cell((1, 2)).at[1], d[(3, 4)], sort([(2, 1, 0, 0), (1, 5, 0, 0)]))\n', "2 b [(1, 5, 0, 0), (2, 1, 0, 0)]\n")
+runs("numbers that are written down become what is wanted", "t: NTuple[Real, 3] = (1, 2, 3)\nprint(t, -t, t - t)\n", "(1.0, 2.0, 3.0) (-1.0, -2.0, -3.0) (0.0, 0.0, 0.0)\n")
 runs("and go to another context", "t = (1, 2, 3, 4)\nprint(in context gpu: t + t)\n", "(2, 4, 6, 8)\n")
 stops("outside, known while compiling", "t = (1, 2)\nprint(t[2])\n", "there is no part 2 here")
 stops("outside, known while running", "hold(n: Int) -> Int = n\nt = (1, 2)\nprint(t[hold(2)])\n", "the place lies outside")
 stops("which one, of several types", 'hold(n: Int) -> Int = n\nt = (1, "a")\nprint(t[hold(1)])\n', "have different types")
-stops("two lengths", "f(a: NTuple[N, Int], b: NTuple[N, Int]) = N\nprint(f((1, 2), (1, 2, 3)))\n", "but not for")
-stops("a number is no type", "f(a: NTuple[N, Int]) -> Int:\n    x: N = 1\n    x\nprint(f((1, 2)))\n", "is a number here, not a type")
+stops("two lengths", "f(a: NTuple[Int, N], b: NTuple[Int, N]) = N\nprint(f((1, 2), (1, 2, 3)))\n", "but not for")
+stops("a number is no type", "f(a: NTuple[Int, N]) -> Int:\n    x: N = 1\n    x\nprint(f((1, 2)))\n", "is a number here, not a type")
 stops("a length known only while running", "hold(n: Int) -> Int = n\nprint(ntuple(i => i, hold(3)))\n", "must be known before the program runs")
 finish()

@@ -16,14 +16,14 @@ def lit(a):
         return repr(a.item())
     if a.ndim == 1:
         return "[" + ", ".join(lit(x) for x in a) + "]"
-    if a.ndim == 2:  # a column of one needs ;; to be a grid, and a minus is no subtraction here
+    if a.ndim == 2:  # a column of one needs ;; to be a matrix, and a minus is no subtraction here
         return "[" + "; ".join(" ".join(lit(x) for x in row) for row in a) + (";;]" if a.shape[1] == 1 else "]")
     parts = [lit(a[..., k]) for k in range(a.shape[-1])]
     return "[" + (";" * a.ndim).join(parts) + (";" * a.ndim if len(parts) == 1 else "") + "]"
 
 
 def shown(a):
-    """The values in the order in which a grid is printed: page after page, and each row by row."""
+    """The values in the order in which an array is printed: page after page, and each row by row."""
     a = np.asarray(a)
     return a.ravel() if a.ndim < 3 else a.transpose(*range(a.ndim - 1, 1, -1), 0, 1).ravel()
 
@@ -74,7 +74,7 @@ def cases():
             w = np.linalg.eigvals(a)
             C(
                 f"eigen {k} {n}",
-                f"q = map(x => complex(x), {lit(a)})\ne = eigen(q)\nprint(norm(q * e.vectors - map((v, l) => v * l, e.vectors, transpose(e.values))), sum(e.values), product(e.values))",
+                f"q = map(x => complex(x), {lit(a)})\ne = eigen(q)\nprint(norm(q * e.vectors - e.vectors .* transpose(e.values)), sum(e.values), product(e.values))",
                 [0, w.sum(), w.prod()],
                 1e-8,
             )
@@ -83,7 +83,7 @@ def cases():
         w, v = np.linalg.eigh(s)
         C(
             f"symmetric eigenvalues {n}",
-            f"q = {lit(s)}\ne = eigensymmetric(q)\nprint(e.values, norm(q * e.vectors - map((v, l) => v * l, e.vectors, transpose(e.values))), norm(transpose(e.vectors) * e.vectors - identity({n})))",
+            f"q = {lit(s)}\ne = eigensymmetric(q)\nprint(e.values, norm(q * e.vectors - e.vectors .* transpose(e.values)), norm(transpose(e.vectors) * e.vectors - identity({n})))",
             [*w, 0, 0],
             1e-10,
         )
@@ -105,12 +105,12 @@ def cases():
     )
     C("pseudo inverse of rank 2", f"print(pinv({lit(a)}))", np.linalg.pinv(a, rcond=1e-12), 1e-6)
     C(
-        "eigenvalues of a defective grid",
+        "eigenvalues of a defective matrix",
         "print(sum(map(v => abs(v - Complex(2.0, 0.0)), eigvals([2.0 1.0 0.0; 0.0 2.0 1.0; 0.0 0.0 2.0]))))",
         [0.0],
         1e-4,
     )
-    # grids of any number of dimensions
+    # arrays of any number of dimensions
     a, b = f(3, 4, 2), f(3, 1)
     p = f(2, 3, 4, 2)
     q = f(4, 5, 2)
@@ -119,8 +119,8 @@ def cases():
         f"print({lit(a)} .* {lit(b)})",
         a * b.reshape(b.shape + (1,) * (a.ndim - b.ndim)),
     )
-    C("permutedims", f"print(permutedims({lit(p)}, [2, 0, 3, 1]))", p.transpose(2, 0, 3, 1))
-    C("contract", f"print(contract({lit(p)}, {lit(q)}, [2, 3], [0, 2]))", np.tensordot(p, q, ([2, 3], [0, 2])))
+    C("permutedims", f"print(permutedims({lit(p)}, (2, 0, 3, 1)))", p.transpose(2, 0, 3, 1))
+    C("contract", f"print(contract({lit(p)}, {lit(q)}, (2, 3), (0, 2)))", np.tensordot(p, q, ([2, 3], [0, 2])))
     for d in range(3):
         C(
             f"sum along {d}",
@@ -142,7 +142,7 @@ def cases():
         )
     C(
         "repeat and cat",
-        f"q = {lit(a)}\nprint(repeat(q, [2, 1, 3]), cat(q, q, 1), q[1..2, 0..1, 1..1])",
+        f"q = {lit(a)}\nprint(repeat(q, (2, 1, 3)), cat(q, q, 1), q[1..2, 0..1, 1..1])",
         np.concatenate([shown(x) for x in (np.tile(a, (2, 1, 3)), np.concatenate([a, a], 1), a[1:3, 0:2, 1:2])]),
     )
     C("kronecker", f"print(kron({lit(a[0])}, {lit(b)}))", np.kron(a[0], b))

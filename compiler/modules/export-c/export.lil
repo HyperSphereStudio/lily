@@ -14,9 +14,10 @@ type Shape:
 type Field:
     owner: Text                                 # Header
     name: Text
-    many: Int                                   # name: Array[u8, 16] has 16. -1 if it is no list
+    many: Int                                   # name: NTuple[u8, 16] has 16. -1 if it is no NTuple
     gap: Int                                    # bytes that the program wants to be free in front of it
     at: Int
+    each: Text                                  # what lies there; of an NTuple, one of them
 type Layout:
     name: Text
     pack: Int
@@ -158,12 +159,13 @@ liesas(said: Said, k: Text) -> Text:
 namedshape(said: Said, k: Text) -> Shape = match shapeof(said.shapes, k):
     none: Shape(k, [])
     s: s
+fieldsof(said: Said, k: Text) -> Array[Field] = filter(f => f.owner == k, said.structs.fields)
 # the structs that lie inside of this one come first
 andparts(said: Said, k: Text) -> Array[Text]:
     l = layoutof(said, k) catch Layout("", 0, 0, 0, "", 0)
     if l.kind != "struct": return []
     var found: Array[Text] = []
-    for p in namedshape(said, k).parts: found = join(found, andparts(said, if element(p.kind) != "": element(p.kind) else: p.kind))
+    for f in fieldsof(said, k): found = join(found, andparts(said, f.each))
     join(found, [k])
 # The struct is written down here unless you name the one of the library: cc -DLILY_TYPE_Point=Vector2. And the compiler for the chip
 # checks that it lies there as Lily thinks.
@@ -171,12 +173,10 @@ cstruct(said: Said, k: Text) -> Text:
     l = layoutof(said, k) catch Layout(k, 0, 0, 0, "", 0)
     var inside = ""
     var checks = ""
-    for p in namedshape(said, k).parts:
-        f = filter(x => x.owner == k and x.name == p.name, said.structs.fields)[0]
-        if f.gap > 0: inside += "    uint8_t unused_before_{cname(p.name)}[{f.gap}];\n"
-        kind = if f.many >= 0: element(p.kind) else: p.kind
-        inside += "    {liesas(said, kind)} {cname(p.name)}{if f.many >= 0: "[{f.many}]" else: ""};\n"
-        if f.gap > 0: checks += "_Static_assert(offsetof(LILY_TYPE_{k}, {cname(p.name)}) == {f.at}, \"{k}.{p.name} should be at {f.at}\");\n"
+    for f in fieldsof(said, k):
+        if f.gap > 0: inside += "    uint8_t unused_before_{cname(f.name)}[{f.gap}];\n"
+        inside += "    {liesas(said, f.each)} {cname(f.name)}{if f.many >= 0: "[{f.many}]" else: ""};\n"
+        if f.gap > 0: checks += "_Static_assert(offsetof(LILY_TYPE_{k}, {cname(f.name)}) == {f.at}, \"{k}.{f.name} should be at {f.at}\");\n"
     if l.rest > 0:
         inside += "    uint8_t unusedlast[{l.rest}];\n"
         checks += "_Static_assert(sizeof(LILY_TYPE_{k}) == {l.bytes}, \"{k} should take {l.bytes} bytes\");\n"
@@ -193,7 +193,7 @@ crossing(said: Said, k: Text) -> Text = match shapeof(said.shapes, k):
         if length(s.parts) != 1: "struct " + k
         else if ownsize(said, k): "own {slot(s.parts[0].kind)} {liesas(said, k)}"      # own i long
         else if s.parts[0].name == "at" and s.parts[0].kind == "u64": "address"
-        else if any(f => f.owner == k and f.many >= 0, said.structs.fields): "struct " + k
+        else if any(f => f.many >= 0, fieldsof(said, k)): "struct " + k
         else: crossing(said, s.parts[0].kind)
 ownsize(said: Said, k: Text) = match layoutof(said, k):
     none: false
@@ -268,7 +268,7 @@ readall(answer: Text) -> Said:
         else if startswith(line, "type "): add(shapes, readshape(line))
         else if startswith(line, "field "):
             w = split(line, " ")
-            add(fields, Field(before(w[1], "."), behind(w[1], "."), whole(w[2]), whole(w[3]), whole(w[4])))
+            add(fields, Field(before(w[1], "."), behind(w[1], "."), whole(w[2]), whole(w[3]), whole(w[4]), w[5]))
         else if startswith(line, "layout "):
             w = split(line, " ")
             add(layouts, Layout(w[1], whole(w[2]), whole(w[3]), whole(w[4]), replace(w[5], "~", " "), whole(w[6])))

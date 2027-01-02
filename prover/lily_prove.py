@@ -51,7 +51,7 @@ def floor_div(a, b):
 def core_type(t):
     if t[0] == "name" and (t[1] in RANGE or t[1] in FLOATS or t[1] == "Bool"):
         return t[1]
-    if t[0] == "index" and t[1] == ("name", "Array") and len(t[2]) == 2:
+    if t[0] == "index" and t[1] == ("name", "Array") and len(t[2]) == 1:
         return ("Array", core_type(t[2][0]))
     raise Refused(f"type '{text(t)}' is not a Core type")
 
@@ -79,7 +79,7 @@ class Function:
         for p in head[2]:
             var = p[2][0] == "unary"
             t = p[2][2] if var else p[2]
-            s.params.append((p[1], core_type(t), t[2][1] if t[0] == "index" else None, var))
+            s.params.append((p[1], core_type(t), var))
         s.result, s.result_type, s.body = ret[1], core_type(ret[2]), body[1]
         uses = lambda e: e == ("name", s.result) or isinstance(e, (tuple, list)) and any(uses(x) for x in e)
         s.exact = EXACT in where
@@ -159,6 +159,8 @@ class Prover:
             return (z3.And if e[1] == "and" else z3.Or)(s.math(e[2], env), s.math(e[3], env))
         if k == "call" and e[1] == ("name", "div") and len(e[2]) == 2:
             return floor_div(s.math(e[2][0], env), s.math(e[2][1], env))
+        if k == "call" and e[1] == ("name", "length") and len(e[2]) == 1 and e[2][0][0] == "name" and e[2][0][1] in env:
+            return env[e[2][0][1]].size
         if k == "binary" and e[1] in "+-*/%":
             a, b = s.math(e[2], env), s.math(e[3], env)
             if e[1] in "/%":
@@ -307,7 +309,7 @@ class Prover:
             a, i = s.place(args, st)
             result, z, say = a.ty[1], a.z[i.z], f"{s.say(args[0])}[{s.say(args[1])}]"
         elif f == ("name", "length") and len(args) == 1 and isinstance(s.atom(args[0], None, st).ty, tuple):
-            result, z, say = "i32", s.atom(args[0], None, st).size, f"{s.say(args[0])}.size"
+            result, z, say = "i32", s.atom(args[0], None, st).size, f"length({s.say(args[0])})"
         elif f[0] == "name" and f[1] in s.fns:
             result, z = s.call(s.fns[f[1]], args, e, st)
             say = f"{f[1]}({inside()})"
@@ -327,18 +329,12 @@ class Prover:
     def call(s, g, args, e, st):
         if g.exact and not s.fn.exact:
             s.no(f"calls '{g.name}', which was proved with 'where arithmetic.exact', so it must say so too")
-        if len(args) != len(g.params) or any(p[3] for p in g.params):
+        if len(args) != len(g.params) or any(p[2] for p in g.params):
             s.no(f"Core error: '{text(e)}' does not fit '{g.name}'")
         env = {}
         shown = f"{g.name}({', '.join(s.say(a) for a in args)})"
-        for a, (n, ty, size, _) in zip(args, g.params):
-            v = env[n] = s.atom(a, ty, st)
-            if size and size[0] == "name":
-                if size[1] in env:
-                    s.prove(st, env[size[1]].z == v.size, f"the sizes in '{shown}' agree")
-                env[size[1]] = Val("i32", v.size)
-            elif size:
-                s.prove(st, v.size == s.math(size, {}), f"the sizes in '{shown}' agree")
+        for a, (n, ty, _) in zip(args, g.params):
+            env[n] = s.atom(a, ty, st)
         for w in g.needs:
             s.prove(st, s.math(w, env), f"'{shown}' meets the requirement '{text(w)}'")
         z, facts = s.fresh(g.result, g.result_type)
@@ -434,19 +430,14 @@ class Prover:
 
     def check(s):
         env, pc = {}, []
-        for n, ty, size, var in s.fn.params:
+        for n, ty, var in s.fn.params:
             s.allow(ty)
             z, facts = s.fresh(n, ty)
             pc += facts
             v = env[n] = Val(ty, z, None, var)
-            if size and size[0] == "name":
-                if size[1] not in env:
-                    c, facts = s.fresh(size[1], "i32")
-                    pc += facts + [c >= 0]
-                    env[size[1]] = Val("i32", c)
-                v.size = env[size[1]].z
-            elif size:
-                v.size = s.math(size, {})
+            if isinstance(ty, tuple):
+                v.size, facts = s.fresh(f"length({n})", "i32")
+                pc += facts + [v.size >= 0]
         s.allow(s.fn.result_type)
         st = State(env, pc)
         st.pc += [s.math(w, env) for w in s.fn.needs]

@@ -182,7 +182,7 @@ static Atom name(L *l, const Node *n) {
     Bind *b = find(l->env, s);
     if (b) return b->v ? of(b->v) : b->lit;
     const Type *number = lookup_type(l->types, s);
-    if (number && number->counts) return coerce(l, n, whole(l, number->count), INT); /* N, where a parameter is an NTuple[N, T] */
+    if (number && number->counts) return coerce(l, n, whole(l, number->count), INT); /* N, where a parameter is an NTuple[T, N] */
     Atom gave;
     if ((l->law || l->where) && from_conditions(l, s, NULL, &gave)) return gave;
     if (library_named(l->g, s)) AT(l, n, "'%s' is a library; call one of its functions, as in %s.name(...)", s, s);

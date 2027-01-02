@@ -67,7 +67,7 @@ public derivative(f, x: T) = f(Dual(x, one(x))).slope
 public gradient(f, at: Array[Real]) -> Array[Real] = for i in eachindex(at): f(lifted(at, i)).slope
 lifted(at: Array[Real], i: Int) -> Array[Dual[Real]] = for k in eachindex(at): Dual(at[k], if k == i: 1.0 else: 0.0)
 # for a function from a list to a list: row i holds how result i changes with each value
-public jacobian(f, at: Array[Real]) -> Grid[Real]:
+public jacobian(f, at: Array[Real]) -> Array[Real, 2]:
     n = length(at)
     check(n > 0, "a jacobian needs at least one value")
     m = length(f(lifted(at, 0)))
@@ -75,9 +75,9 @@ public jacobian(f, at: Array[Real]) -> Grid[Real]:
     for j in 0..<n:
         ys = f(lifted(at, j))
         for i in 0..<m: out[i + j * m] = ys[i].slope
-    grid(out, [m, n])
+    reshape(out, m, n)
 # the second derivatives of a function of a list
-public hessian(f, at: Array[Real]) -> Grid[Real]:
+public hessian(f, at: Array[Real]) -> Array[Real, 2]:
     n = length(at)
     build(n, n, (i, j) => f(twicelifted(at, i, j)).slope.slope)
 twicelifted(at: Array[Real], i: Int, j: Int) -> Array[Dual[Dual[Real]]] = for k in eachindex(at): Dual(Dual(at[k], if k == i: 1.0 else: 0.0), Dual(if k == j: 1.0 else: 0.0, 0.0))

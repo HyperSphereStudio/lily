@@ -17,8 +17,7 @@ stops = [
     ("f(x: Real) where x > 0 = sqrt(x)\nprint(f(-1))", "f needs 'x > 0'"),
     ("print(sum(for i: [1, 2][0] * 1.0))", None),
     ("a = [1, 2]\nb = [1, 2, 3]\nprint(sum(for i: a[i] * b[i]))", "different lengths"),
-    ("f(a: Array[Int, n], b: Array[Int, n]) = n\nprint(f([1], [1, 2]))", "different lengths"),
-    ("f(a: Array[Int, 3]) = a[0]\nprint(f([1, 2]))", "must have length 3"),
+    ("f(a: Array[Int, 3]) = a[0]\nprint(f([1, 2]))", "has 3 dimensions"),
     ("u: u64 = 18446744073709551615\nprint(u, u * u)", "does not fit in u64"),
     ("a: i8 = -128\nprint(abs(a))", "does not fit in i8"),
     ("for i in 0..<5 where i < 3: print(i)", "not true on this pass"),
@@ -139,10 +138,10 @@ for kind, want in (("Int", "more steps than it was given"), ("Text", "more steps
         (r.returncode, r.stdout, r.stderr, q.returncode) == (0, "ran\n", "", 0) and want in q.stderr,
         r.stdout + r.stderr[:300] + q.stderr[:300],
     )
-GRID = "g = [1 2; 3 4]\n"
+MATRIX = "g = [1 2; 3 4]\n"
 for src, line, want in [
     ("g = [1 2; 3]", 1, "this row has 1 value, and the first one has 2"),
-    ("xs = [1]\nprint(xs[0, 1])", 2, "a list has one dimension; a Grid can have more"),
+    ("xs = [1]\nprint(xs[0, 1])", 2, "a list has one dimension"),
     ("type P:\n    a: Int\nprint(P(1)[0])", 3, "P cannot be indexed"),
     ("use linear, complex\nprint(sovle([1.0;;], [1.0]))", 2, "Did you mean 'solve'"),
 ]:
@@ -153,9 +152,9 @@ for src, line, want in [
         "-> " + r.stderr.split("\n")[0].split("/")[-1],
     )
 for src, want in [
-    (GRID + "print(g[2, 0])", "outside the grid"),
-    (GRID + "print(g + [1 2])", "different shapes"),
-    (GRID + "print(g * [1 2])", "as many columns as"),
+    (MATRIX + "print(g[2, 0])", "outside the array"),
+    (MATRIX + "print(g + [1 2])", "different sizes"),
+    (MATRIX + "print(g * [1 2])", "as many columns as"),
     ("use statistics\nx: Array[Real] = []\nprint(mean(x))", "the mean of no values"),
 ]:
     r, why = outcome(write(src))
@@ -196,7 +195,7 @@ for src, line, want in [
     ("x = 3\nprint(x(1))", 2, "x"),
     ("print(div(7, 0))", 1, "always divides by zero"),
     ("a: i64 = 1\nb: u64 = 2\nprint(a + b)", 3, "convert one of them"),
-    ("f(n) -> Array[Int, n] = fill(0, n)\nprint(f(2))", 1, "cannot be promised yet"),
+    ("f(n) -> Array[Int, n] = fill(0, n)\nprint(f(2))", 2, "nothing here tells me what n is"),
 ]:
     r = sh(CHECKED, "check", write(src))
     check(

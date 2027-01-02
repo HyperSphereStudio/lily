@@ -122,7 +122,7 @@ public contents(f: Folder) -> Array[Text] or NoFile:
             add(found, nameat(after(entry, start)))
         c.closedir(d)
     sort(filter(n => n != "." and n != "..", found))
-emptyfind() = FindData(0, FileTime(0, 0), FileTime(0, 0), FileTime(0, 0), 0, 0, fill(u32(0), 2), fill(u16(0), 260), fill(u16(0), 14))
+emptyfind() = FindData(0, FileTime(0, 0), FileTime(0, 0), FileTime(0, 0), 0, 0, (0, 0), ntuple(i => u16(0), 260), ntuple(i => u16(0), 14))
 nameat(a: Address) -> Text = Text.words(read(Array[u8], a, Int(c.strlen(a))) catch [])
 
 # to the place for messages, which is not the place for results: lily run me.lil > results.txt

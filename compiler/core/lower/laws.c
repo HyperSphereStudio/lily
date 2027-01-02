@@ -444,7 +444,7 @@ static int collect(G *g, Space *s) { /* the names of one file; returns how many 
                     d->param[k] = str(h->kid[1]->kid[k]);
                 }
             }
-            if (type_base(d->name) || array_name(d->name) || type_in(s, d->name))
+            if (type_base(d->name) || (array_name(d->name) && !s->unit->base) || type_in(s, d->name))
                 ly_fail(ly, n->line, n->col, "there is already a type named '%s'; please pick another name", d->name);
             s->types = d;
             if (n->kid[3]->kind == N_BINARY &&
@@ -598,9 +598,9 @@ static void letters(L *l, const Node *n, TypeBind **env,
     if (n->kind == N_INDEX)
         for (int i = 0; i < n->kid[1]->n; i++) {
             if (n->kid[1]->kid[i]->kind == N_NAME && unknown_letter(l, str(n->kid[1]->kid[i])) &&
-                ((is_ntuple(n) && !i) || is_counting_place(l, n, i))) { /* how many: 3 of them stand for any number */
+                is_counting_place(l, n, i)) { /* how many: 3 of them stand for any number */
                 if (!lookup_type(*env, str(n->kid[1]->kid[i]))) *env = bind_type(l->g->keep, *env, str(n->kid[1]->kid[i]), count_type(l->g, 3));
-            } else if (!(i == 1 && n->kid[0]->kind == N_NAME && array_name(str(n->kid[0]))))
+            } else
                 letters(l, n->kid[1]->kid[i], env, at);
         }
     if (n->kind == N_MAYBE || n->kind == N_BINARY || n->kind == N_ARROW || n->kind == N_TUPLE || n->kind == N_LIST)

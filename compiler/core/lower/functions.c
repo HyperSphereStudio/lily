@@ -86,10 +86,6 @@ static bool one_body(G *g, Instance *in, bool open) { /* false: the result type 
     for (int i = 0; i < in->def->nparam; i++) l->generic |= in->def->params->kid[i]->kind != N_NAMED;
     for (int i = 0; i < f->nparam; i++) {
         names_add(ly->arena, &l->names, f->param[i].v->name);
-        if (f->param[i].size && !find(l->env, f->param[i].size->name)) {
-            names_add(ly->arena, &l->names, f->param[i].size->name);
-            bind(l, f->param[i].size->name, f->param[i].size, false);
-        }
         bind(l, f->param[i].v->name, f->param[i].v, false);
     }
     if (f->result) {
@@ -235,7 +231,7 @@ static const char *cannot_cross(L *l, const Type *t, bool var, bool result) { /*
     if (is_text(in)) return "a Text never changes; let C write into an Array[u8]";
     if (is_list(t) && result)
         return "C gives back only where a list is; use Address, and read(Array[u8], address, n) for what is there";
-    const Type *w = is_list(t) ? t->elem : is_list(in) && !(t->layout && t->layout->count[0] >= 0) ? in->elem : t;
+    const Type *w = is_list(t) ? t->elem : is_list(in) ? in->elem : t;
     if (w == FLAG) return "C has no list of Bool; use Array[u8]";
     if (core_in_c(l->g->keep, w, &size, &align, &wrong)) return NULL;
     if (!strncmp(wrong, "the field", 9) || !strncmp(wrong, w->name, strlen(w->name))) return wrong;
@@ -383,7 +379,6 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
         bool var;
         const Node *t = pattern(p, &var);
         Param *q = &f->param[k];
-        q->fixed = -1;
         q->v = arena_get(g->keep, sizeof(Value));
         *q->v = (Value){.name = param_name(from, p), .type = arg[k], .id = f->nvalue++, .var = var};
         if (var) {
@@ -395,18 +390,6 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
             if (is_same(f->param[j].v->name, q->v->name))
                 AT(from, p, "there are two things named '%s' here; please rename one", q->v->name);
         if (f->proven && !t) AT(from, p, "'%s' needs a type; proven code leaves nothing out", q->v->name);
-        if (t && t->kind == N_INDEX && arg[k]->kind == T_ARRAY && t->kid[1]->n == 2) {
-            const Node *z = t->kid[1]->kid[1];
-            if (z->kind == N_NUM) q->fixed = strtoll(str(z), NULL, 10);
-            else if (z->kind == N_NAME) {
-                for (int j = 0; j < k; j++)
-                    if (f->param[j].size && is_same(f->param[j].size->name, str(z))) q->size = f->param[j].size;
-                if (!q->size) {
-                    q->size = arena_get(g->keep, sizeof(Value));
-                    *q->size = (Value){.name = str(z), .type = f->proven ? &ly_type[T_I32] : INT, .id = f->nvalue++};
-                }
-            } else AT(from, z, "an array length is a number or a name");
-        }
     }
     const Node *r = n->kid[2];
     if (r->kind == N_NAMED) {
@@ -418,9 +401,6 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
     if (r->kind != N_NONE && !is_name(r, "nothing")) {
         f->ret = in->gives = resolve(l, r, true);
         if (f->ret->kind == T_ARRAY && f->proven) AT(from, r, "proven code cannot give back lists yet");
-        if (f->ret->kind == T_ARRAY && r->kind == N_INDEX && r->kid[1]->n == 2)
-            AT(from, r, "the length of a list that is given back cannot be promised yet; write Array[%s]",
-               type_text(from, f->ret->elem));
     }
     bool lists = core_holds(f->ret);
     for (int k = 0; k < d->nparam; k++)

@@ -133,7 +133,7 @@ public trapezoid(xs: Array[Real], ys: Array[Real]) = sum(for i in 1..<length(xs)
 # ---- y' = f(t, y), where y is a list of any kind of number
 public type Path[T]:
     times: Array[Real]
-    values: Grid[T]                           # row i holds y at times[i]
+    values: Array[T, 2]                           # row i holds y at times[i]
 public type StepTooSmall:
     at: Real
 public solveode(f, start: Array[T], from: Real, to: Real) = solveode(f, start, from, to, 1e-8)
@@ -169,7 +169,7 @@ public solveode(f, start: Array[T], from: Real, to: Real, tolerance: Real) -> Pa
             add(times, t)
             for x in z: add(values, x)
         h *= if e == 0.0: 5.0 else: clamp(0.9 * pow(e, -0.2), 0.2, 5.0)
-    Path(times, transpose(grid(values, [n, length(times)])))
+    Path(times, transpose(reshape(values, n, length(times))))
 stepped(k: Array[T], h: Real) -> Array[T] = for x in k: scaled(x, h)
 firststep(y: Array[T], k: Array[T], span: Real, tolerance: Real) -> Real:
     speed = max(for x in k: weight(x)) + 1e-10

@@ -80,7 +80,7 @@ It shows:
 - `0..10 by 2` takes bigger steps, and `10..0 by -1` counts down. `5..1` alone would be empty, so Lily tells you. Real numbers need a step: `0.0..1.0 by 0.1`. If you know how many values you want instead, write `spaced(0.0, 1.0, 11)`.
 - Several places at once: `xs[[3, 0]]` takes those two, and `xs[xs .> 9]` what is above 9. In a list marked `var` they can get new values: `xs[1..2] = [5, 6]`, or `xs[1..2] .= 0` for one value everywhere.
 - `first(xs)` and `last(xs)` also work for what has no positions, such as a set.
-- Inside of `[...]`, `first` and `last` are the first and the last place: `xs[last - 1]`, `xs[0..last by 2]`, `xs[last..0 by -1]`, and `g[last, 0]` in a grid.
+- Inside of `[...]`, `first` and `last` are the first and the last place: `xs[last - 1]`, `xs[0..last by 2]`, `xs[last..0 by -1]`, and `g[last, 0]` in a matrix.
 - A range can have a name: `r = 0..20 by 5`. It never becomes a list, however long it is, but goes wherever a list does: `sum(r)`, `r[2]`, `10 in r`, `xs[r]`, `map(f, r)`. `items(r)` makes the list.
 - `break` leaves a loop, and `continue` goes on with the next one.
 

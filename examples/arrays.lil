@@ -1,4 +1,4 @@
-# Grids of any number of dimensions, from the base library
+# Arrays of any number of dimensions, from the base library
 a = [1.0 2.0; 3.0 4.0]                      # a space goes to the next column, a ; to the next row
 b = [
     1 2 3
@@ -17,15 +17,15 @@ z[.., 0] .= 7
 z[1..2, 1..2] .+= 10
 print(z)
 
-# put together from lists and grids
+# put together from lists and matrices
 print([b; 7 8 9], [b b], [a [5.0, 6.0]], [1 2;;; 3 4])
 
 print(b', a * a, a * [1.0, 1.0], 2.0 * a + a, a .* a, a^2)
 print(sum(b), sum(b, dims: 0), max(b, dims: 1), cumsum(b, dims: 1), mapslices(sort, [3 1 2; 9 7 8], dims: 1))
 
-c = build([2, 3, 4], at => at[0] * 100 + at[1] * 10 + at[2])
-print(size(c), c[1, 2, 3], c[CartesianIndex([1, 0, 2])], sum(c), c[.., 2, ..], sum(c, dims: [0, 1]))
-print(size(permutedims(c, [2, 0, 1])), contract(c, c, [0, 2], [0, 2]))
+c = build((2, 3, 4), at => at[0] * 100 + at[1] * 10 + at[2])
+print(size(c), c[1, 2, 3], c[(1, 0, 2)], sum(c), c[.., 2, ..], sum(c, dims: (0, 1)))
+print(size(permutedims(c, (2, 0, 1))), contract(c, c, (0, 2), (0, 2)))
 print(reshape(1..6, 2, 3), repeat(a, 1, 2), circshift(b, 1, dims: 1), reverse(b, dims: 0), rotr90(b))
 print(findall(b .> 4), argmax(b), eachrow(b), stack([[1, 2], [3, 4]]), outer([1, 2], [3, 4]))
 print(filter(x => x > 4, b), map(x => x * x, b), b - b, -b, b == b, vec(b))

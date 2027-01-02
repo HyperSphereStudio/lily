@@ -1,6 +1,6 @@
-"""Grids against NumPy: writing them down, taking parts, changing parts, and what goes along one dimension. All of it with random shapes.
+"""Arrays of any number of dimensions against NumPy: writing them down, taking parts, changing parts, and what goes along one dimension. All of it with random shapes.
 
-NumPy counts from 0 as Lily does, and keeps a grid in another order, which must not show."""
+NumPy counts from 0 as Lily does, and keeps an array in another order, which must not show."""
 
 import concurrent.futures
 import random
@@ -14,7 +14,7 @@ R = random.Random(11)
 
 
 def lit(a):
-    """[1, 2] is a list, [1 2; 3 4] a grid, and ;;; is between the pages of three dimensions."""
+    """[1, 2] is a list, [1 2; 3 4] a matrix, and ;;; is between the pages of three dimensions."""
     if a.ndim < 2:
         return "[" + ", ".join(map(str, a)) + "]" if a.ndim else str(a)
     if a.ndim == 2:
@@ -74,7 +74,7 @@ for k in range(60 if QUICK else 400):
     shape = [R.randint(1, 4) for _ in range(R.choice([2, 2, 3, 4]))]
     a, g = made(*shape), f"g{k}"
     lines.append(f"{g} = {lit(a)}")
-    lines.append(f"print(size({g}) == {shape})")
+    lines.append(f"print(size({g}) == {tuple(shape)})")
     names.append(f"size of {lit(a)}")
     at, which, gone = places(shape)
     same(f"{g}[{at}]", np.squeeze(a[which], axis=gone))
@@ -108,9 +108,9 @@ for k in range(60 if QUICK else 400):
     other = made(*[R.randint(1, 3) if e == d else n for e, n in enumerate(shape)])
     same(f"cat({g}, {lit(other)}, dims: {d})", np.concatenate([a, other], d))
     order = R.sample(range(len(shape)), len(shape))
-    same(f"permutedims({g}, {order})", a.transpose(order))
+    same(f"permutedims({g}, {tuple(order)})", a.transpose(order))
     times = [R.randint(1, 2) for _ in shape]
-    same(f"repeat({g}, {times})", np.tile(a, times))
+    same(f"repeat({g}, {tuple(times)})", np.tile(a, times))
     same(f"vec({g})", a.ravel(order="F"))
     same(f"{g}[{g} .> 0]", a.ravel(order="F")[a.ravel(order="F") > 0]) if (a > 0).any() else None
     if len(shape) == 2:
@@ -136,14 +136,14 @@ def part(k):
 
 with concurrent.futures.ThreadPoolExecutor(3) as pool:
     wrong = [w for w in pool.map(part, range(len(starts))) if w]
-check(f"{len(names)} random uses of grids agree with NumPy", not wrong, " ".join(wrong[:1]))
+check(f"{len(names)} random uses of arrays agree with NumPy", not wrong, " ".join(wrong[:1]))
 
 # ---- what is printed can be read back, and the numbers stand below each other
 shapes = [[2, 3], [3, 1], [1, 3], [2, 2, 2], [2, 1, 3], [1, 1, 2], [2, 2, 1, 2], [2, 1, 2, 2], [2, 2, 1]]
 r = sh(CHECKED, "run", write("\n".join(f"print({lit(made(*s))})\nprint(\"--\")" for s in shapes)))
 shown = r.stdout.split("--\n")[:-1]
 again = sh(CHECKED, "run", write("\n".join(f"g{k} = {s.strip()}\nprint(g{k})\nprint(\"--\", size(g{k}))" for k, s in enumerate(shown))))
-check("what is printed can be read back", r.returncode == 0 and re.sub(r"-- .*", "--", again.stdout) == r.stdout and [eval(s) for s in re.findall(r"-- (.*)", again.stdout)] == shapes, again.stderr[:600] + again.stdout[:300])
+check("what is printed can be read back", r.returncode == 0 and re.sub(r"-- .*", "--", again.stdout) == r.stdout and [eval(s) for s in re.findall(r"-- (.*)", again.stdout)] == [tuple(s) for s in shapes], again.stderr[:600] + again.stdout[:300])
 
 
 def runs(name, source, want):
@@ -157,22 +157,24 @@ def stops(name, source, *said):
 
 
 runs("lists of lists stay lists", "xs = [[1, 2], [3]]\nprint(xs, [xs[0]; 9; xs[1]], [1; 2])\n", "[[1, 2], [3]] [1, 2, 9, 3] [1, 2]\n")
-runs("sizes", "g = zeros(2, 3)\n(m, n) = size(g)\nprint(m, n, size(g, 1), size(g, 5), length(g), ndims(g), size([1, 2]), for i in axes(g, 1): i, g[last, last])\n", "2 3 3 1 6 2 [2] [0, 1, 2] 0.0\n")
-runs("zeros, ones and fill", "print(zeros(2), ones(Int, 1, 2), fill(7, 1, 2), size(zeros(2, 3, 4)), ones(Int, [1, 1, 2]))\n", "[0.0, 0.0] [1 1] [7 7] [2, 3, 4] [1;;;\n 1]\n")
-runs("numbers, calls and minus signs in a grid", "x = 2\nprint([1 -2], [1 - 2 3], [x -x], [abs(-3) (1 + 1)], [1 2\n    3 4])\n", "[1 -2] [-1 3] [2 -2] [3 2] [1 2\n 3 4]\n")
-runs("places as one value", "g = [1 2; 3 4]\np = argmax(g)\nprint(g[p], p[0], g[findall(g .> 2)], g[p - CartesianIndex([1, 0])])\nfor q in cartesianindices(g): write(\"{g[q]} \")\nprint()\n", "4 1 [3, 4] 2\n1 3 2 4 \n")
+runs("sizes", "g = zeros(2, 3)\n(m, n) = size(g)\nprint(m, n, size(g, 1), size(g, 5), length(g), ndims(g), size([1, 2]), for i in axes(g, 1): i, g[last, last])\n", "2 3 3 1 6 2 (2,) [0, 1, 2] 0.0\n")
+runs("zeros, ones and fill", "print(zeros(2), ones(Int, 1, 2), fill(7, 1, 2), size(zeros(2, 3, 4)), ones(Int, (1, 1, 2)))\n", "[0.0, 0.0] [1 1] [7 7] (2, 3, 4) [1;;;\n 1]\n")
+runs("numbers, calls and minus signs in a matrix", "x = 2\nprint([1 -2], [1 - 2 3], [x -x], [abs(-3) (1 + 1)], [1 2\n    3 4])\n", "[1 -2] [-1 3] [2 -2] [3 2] [1 2\n 3 4]\n")
+runs("places as one value", "g = [1 2; 3 4]\np = argmax(g)\nprint(g[p], p[0], g[findall(g .> 2)], g[p - (1, 0)])\nfor q in cartesianindices(g): write(\"{g[q]} \")\nprint()\n", "4 1 [3, 4] 2\n1 3 2 4 \n")
 runs("lists take several places too", "var xs = [5, 6, 7, 8]\nxs[1..2] = [0, 1]\nxs[[0, 3]] .= 9\nprint(xs, xs[xs .> 1], xs[[3, 1]])\nxs[2..] .+= 1\nxs .*= 2\nprint(xs)\n", "[9, 0, 1, 9] [9, 9] [9, 0]\n[18, 0, 4, 20]\n")
 runs("places with a side effect are worked out once", "next1(n: var Int) -> Int:\n    n += 1\n    n\nvar n = -1\nvar g = [10 10; 20 20; 30 30]\ng[next1(var n), ..] .+= 1\nvar xs = [1, 2, 3]\nxs[next1(var n)..2] .*= 5\nprint(g, n, xs)\n", "[11 11\n 20 20\n 30 30] 1 [1, 10, 15]\n")
-runs("grids inside of other values", "type P:\n    g: Grid[Real]\nvar p = P(zeros(2, 2))\np.g[0, ..] = [1, 2]\np.g .-= 1\nvar l = [p.g, p.g]\nl[1][1, ..] .= 4\nprint(p.g, l[1])\n", "[0.0 1.0\n 4.0 4.0] [0.0 1.0\n 4.0 4.0]\n")
+runs("arrays inside of other values", "type P:\n    g: Array[Real, 2]\nvar p = P(zeros(2, 2))\np.g[0, ..] = [1, 2]\np.g .-= 1\nvar l = [p.g, p.g]\nl[1][1, ..] .= 4\nprint(p.g, l[1])\n", "[0.0 1.0\n 4.0 4.0] [0.0 1.0\n 4.0 4.0]\n")
 runs("equations", "use linear\na = [2.0 1.0; 1.0 3.0]\nprint(a \\ [3.0, 5.0], tr(a), diag(a), diagm([1, 2]), triu(a), issymmetric(a), kron([1 2], [1; 3;;]))\n", "[0.8, 1.4] 5.0 [2.0, 3.0] [1 0\n 0 2] [2.0 1.0\n 0.0 3.0] true [1 2\n 3 6]\n")
 
+runs("every kind of number", "print(ones(u8, 1, 2), identity(2, i16(7)), zero(u64(3)))\n".replace("print", "use linear\nprint"), "[1 1] [1 0\n 0 1] 0\n")
+runs("the type that is wanted reaches a list in a call", "a: Array[i8, 2] = reshape([1, 2, 3, 4], 2, 2)\ne: Array[u8, 2] = reshape([], 0, 2)\nprint(a, size(e), close(ones(2, 2), ones(2, 2)), close(ones(2, 2), ones(2, 3)))\n", "[1 3\n 2 4] (0, 2) true false\n")
 stops("rows of different lengths", "g = [1 2 3; 4 5]\n", "this row has 2 values, and the first one has 3")
 stops("outside", "g = [1 2; 3 4]\nprint(g[0..2, 1])\n", ".lil:2:", "outside")
 stops("one value for several places", "var g = [1 2; 3 4]\ng[0, ..] = 5\n", "g[0, 0..last] .= 5")
-stops("too many new values", "var g = [1 2; 3 4]\ng[0, ..] = [1, 2, 3]\n", "[2]", "[3]")
-runs("a grid is shared, as a list is", "g = [1 2; 3 4]\nh = g\nh[0, ..] = [5, 6]\nk = copy(g)\nk[1, ..] = [7, 8]\nprint(g)\n", "[5 6\n 3 4]\n")
+stops("too many new values", "var g = [1 2; 3 4]\ng[0, ..] = [1, 2, 3]\n", "(2,)", "(3,)")
+runs("a matrix is shared, as a list is", "g = [1 2; 3 4]\nh = g\nh[0, ..] = [5, 6]\nk = copy(g)\nk[1, ..] = [7, 8]\nprint(g)\n", "[5 6\n 3 4]\n")
 stops("parts that do not fit", "a = [1 2; 3 4]\nprint([a [1, 2, 3]])\n", "do not fit next to each other")
-stops("a list of lists where a grid goes", "f(g: Grid[Int]) = sum(g)\nprint(f([[1, 2], [3, 4]]))\n", "[1 2; 3 4]")
+stops("a list of lists where a matrix goes", "f(g: Array[Int, 2]) = sum(g)\nprint(f([[1, 2], [3, 4]]))\n", "[1 2; 3 4]")
 stops("a real number as a place", "g = [1 2; 3 4]\nprint(g[1.5, 0])\n", "a place is a whole number")
 stops("the wrong number of names", "(a, b) = [1, 2, 3]\n", "2 names")
 stops("equations without the library", "print([1.0 2.0; 3.0 4.0] \\ [1.0, 2.0])\n", "use linear")

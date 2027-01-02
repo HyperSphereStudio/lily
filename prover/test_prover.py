@@ -60,7 +60,7 @@ bad = [
     ),
     (
         "reads one past the end",
-        *swap("sumbytes", "0..<n where sum <= 255 * i", "0..<n + 1 where sum <= 255 * i"),
+        *swap("sumbytes", "0..<length(xs) where sum <= 255 * i", "0..<length(xs) + 1 where sum <= 255 * i"),
         "is inside",
     ),
     ("search that never ends", *swap("position", "low = mid + 1", "low = mid"), "shrinks"),

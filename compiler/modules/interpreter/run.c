@@ -299,19 +299,6 @@ void run_invoke(Run *r, Function *g, const Instr *x, Frame *from, Cell *result) 
             run_hold(r, q->v->type, f.c + p->at[q->v->id]);
         v = f.c + p->at[q->v->id];
         if (!is_list(q->v->type)) continue;
-        const long long n = run_thing(v)->n;
-        bool wrong = q->fixed >= 0 && n != q->fixed;
-        if (q->size) {
-            bool again = false;
-            for (int j = 0; j < i; j++) again |= g->param[j].size == q->size;
-            if (again) wrong |= f.c[p->at[q->size->id]].i != n;
-            else f.c[p->at[q->size->id]].i = n;
-        }
-        if (wrong) {
-            core_sizes(r->failure, g->file, g, q, false);
-            run_called(r, g);
-            longjmp(r->stop, 1);
-        }
         for (int j = 0; j < g->nparam && g->proven && q->v->var; j++) /* what is proven about one list relies on it */
             if (j != i && is_list(g->param[j].v->type) && run_value(from, &x->arg[j], &t)->p == v->p)
                 run_stop_in(r, g, "%s:%d: '%s' and '%s' are the same list here, and %s is proven only for two different ones; give it copy(...) of one of them",

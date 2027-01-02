@@ -39,8 +39,8 @@ left = take(7, 40) catch e: match e:
 print(left)
 
 # a value that may be absent
-find(xs: Array[Int, n], wanted: Int) -> Int?:
-    for i in 0..<n: if xs[i] == wanted: return i
+find(xs: Array[Int], wanted: Int) -> Int?:
+    for (i, x) in enumerate(xs): if x == wanted: return i
     none
 
 xs = [4, 8, 15, 16, 23, 42]

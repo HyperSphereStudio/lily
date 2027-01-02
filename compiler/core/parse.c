@@ -565,7 +565,7 @@ static Node *bracket(P *p, const Tok *t) {
         if (w->kind != K_GAP && w->kind != K_ROW && !(w->kind == K_OP && *w->text == ';')) need(p, "]");
         p->i++;
         PUSH(p->ly->arena, by, nby, cby, w->kind == K_GAP ? SPACE : w->kind == K_ROW ? 1 : w->n);
-        if (nby > 1 && w->n > 32) FAIL(p, "a grid has at most 32 dimensions");
+        if (nby > 1 && w->n > 32) FAIL(p, "an array has at most 32 dimensions");
         open = true;
         if (w->kind == K_OP && take(p, "]")) break;
     }

@@ -5,15 +5,15 @@ public fft(xs: Array[Complex[Real]]) -> Array[Complex[Real]] = transformed(xs, -
 public fft(xs: Array[Real]) -> Array[Complex[Real]] = transformed(map(x => complex(x), xs), -1.0)
 public inversefft(xs: Array[Complex[Real]]) -> Array[Complex[Real]] = for z in transformed(xs, 1.0): z / Real(length(xs))
 # over all dimensions
-public fft(g: Grid[T]) -> Grid[Complex[Real]]:
-    var out = map(x => complex(x), g)
-    for d in 0..<length(g.shape): out = mapslices(xs => fft(xs), out, d)
+public fft(a: Array[T, N]) -> Array[Complex[Real], N]:
+    var out = map(x => complex(x), a)
+    for d in 0..<N: out = mapslices(xs => fft(xs), out, d)
     out
-public inversefft(g: Grid[Complex[Real]]) -> Grid[Complex[Real]]:
-    var out = g
-    for d in 0..<length(g.shape): out = mapslices(xs => inversefft(xs), out, d)
+public inversefft(a: Array[Complex[Real], N]) -> Array[Complex[Real], N]:
+    var out = a
+    for d in 0..<N: out = mapslices(xs => inversefft(xs), out, d)
     out
-public fft(g: Grid[Complex[Real]], dims: Int) = mapslices(xs => fft(xs), g, dims)
+public fft(a: Array[Complex[Real], N], dims: Int) = mapslices(xs => fft(xs), a, dims)
 transformed(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
     n = length(xs)
     if n <= 1: return xs
@@ -76,17 +76,12 @@ public convolve(xs: Array[Real], ys: Array[Real]) -> Array[Real]:
     b = fft(for k in 0..<m: if k < length(ys): ys[k] else: 0.0)
     c = inversefft(for k in 0..<m: a[k] * b[k])
     for k in 0..<n: c[k].re
-public convolve(a: Grid[Real], b: Grid[Real]) -> Grid[Real]:
-    check(length(a.shape) == length(b.shape), "these grids have different numbers of dimensions")
-    shape = for d in eachindex(a.shape): a.shape[d] + b.shape[d] - 1
-    big = map(n => nextpower(n), shape)
-    c = inversefft(map((x, y) => x * y, fft(widened(a, big)), fft(widened(b, big))))
+public convolve(a: Array[Real, N], b: Array[Real, N]) -> Array[Real, N]:
+    shape = ntuple(d => size(a, d) + size(b, d) - 1, N)
+    big = ntuple(d => nextpower(shape[d]), N)
+    c = inversefft(fft(filledup(a, big)) .* fft(filledup(b, big)))
     build(shape, at => c[at].re)
-widened(g: Grid[Real], shape: Array[Int]) -> Grid[Real] = build(shape, at => if inside(at.data, g.shape): g[at] else: 0.0)
-inside(at: Array[Int], shape: Array[Int]) -> Bool:
-    for d in eachindex(at):
-        if at[d] >= shape[d]: return false
-    true
+filledup(a: Array[Real, N], shape: NTuple[Int, N]) -> Array[Real, N] = build(shape, at => if all(d => at[d] < size(a, d), 0..<N): a[at] else: 0.0)
 # fades both ends out, so that a cut-off signal does not smear its spectrum
 public hann(n: Int) -> Array[Real] = for k in 0..<n: 0.5 - 0.5 * cos(2.0 * pi * Real(k) / Real(max(n - 1, 1)))
 public powerspectrum(xs: Array[Real]) -> Array[Real] = for z in slice(fft(xs), 0, div(length(xs), 2) + 1): (z.re * z.re + z.im * z.im) / Real(length(xs))

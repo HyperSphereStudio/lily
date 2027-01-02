@@ -63,7 +63,7 @@ struct Type {
     signed char rings;                                    /* can it be part of a circle? The same */
     bool words;                                           /* it is Text */
     bool tuple;                                           /* (1, "a"), see lower/tuples.c */
-    bool counts; long long count;                         /* no type of any value, but a whole number in a type: the 3 of NTuple[3, Int] */
+    bool counts; long long count;                         /* no type of any value, but a whole number in a type: the 3 of NTuple[Int, 3] */
     Type *choices, *next_choice;                          /* every unnamed choice that starts with this type */
 };
 /* ---- a context: what one compiler knows about types, and the machine it makes code for. Each compiler has its own, with its own list
@@ -105,7 +105,7 @@ enum { BYTES_POINTER = -1, BYTES_LONG = -2, NO_NUMBER = -3 };
 enum { MOST_CELLS = 65536 };                              /* no single value is larger; what is more goes into a list */
 int core_cells(const Type *);                             /* at least 1, and MOST_CELLS + 1 for anything that is too large */
 typedef struct Layout {
-    int pack, asked_align, bytes, *want, *count;      /* what the program asks for. want and count are -1 where it says nothing */
+    int pack, asked_align, bytes, *want;              /* what the program asks for. want is -1 where it says nothing */
     signed char *order;                                   /* of the bytes of a number: HIGH_FIRST, LOW_FIRST, or 0, as this machine has them */
     int size, align, *at; const char *wrong;              /* what follows from that; wrong: why there can be no such struct */
 } Layout;
@@ -250,7 +250,6 @@ struct Block {
 /* ---- functions: one for each set of types a function of the source is used with */
 typedef struct {
     Value *v;
-    Value *size; long long fixed;                         /* a list with its length: the name given to it, or the number, or -1 */
 } Param;
 struct Function {
     const char *name;                                     /* in Core: area, area_2 */
@@ -298,7 +297,6 @@ void core_data(Buf *, const Data *);                      /* a value as people w
 /* A list whose length is written in the program */
 static inline bool in_frame(const Instr *x, const Function *f) { return x->op == O_LIST || (x->op == O_FILL && x->arg[0].kind == A_INT && x->arg[0].i >= 1 && x->arg[0].i <= (f->proven ? 1 << 20 : 64)); }
 void core_trap(Buf *, const char *file, const Instr *, bool zero);
-void core_sizes(Buf *, const char *file, const Function *, const Param *, bool too_long);
 
 /* ---- the checker (check.c) */
 void core_check(Ly *, Function *);                        /* refuses any body that breaks a rule of Core */

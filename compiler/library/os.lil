@@ -228,7 +228,7 @@ start(on: Windows, command: Array[Text]) -> Finished or NoProgram:
     var shared = SecurityAttributes(u32(sizeof(SecurityAttributes)), nowhere, 1)
     if kernel32.CreatePipe(var ours, var theirs, var shared, 0) == 0: return NoProgram(name, whynot())
     kernel32.SetHandleInformation(ours, windows.HANDLE_FLAG_INHERIT, 0)
-    var info = StartupInfo(u32(sizeof(StartupInfo)), nowhere, nowhere, nowhere, fill(u32(0), 7), windows.STARTF_USESTDHANDLES, 0, 0, nowhere, kernel32.GetStdHandle(-10), theirs, kernel32.GetStdHandle(-12))
+    var info = StartupInfo(u32(sizeof(StartupInfo)), nowhere, nowhere, nowhere, (0, 0, 0, 0, 0, 0, 0), windows.STARTF_USESTDHANDLES, 0, 0, nowhere, kernel32.GetStdHandle(-10), theirs, kernel32.GetStdHandle(-12))
     var made = ProcessInformation(nowhere, nowhere, 0, 0)
     line = wide(join(for word in command: quoted(word), " "))
     ok = kernel32.CreateProcessW(nowhere, line, nowhere, nowhere, 1, 0, nowhere, nowhere, var info, var made) != 0

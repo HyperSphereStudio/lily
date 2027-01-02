@@ -143,8 +143,8 @@ static Atom array(L *l, const Node *n) {
     if (is_text(a.type)) AT(l, n, "'%s' is text; letters(%s) gives its letters as a list", show(l, n), show(l, n));
     if (!is_list(a.type))
         AT(l, n,
-           a.type && a.type->kind == T_STRUCT && field_of(a.type, "shape") >= 0
-               ? "'%s' is a Grid, not a list; for a list of rows, write its type, as in rows: Array[Array[Int]] = ..."
+           in_base(l, a.type, "Array")
+               ? "'%s' has more than one dimension, and only a list works here; vec(...) is all its values in a row"
                : "'%s' is not a list, and only a list works here",
            show(l, n));
     return a;
