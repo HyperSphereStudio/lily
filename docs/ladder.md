@@ -69,7 +69,7 @@ All five show 20. The first takes five lines, and five things to keep in mind: a
 | the same, but `i` is needed too | `for (i, x) in enumerate(xs)` | things can come in pairs |
 | a loop with `total += x` | `sum(xs)` | common loops have names |
 | a loop with `if x > 3: n += 1` | `count(xs .> 3)` | the same |
-| a loop that stops with `return true` | `some(x => x > 3, xs)`, `every(...)` | the same |
+| a loop that stops with `return true` | `any(x => x > 3, xs)`, `all(...)` | the same |
 | a loop with `add(ys, x * 2)` | `ys = for x in xs: x * 2` | a loop is a value |
 | `for x in xs: sqrt(x)` | `sqrt.(xs)` | a dot means: for each of them |
 | `for x in xs: x * 2 + 1` | `xs .* 2 .+ 1` | with operators too |
@@ -82,6 +82,44 @@ All five show 20. The first takes five lines, and five things to keep in mind: a
 | the same function for `Circle` and for `Box` | `larger(a, b) = area(a) > area(b)` | what a type can *do* matters, not what it is |
 
 Once all of this is easy, [the short form](short-form.md) can also leave out letters and spaces.
+
+## The short forms work for your own types too
+
+Many short forms are only another way to call a function. Whoever gives a type that function gets the short form with it, and everything in the library that is built on it:
+
+| You write | Lily calls | so a type of yours needs |
+|---|---|---|
+| `for x in d` | `items(d)` | `extend items(d: Deck) = ...` |
+| `x in d` | `contains(d, x)` | `items` is enough |
+| `d[i]` | `at(d, i)` | `extend at(d: Deck, i: Int) = ...` |
+| `d[i] = x` | `put(d, i, x)` | `extend put(d: var Deck, i: Int, x: Int): ...` |
+| `a + b` | the `+` for these types | `(a: Deck) + (b: Deck) = ...` |
+| `a < b`, `sort` | `before(a, b)` | `(a: Deck) < (b: Deck) = ...` |
+| `"{d}"`, `print(d)` | `show(d)` | `extend show(d: Deck) = write(...)` |
+
+One line makes a deck of cards something to go through, and `sum`, `max` and `in` come along:
+
+```
+type Deck:
+    cards: Array[Int]
+extend items(d: Deck) = d.cards
+(a: Deck) + (b: Deck) = Deck(join(a.cards, b.cards))
+
+d = Deck([3, 1]) + Deck([2])
+for card in d: print(card)
+print(sum(d), max(d), 2 in d)
+```
+
+It shows:
+
+``` text
+3
+1
+2
+6 3 true
+```
+
+[Guide 3](guide/3-going-deep.md#make-your-type-behave-like-a-built-in-one) has the whole list.
 
 ## When not to climb
 

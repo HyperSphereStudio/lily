@@ -77,7 +77,7 @@ public isfinite(x: Real) = x - x == 0.0
 public close(a: Real, b: Real) = close(a, b, 1e-9)
 public close(a: Real, b: Real, tolerance: Real) = a == b or abs(a - b) <= tolerance * max(1.0, max(abs(a), abs(b)))
 
-public close(a: Array[Real], b: Array[Real], tolerance: Real) = length(a) == length(b) and every(x => x, for i in 0..<min(length(a), length(b)): close(a[i], b[i], tolerance))
+public close(a: Array[Real], b: Array[Real], tolerance: Real) = length(a) == length(b) and all(x => x, for i in 0..<min(length(a), length(b)): close(a[i], b[i], tolerance))
 public close(a: Grid[Real], b: Grid[Real], tolerance: Real) = a.shape == b.shape and close(a.data, b.data, tolerance)
 # for tests: stops, and shows both, unless they are close. `lily test` runs every function whose name starts with test
 public expectclose(got, wanted, tolerance: Real):
@@ -307,7 +307,7 @@ digit(d: Digits, i: Int) = if i < length(d.list): d.list[i] else: 0
 rising(d: Digits, away: Bool) -> Bool:       # to the nearest whole number; exactly in the middle away from 0, or else to the even one
     if d.point < 0 or d.point >= length(d.list): return false
     next = d.list[d.point]
-    middle = next == 5 and every(x => x == 0, d.list[d.point + 1..])
+    middle = next == 5 and all(x => x == 0, d.list[d.point + 1..])
     if middle: away or (d.point > 0 and digit(d, d.point - 1) % 2 == 1) else: next >= 5
 rounded(d: Digits) -> i64 = wholepart(d) + (if rising(d, false): i64(1) else: i64(0))
 double(d: Digits):
@@ -585,16 +585,16 @@ extend product(xs: Array[T]):
     var sofar = xs[0]
     for i in 1..<length(xs): sofar = sofar * xs[i]
     sofar
-public some(good, xs: Array[T]) -> Bool:
+public any(good, xs: Array[T]) -> Bool:
     for x in xs:
         if good(x): return true
     false
-public every(good, xs: Array[T]) -> Bool:
+public all(good, xs: Array[T]) -> Bool:
     for x in xs:
         if not good(x): return false
     true
-public some(yes: Array[Bool]) -> Bool = some(x => x, yes)      # some(xs .> 3)
-public every(yes: Array[Bool]) -> Bool = every(x => x, yes)
+public any(yes: Array[Bool]) -> Bool = any(x => x, yes)      # any(xs .> 3)
+public all(yes: Array[Bool]) -> Bool = all(x => x, yes)
 public count(good, xs: Array[T]) -> Int:
     var n = 0
     for x in xs:
@@ -605,7 +605,7 @@ public find(good, xs: Array[T]) -> Int?:
     for i in eachindex(xs):
         if good(xs[i]): return i
     none
-public contains(xs: Array[T], wanted: T) = some(x => x == wanted, xs)
+public contains(xs: Array[T], wanted: T) = any(x => x == wanted, xs)
 public argmax(xs: Array[T]) -> Int:
     check(length(xs) > 0, "an empty list has no largest value")
     var best = 0
@@ -841,7 +841,7 @@ public without(a: Set[T], b: Set[T]) -> Set[T] = filter(x => not (x in b), a)
 (a: Set[T]) + (b: Set[T]) -> Set[T] = union(a, b)
 (a: Set[T]) - (b: Set[T]) -> Set[T] = without(a, b)
 (a: Set[T]) * (b: Set[T]) -> Set[T] = common(a, b)
-public issubset(a: Set[T], b: Set[T]) -> Bool = every(x => x in b, items(a))
+public issubset(a: Set[T], b: Set[T]) -> Bool = all(x => x in b, items(a))
 
 # ---- ranges. 0..10 by 2 in a loop is no more than a counter; a range with a name is one of these, and never a list of its numbers.
 # It works wherever a list does, as in sum(r), r[3], r[1..4] and filter(good, r). items(r) makes the list
@@ -982,7 +982,7 @@ strides(shape: Array[Int]) -> Array[Int]:
     for d in 1..<length(shape): out[d] = out[d - 1] * shape[d - 1]
     out
 public grid(data: Array[T], shape: Array[Int]) -> Grid[T]:
-    check(every(n => n >= 0, shape), "a grid cannot have a negative size")
+    check(all(n => n >= 0, shape), "a grid cannot have a negative size")
     check(length(data) == cells(shape), "the number of values does not fit the shape")
     Grid(data, shape)
 public grid(xs: Array[T]) -> Grid[T] = Grid(xs, [length(xs)])
@@ -1140,7 +1140,7 @@ spreadover(xs: Array[T], shape: Array[Int]) -> Array[T] = spreadover(grid(xs), s
 spreadover(xs: Range[T], shape: Array[Int]) -> Array[T] = spreadover(grid(items(xs)), shape)
 spreadover(g: Grid[T], shape: Array[Int]) -> Array[T]:
     if g.shape == shape: return g.data
-    check(every(d => lengthat(g.shape, d) == lengthat(shape, d) or lengthat(g.shape, d) == 1, 0..<max(length(shape), length(g.shape))), "values of the shape {g.shape} do not fit into {shape}")
+    check(all(d => lengthat(g.shape, d) == lengthat(shape, d) or lengthat(g.shape, d) == 1, 0..<max(length(shape), length(g.shape))), "values of the shape {g.shape} do not fit into {shape}")
     if cells(shape) == 0: return []
     w = widthin(g.shape, shape)
     for start in linesin(g.shape, shape), i in 0..<lengthat(shape, 0): g.data[start + i * w]
@@ -1209,8 +1209,8 @@ extend sum(g: Grid[T]) = sum(g.data)
 extend product(g: Grid[T]) = product(g.data)
 extend min(g: Grid[T]) = min(g.data)
 extend max(g: Grid[T]) = max(g.data)
-public some(good, g: Grid[T]) -> Bool = some(good, g.data)
-public every(good, g: Grid[T]) -> Bool = every(good, g.data)
+public any(good, g: Grid[T]) -> Bool = any(good, g.data)
+public all(good, g: Grid[T]) -> Bool = all(good, g.data)
 public count(good, g: Grid[T]) -> Int = count(good, g.data)
 public count(yes: Array[Bool]) -> Int = count(y => y, yes)          # count(xs .> 3)
 public count(yes: Grid[Bool]) -> Int = count(yes.data)
@@ -1413,7 +1413,7 @@ extend show(g: Grid[T]):
     m = g.shape[0]
     n = g.shape[1]
     page = m * n
-    far = if some(t => contains(t, " "), texts): 2 else: 1     # values with a space in them stand further apart
+    far = if any(t => contains(t, " "), texts): 2 else: 1     # values with a space in them stand further apart
     wide = for j in 0..<n: max(for k in 0..<div(length(texts), page), i in 0..<m: length(texts[i + m * j + page * k]))
     write("[")
     for k in 0..<div(length(texts), page):

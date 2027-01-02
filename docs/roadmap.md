@@ -39,8 +39,7 @@ Lily is a first draft. This page says what you can rely on, what you cannot, and
 
 [The design](design.md#as-much-as-a-person-can-take-in) says that understanding should be rewarded with brevity. What is there: [the ladder](ladder.md), [the short form](short-form.md), `lily help NAME`, messages that show what to write, and guides that build on each other. What is missing:
 
-1. **Library names that can be guessed.** `some` and `every` are `any` and `all` nearly everywhere else. Lily answers with the right name, but the best message is the one nobody needs.
-2. **Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
+**Nobody was ever watched learning it.** Everything here is taken from research about other languages. Ten beginners and ten experts with the same tasks would show more than any of it.
 
 ## What would help most
 

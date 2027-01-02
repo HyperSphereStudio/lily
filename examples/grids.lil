@@ -32,6 +32,6 @@ print(filter(x => x > 4, b), map(x => x * x, b), b - b, -b, b == b, vec(b))
 
 # lists
 print(sort((a, b) => a > b, [3, 1, 2]), order([3.0, 1.0, 2.0]), unique([3, 1, 3, 2, 1]), search([1.0, 2.0, 4.0], 3.0))
-print(find(x => x > 2, [1, 2, 3]), some(x => x > 5, [1]), every(x => x > 0, [1]), cumsum([1, 2, 3]), diff([1, 4, 9]))
+print(find(x => x > 2, [1, 2, 3]), any(x => x > 5, [1]), all(x => x > 0, [1]), cumsum([1, 2, 3]), diff([1, 4, 9]))
 print(spaced(0, 1, 5), [1.0, 2.0] + [3.0, 4.0], 2 * [1.0, 2.0], dot([1, 2], [3, 4]))
 print(tan(1.0), hypot(3, 4), clamp(5, 0, 3), sign(-2.5))

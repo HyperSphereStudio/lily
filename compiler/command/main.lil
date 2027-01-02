@@ -114,7 +114,7 @@ lily(words: Array[Text]) -> Int:
         return 0
     if what == "look" and n == 2: return packages(ask("look", words[1], ""))
     if what == "trust" and n >= 3: return trust(words)
-    if not contains(["run", "check", "core", "tree", "test"], what) and not some(e => e.command == what, extras()): return nothere(what)
+    if not contains(["run", "check", "core", "tree", "test"], what) and not any(e => e.command == what, extras()): return nothere(what)
     if n < 2: return refuse("which file? For example: lily {what} hello.lil")
     var machines = ""                           # lily check FILE --for=gpu,msp430: as if it were there
     if startswith(words[n - 1], "--for=") and contains(["run", "check", "core", "test"], what):

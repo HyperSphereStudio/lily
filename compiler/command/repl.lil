@@ -116,7 +116,7 @@ givennames(piece: Text) -> Array[Text]:
     h = head(piece)
     if not startswith(h, "(") or not endswith(h, ")") or h == trim(bare(lines(piece)[0])): return []
     names = map(t => trim(t), split(slice(h, 1, length(h) - 1), ","))
-    if every(t => t != "" and firstword(t) == t, names): names else: []
+    if all(t => t != "" and firstword(t) == t, names): names else: []
 
 # ---- working it out
 
@@ -145,9 +145,9 @@ ask(s: Session, values: Array[Value], piece: Text) -> Answer:
 keep(s: Session, names: Array[Value], piece: Text):
     name = givenname(piece)
     var values = filter(v => v.source != "", names)
-    var again = name != "" and some(v => v.source == "" and v.name == name, names)
+    var again = name != "" and any(v => v.source == "" and v.name == name, names)
     # what was kept is read back. What cannot be read back, such as a type that a package keeps to itself, is worked out again from what was typed
-    if name != "" and not again and some(v => v.name == name and contains(slice(v.source, 0, min(length(v.source), 300)), "("), values):
+    if name != "" and not again and any(v => v.name == name and contains(slice(v.source, 0, min(length(v.source), 300)), "("), values):
         match ask(s, values, ""):
             Refused(why): again = true
             else: pass()
@@ -156,7 +156,7 @@ keep(s: Session, names: Array[Value], piece: Text):
         s.kept = filter(k => givenname(k) != name, s.kept)
         add(s.kept, piece)
     s.values = reverse(values)
-known(s: Session, name: Text) = some(v => v.name == name, s.values) or some(k => givenname(k) == name, s.kept)
+known(s: Session, name: Text) = any(v => v.name == name, s.values) or any(k => givenname(k) == name, s.kept)
 
 tell(why: Text):                               # the message first, and the place under it in gray
     parts = lines(why)
@@ -179,7 +179,7 @@ learn(s: Session, new: Array[Text]) -> Bool:
 
 workout(s: Session, piece: Text) -> Bool:
     name = givenname(piece)
-    settled = not some(v => v.name == name and changeable(v), s.values)
+    settled = not any(v => v.name == name and changeable(v), s.values)
     if name != "" and known(s, name) and (settled or startswith(piece, "var ")):      # a name that stays as it is may still be given again, from the start
         rest = filter(v => v.name != name, s.values)
         kept = s.kept
@@ -198,7 +198,7 @@ workout(s: Session, piece: Text) -> Bool:
                     tell(why)
                     return false
     many = givennames(piece)
-    if some(n => known(s, n), many):
+    if any(n => known(s, n), many):
         match ask(s, filter(v => not (v.name in many), s.values), piece):
             Fine(names):
                 keep(s, names, piece)

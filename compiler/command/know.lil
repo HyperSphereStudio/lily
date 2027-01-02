@@ -59,7 +59,7 @@ entries(name: Text) -> Array[Entry]:
         for (i, l) in enumerate(ls):
             if contains(l, name):
                 head = headof(l, name)
-                if head != "" and not some(e => e.head == head, found): add(found, Entry(place, head, remark(ls, i)))
+                if head != "" and not any(e => e.head == head, found): add(found, Entry(place, head, remark(ls, i)))
     found
 indented(t: Text) -> Text = join(for l in lines(t): "    {l}", "\n")
 

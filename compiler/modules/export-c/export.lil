@@ -193,7 +193,7 @@ crossing(said: Said, k: Text) -> Text = match shapeof(said.shapes, k):
         if length(s.parts) != 1: "struct " + k
         else if ownsize(said, k): "own {slot(s.parts[0].kind)} {liesas(said, k)}"      # own i long
         else if s.parts[0].name == "at" and s.parts[0].kind == "u64": "address"
-        else if some(f => f.owner == k and f.many >= 0, said.structs.fields): "struct " + k
+        else if any(f => f.owner == k and f.many >= 0, said.structs.fields): "struct " + k
         else: crossing(said, s.parts[0].kind)
 ownsize(said: Said, k: Text) = match layoutof(said, k):
     none: false
@@ -351,7 +351,7 @@ export(file: Text) -> nothing or NoFile:
     print("I wrote {program}.h and {program}.c, with {length(mine)} {if length(mine) == 1: "function" else: "functions"} that C can call. To use them:\n\n    cc yours.c {program}.c -llily{join(links, "")} -lm")
     for f in leftout: print("{f.name} is not among them, because C has no type for everything it takes and gives.")
     if length(offered) == 0: print("None of its functions are public yet. Write public in front of one, with a type for everything it takes, and call me again.")
-crosses(said: Said, f: Function) -> Bool = every(p => cancross(said.shapes, p.kind), f.takes) and (unfailing(f.gives) == "nothing" or cancross(said.shapes, unfailing(f.gives)))
+crosses(said: Said, f: Function) -> Bool = all(p => cancross(said.shapes, p.kind), f.takes) and (unfailing(f.gives) == "nothing" or cancross(said.shapes, unfailing(f.gives)))
 
 match export(split(host(2), "\n")[1]):
     NoFile(name, why):

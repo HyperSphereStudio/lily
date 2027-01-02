@@ -256,7 +256,7 @@ script(name: Text) -> Bool:                     # Windows ignores dots and space
 lowered(t: Text) -> Text = join(for l in letters(t): if l >= "A" and l <= "Z": letter(point(l) + 32) else: l, "")
 # Windows hands over one line, and each program takes it apart. This is the rule that programs made with the C library follow
 quoted(word: Text) -> Text:
-    if word != "" and not some(l => l in [" ", "\t", "\n", "\x0b", "\""], letters(word)): return word
+    if word != "" and not any(l => l in [" ", "\t", "\n", "\x0b", "\""], letters(word)): return word
     var out = "\""
     var slashes = 0
     for l in letters(word):
