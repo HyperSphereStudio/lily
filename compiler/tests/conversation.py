@@ -161,17 +161,17 @@ with tempfile.TemporaryDirectory() as d:
     r = subprocess.run([os.path.abspath(CHECKED)], input="1 + 1\n", capture_output=True, text=True, cwd=d)
     check("a file that lies around cannot become a part of Lily", r.stdout == "2\n", r.stdout + r.stderr[:200])
 LAWS = "concept M[T, +]:\n    (a: T) + (b: T) -> T\n\nxs: Array[Array[Int]] = [[1], [2, 3]]\n"
-r = pipe(LAWS + "bad(a: T) -> T where M[T, +] = a * a\nxs\n")
 out = chat(
     "\x1b[200~" + LAWS + "\x1b[201~",
     "\r",
-    *["bad(a: T) -> T where M[T, +] = a * a\r", "ys = [xs[1], xs[0]]\r"] * 12,
+    'bad(a: T) = a + "x"\r',
+    *["bad(1)\r", "ys = [xs[1], xs[0]]\r"] * 12,
     "ys\r",
     term="xterm",
 )
 check(
     "a dozen mistakes in general code leave the conversation whole",
-    "[[2, 3], [1]]" in out and out.count("promises") == 12 and "Sanitizer" not in out,
+    "[[2, 3], [1]]" in out and out.count("text grows only") == 12 and "Sanitizer" not in out,
     out[-900:],
 )
 out = chat(

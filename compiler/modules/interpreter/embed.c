@@ -36,6 +36,7 @@ Lily *lily_open_in(const char *context, const char *source, const char *name) {
         ly_tell(&l->w.ly, &l->why);
         l->bad = true;
     } else {
+        l->w.core.whole = true; /* C can call any of it */
         program_compile(&l->w);
         l->bad = !program_laws_hold(&l->w, &l->why, false);
     }

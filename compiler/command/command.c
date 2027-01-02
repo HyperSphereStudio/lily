@@ -216,6 +216,8 @@ static Buf *work(const char *s, size_t n) {
         if (talk) w->core.names = names;
         w->core.testing = test;
         w->core.user = &w->shown;
+        w->core.whole = check; /* to check a file is to ask for all that is in it */
+        w->core.lazily = run || talk;
         w->core.forget = check || core;
         if (core) w->core.finished = finished;
         if (check) w->core.advice = names;

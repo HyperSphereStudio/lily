@@ -70,6 +70,7 @@ static void work(Program *p, Buf *answer) {
     static Buf files;
     files.len = 0;
     p->ly.files = &files;
+    p->core.whole = true; /* C can call any of it */
     program_compile(p);
     p->ly.files = NULL; /* a program in C has no files beside it, so all of them go along */
     show_shared(&p->core, answer);

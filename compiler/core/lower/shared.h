@@ -27,6 +27,7 @@ typedef struct Instance {
     Def *def;
     Type *gives; /* what it gives, if that depends on what the caller wanted */
     int state;
+    bool queued; /* somebody needs its body */
 } Instance;
 struct Def {
     TypeBind *types;

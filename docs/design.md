@@ -183,13 +183,23 @@ Only lists are counted. Which numbers a chip keeps in registers and how deep its
 
 ## Code is lowered when it is needed
 
-**Decided:** code stays a syntax tree until somebody needs it, either to run it or to compile it into something. Then it is lowered, once, for the types and the context it is needed for. It is not worked on again after that.
+**Decided:** code stays a syntax tree until somebody needs it. Then it is lowered, once, for the types and the context it is needed for. It is not worked on again after that.
+
+| You say | What is lowered |
+|---|---|
+| `lily run` | a function when the program first gets to it |
+| compile it, as `lily core` does | everything that can be reached from the program's own lines, or from `main` |
+| `lily check`, or a library without lines of its own | everything in the file, because that is what was asked for |
+
+What the program cannot reach is never looked at after it was parsed. A claim asks whether a function is there and has the right types, and not what is in it. So it lowers nothing, unless a law has to be tried or a function does not say what it gives.
 
 **Why:** the later this happens, the more is known. By then the types of all values, the context with its sizes and constants, and the lengths that are part of a type are settled, so they cost nothing while the program runs. What nobody needs costs nothing at all.
 
 **Watching a program while it runs,** to tune it for what it really does, is something you can ask for. It is never what happens by itself, because then the same program could behave differently from one run to the next.
 
-**Not yet:** before a program starts, Lily lowers everything it might call, and not only what it really gets to. And nothing can be watched so far.
+**Cost:** a mistake in a branch shows when the program gets there, and not before. `lily check` finds it at the desk.
+
+**Not yet:** a program with `parallel`, `in context` or function values of mixed kinds is lowered before it starts, and so is one for a chip with little memory, because there something has to be known about all of its functions. And nothing can be watched so far.
 
 ## Code that writes code
 

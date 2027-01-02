@@ -78,6 +78,7 @@ static bool build(const Core *by, Started *c, Buf *why) {
     w->nextra = c->nextra;
     w->core.host = by->host;
     w->ly.will_run = w->is_context = true;
+    w->core.whole = c->nextra > 0; /* add(c, lines) says whether the lines are right, so they are looked at now */
     c->built = true;
     if (setjmp(w->ly.escape)) {
         ly_tell(&w->ly, why);

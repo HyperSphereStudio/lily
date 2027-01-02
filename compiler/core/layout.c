@@ -130,7 +130,7 @@ bool core_in_c(Arena *a, const Type *t, int *size, int *align, const char **wron
 static void word(Buf *b, int *n, const char *s, int v) {
     buf_fmt(b, *n ? ", " : " where ");
     ++*n;
-    buf_fmt(b, v == BYTES_POINTER ? "%s(pointer)" : v == BYTES_LONG ? "%s(long)" : v >= 0 ? "%s(%d)" : "%s", s, v);
+    buf_fmt(b, v == BYTES_POINTER ? "%s(pointer)" : v == BYTES_LONG ? "%s(clong)" : v >= 0 ? "%s(%d)" : "%s", s, v);
 }
 void core_layout_words(Buf *b, const Type *t, int field) { /* field: -1 for the type itself */
     const Layout *k = t->layout;

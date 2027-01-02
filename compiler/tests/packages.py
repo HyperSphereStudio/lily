@@ -295,6 +295,7 @@ def run_all(lily, safe, check):
             P("more"): "use shape\npublic type Line:\n    a: Real\nextend sizeof(x: Line) -> Int = 1",
         },
         "promises Real",
+        cmd="check",
     )
     says(
         "a closed function cannot be extended",

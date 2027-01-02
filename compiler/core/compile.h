@@ -31,6 +31,8 @@ struct Core {
     void *user;
     Buf *advice;                                          /* good practice for library writers, or NULL if nobody asked */
     bool laws;                                            /* some claim has laws */
+    bool whole;                                           /* asked for everything that is written. Otherwise only what the program can get to becomes Core */
+    bool lazily;                                          /* and that only when it gets there: whoever runs it asks core_need for each function that is not done */
     bool testing;                                         /* make a program that tries the laws of claims */
     Buf *names;                                           /* what the program's own names hold at the end, as source, or NULL if nobody asked */
     struct Named { const char *name; Atom at; bool var; } *named; int nnamed, capnamed;
@@ -46,6 +48,7 @@ struct Core {
 void core_lower(Core *, Unit **, int count);            /* lower.c */
 Function *core_more(Core *, const Node *lines);         /* a few more lines for the same program, as a function that runs them */
 bool core_catch_up(Core *);
+void core_need(Core *, Function *);                     /* makes the body of this one now. A mistake in it jumps to ly->escape */
 /* The context that a program means by this name, opened when it is first needed. The one the program runs in, if it is that */
 Core *core_place(Core *from, const char *name, const struct Target *);
 _Noreturn void core_mistake(Ly *to, const Ly *from);    /* what went wrong there stops the one here */
@@ -64,6 +67,7 @@ struct Program {
     const char *const *extra; int nextra;                 /* definitions that only this compiler has. They go after the program's own lines */
     bool is_context;                                      /* its first file is the top of a context, and no module that came into one */
     bool caught_up;
+    Function *needs;                                     /* see program_need */
     const char *missing;                                  /* a module that the source uses and that does not exist here */
     struct Program *outer;                                /* the one that said `in context` first, or NULL: this is it */
     struct Place { struct Place *next; const char *name; const Target *target; struct Program *p; } *places;      /* the contexts it opened */
@@ -75,6 +79,7 @@ Source *source_read(const char *file, const char *text, size_t length, Buf *why)
 void source_leave(Source *);                              /* whoever read or uses a source says so when it is done */
 void program_begin(Program *, const char *file, const char *source, size_t length, const Runner *);
 void program_share(Program *, Source *, const Target *, const Runner *);      /* instead of program_begin: another compiler for a source that is there */
+void program_need(Core *, Function *);                  /* the same, for whoever runs a program */
 void program_compile(Program *);                          /* a mistake jumps to ly.escape */
 /* After that: a few more lines, as a function to run. show: print what the last line gives. Here too a mistake jumps to ly.escape, and
    then the program is half changed, so all that is left to do with it is program_end */

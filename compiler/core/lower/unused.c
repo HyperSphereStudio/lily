@@ -1,7 +1,8 @@
 /* A part of lower.c. Functions that nobody calls.
 
    A function whose types are left open is made when somebody calls it with some. Until then nothing is known about its values, but one thing
-   can be checked at once: that every name in it means something. A spelling mistake should not wait for the first caller. */
+   can be checked at once: that every name in it means something. This is for `lily check` and for libraries. A program that runs never looks at
+   what it cannot get to. */
 
 typedef struct Known {
     struct Known *next;

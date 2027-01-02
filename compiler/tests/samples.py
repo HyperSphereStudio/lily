@@ -5,7 +5,8 @@ import os
 import re
 import sys
 
-from common import LILY, check, finish, outcome, sh, write
+from common import LILY, check, finish, functions, outcome, sh, write
+
 
 for f in sorted(glob.glob("../examples/*.lil")):
     want, why = outcome(f)
@@ -25,7 +26,7 @@ for f in sorted(glob.glob("../examples/*.lil")):
         f"{f} Core reads back as itself",
         c.returncode == 0
         and (
-            sorted(again.stdout.strip().split("\n")) == sorted(c.stdout.strip().split("\n"))
+            not functions(again.stdout) - functions(c.stdout)
             or "proven " in open(f).read()
         ),
         again.stderr[:300],

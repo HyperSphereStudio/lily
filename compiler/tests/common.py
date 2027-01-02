@@ -1,6 +1,8 @@
 """What every test uses: the two builds of Lily, and a line for each result."""
 
+import collections
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,3 +47,9 @@ def outcome(path):
 def finish():
     print(f"{len(failed)} failed: {', '.join(failed)}" if failed else "Everything passed.")
     sys.exit(bool(failed))
+
+
+def functions(core):
+    """The lines of its functions, in any order. What only a claim asked for is there when a program is read the first time,
+    and not when its Core is read again, because Core has no claims."""
+    return collections.Counter(re.sub(r"(?m)^type .*\n(?: .*\n)*", "", core + "\n").strip().split("\n"))

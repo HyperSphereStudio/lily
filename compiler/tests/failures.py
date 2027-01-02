@@ -3,6 +3,8 @@ Both the output and the trail of an unhandled failure must match exactly."""
 
 import contextlib, io, os, random, subprocess, sys, tempfile
 
+from common import functions
+
 HEAD = ["type A:", "    x: Int", "type N = C or D(y: Int)", "type B"]
 PY = """
 class A:
@@ -341,7 +343,7 @@ def main(lily, safe, n, seed=3):
         open(f"{tmp}/c.lil", "w").write(c.stdout)
         c2 = run(safe, "core", "c.lil")
         g = run(safe, "run", "c.lil")
-        if c2.stdout != c.stdout or g.stdout != want[0] or g.stderr != want[1]:
+        if functions(c2.stdout) - functions(c.stdout) or g.stdout != want[0] or g.stderr != want[1]:
             wrong.append((a, b, "Core reads back", (c2.stderr, g.stderr)))
         failed += bool(want[1])
     return wrong, refused, failed, why

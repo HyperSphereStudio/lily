@@ -264,6 +264,7 @@ struct Function {
     Function *finder;                                     /* gives the file of the library when it is first needed, or NULL: library says it */
     const char *answer; bool asking;                      /* for a finder: what it said, and whether it is at work. Kept by whatever runs it */
     bool done;                                            /* the body is complete */
+    void *waiting;                                        /* its lines are still a syntax tree, and this is what they are to become; see core_need */
     bool proven, exported;
     bool pass;                                            /* one pass of a parallel loop */
     int mark; long long room;                             /* for whoever goes through all functions once; see lower/room.c */

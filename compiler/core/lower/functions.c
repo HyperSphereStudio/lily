@@ -361,6 +361,10 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
             if (i->state == 1 && d->node->kid[2]->kind == N_NONE)
                 AT(from, at, "'%s' calls itself, so I can't work out what it gives back; tell me, as in %s(...) -> f64",
                    d->name, d->name);
+            if (i->state == 0 && !i->queued) { /* so far only a claim has asked whether it is there */
+                PUSH(g->keep, g->queue, g->nq, g->cq, i);
+                i->queued = true;
+            }
             return i->fn;
         }
     }
@@ -479,7 +483,9 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
         }
     }
     if (foreign(n)) {
+        g->ly->arena = g->keep; /* its name there outlives the function that asks for it first */
         elsewhere(l, d, f);
+        g->ly->arena = was;
         in->state = 2;
         f->done = true;
         if (g->m->finished) g->m->finished(g->m, f);
@@ -487,8 +493,11 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
         return f;
     }
     enter(g, here);
-    if (r->kind != N_NONE || f->ret->kind != T_NOTHING) PUSH(g->keep, g->queue, g->nq, g->cq, in);
-    else body(g, in);
+    if (r->kind != N_NONE || f->ret->kind != T_NOTHING) {
+        PUSH(g->keep, g->queue, g->nq, g->cq, in);
+        f->waiting = in;
+        in->queued = true;
+    } else body(g, in);
     return f;
 }
 static const char *const user_ops[] = {"+", "-", "*", "/", "%"};

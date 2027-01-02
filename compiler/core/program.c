@@ -266,6 +266,12 @@ static void guarded(Program *p, void (*work)(Program *)) {
     if (failed) longjmp(p->ly.escape, 1);
 }
 void program_compile(Program *p) { guarded(p, compile); }
+static void needed(Program *p) { core_need(&p->core, p->needs); }
+void program_need(Core *m, Function *f) {
+    Program *const p = (Program *)(void *)m->ly; /* its first field */
+    p->needs = f;
+    guarded(p, needed);
+}
 Function *program_more(Program *p, const char *lines, bool show) {
     p->more.lines = lines;
     p->more.show = show;
@@ -429,7 +435,7 @@ bool program_also(const Program *of, const Target *machine, Buf *why) {
     Program *const w = arena_get(room, sizeof *w);
     program_share(w, of->source, machine, of->core.runner);
     w->core.host = of->core.host;
-    w->core.forget = true;
+    w->core.forget = w->core.whole = true;
     volatile bool good = false;
     if (setjmp(w->ly.escape)) ly_tell(&w->ly, why);
     else {

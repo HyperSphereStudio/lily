@@ -101,7 +101,7 @@ LILY = [
         "conditions that must always hold",
     ),
     (7, "type N:\n    name: Array[u8, 4]\nvar n = N([1, 2, 3, 4])\nn.name = [1]", "always holds exactly 4"),
-    (7, "type Big:\n    bigendian: Bool\n    length: u32 where bigendian\nprint(1)", "could mean two things"),
+    (7, "type Big:\n    bigendian: Bool\n    length: u32 where bigendian\nprint(Big(true, 1))", "could mean two things"),
     (
         9,
         "type P:\n    x: Int\nmax(a: P, b: P) = a\nprint(" + "max(" * 40 + "1" + ", 1)" * 40 + ")",

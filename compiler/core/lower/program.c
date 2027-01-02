@@ -85,9 +85,26 @@ static void check_general(G *g, L *l) {
     l->types = NULL;
 }
 static void lower(Core *m, Unit **unit, int count, bool only_general);
+/* Is this a program, and no library? It has lines of its own, or a main. Then what it cannot get to is never looked at after it was read. */
+static bool starts(const Unit *u) {
+    for (int i = 0; i < u->tree->kid[0]->n; i++) {
+        const Node *n = u->tree->kid[0]->kid[i];
+        if (n->kind == N_DEFINE ? n->kid[1]->kind == N_CALL && is_name(n->kid[1]->kid[0], "main") && !n->kid[1]->kid[1]->n
+                                : n->kind != N_TYPE && n->kind != N_CONCEPT && n->kind != N_CLAIM && n->kind != N_USE && n->kind != N_LIBRARY && n->kind != N_CONTEXT &&
+                                      !(n->kind == N_ASSIGN && u->context))
+            return true;
+    }
+    return false;
+}
+static bool has_kind(const Node *n, NodeKind a, NodeKind b) {
+    if (n->kind == a || n->kind == b) return true;
+    for (int i = 0; i < n->n; i++)
+        if (n->kid[i] && has_kind(n->kid[i], a, b)) return true;
+    return false;
+}
 void core_lower(Core *m, Unit **unit, int count) {
     bool general = false;
-    for (int u = 0; u < count && !m->waits; u++)
+    for (int u = 0; u < count && !m->waits && (m->whole || !starts(unit[0])); u++)
         for (int i = 0; i < unit[u]->tree->kid[0]->n; i++) general |= unit[u]->tree->kid[0]->kid[i]->kind == N_CONCEPT;
     if (general) { /* first a separate pass, of which nothing is kept */
         Arena *was = m->ly->arena;
@@ -238,6 +255,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
             *g->last_claim = k;
             g->last_claim = &k->next;
         }
+    const bool whole = m->whole || !(script || starts(unit[0]));
     if (g->claims) { /* checked in a function that is thrown away */
         Function scratch = {.name = "a claim", .ret = NOTHING, .file = ""};
         Arena *was = ly->arena;
@@ -252,6 +270,8 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
         arena_free(ly->arena);
         ly->arena = was;
         ly->scratch = NULL;
+        for (int q = 0; q < g->nq && !whole; q++) g->queue[q]->queued = false; /* a claim asks whether a function is there, and not what is in it */
+        if (!whole) g->nq = 0;
     }
     enter(g, &all[0]);
     ly->depth = 0;
@@ -264,15 +284,18 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
         check_general(g, l);
         return;
     }
+    if (whole || m->testing || ly_target->memory || ly_target->constants) m->lazily = false;
+    for (int i = 0; i < count && m->lazily; i++) /* other contexts and threads want it complete */
+        if (has_kind(unit[i]->tree, N_ON, N_PARALLEL)) m->lazily = false;
     int k0 = 0;
     for (int u = count - 1; u >= 0; u--)
         for (int i = 0, first = !u; i < unit[u]->tree->kid[0]->n;
-             i++) { /* types and functions that are fully described are checked even if unused */
+             i++) { /* in a library, types and functions that are fully described are made even if nothing uses them */
             const Node *n = unit[u]->tree->kid[0]->kid[i];
             (void)first;
             enter(g, &all[u]);
             if (n->kind == N_TYPE) {
-                if (g->now->unit->std) continue; /* only what is used */
+                if (g->now->unit->std || !whole) continue; /* only what is used */
                 for (TypeDef *d = all[u].types; d; d = d->next)
                     if (d->node == n && !d->nparam) make_struct(l, d, NULL, n);
                 continue;
@@ -282,6 +305,8 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
                 Def *d = g->order[k0++];
                 if (d->absent) continue;
                 if (g->now->unit->std) continue; /* the library is large, so only what is used is made */
+                const bool starts_here = !u && !d->nparam && (is_same(d->name, "main") || (m->testing && !strncmp(d->name, "test", 4)));
+                if (!whole && !starts_here) continue;
                 Type **arg = arena_get(g->keep, ((size_t)d->nparam + 1) * sizeof *arg);
                 bool known = true;
                 for (int k = 0; k < d->nparam && known; k++) {
@@ -306,9 +331,8 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
                     if (!u && !script && !d->nparam && is_same(d->name, "main")) m->entry = f;
                 }
             }
-            for (int q = 0; q < g->nq; q++)
-                if (g->queue[q]->state == 0) body(g, g->queue[q]);
-            g->nq = 0;
+            make_bodies(g);
+            if (!can_wait(g)) g->nq = 0;
         }
     (void)written;
     enter(g, &all[0]);
@@ -323,8 +347,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
                     type_text(l, m->entry->ret));
         m->entry = trying(g, l, "start", "main", m->entry->line, program);
     }
-    for (int q = 0; q < g->nq; q++)
-        if (g->queue[q]->state == 0) body(g, g->queue[q]);
+    make_bodies(g);
     for (int i = 0; testing && i < g->norder; i++) { /* a test may use try: if something fails, so does the test */
         const Def *d = g->order[i];
         const Function *f =
@@ -334,7 +357,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
         l->open_ret = false;
         trying(g, l, arena_fmt(g->keep, "try_%s", d->name), d->name, d->node->line, program);
     }
-    for (int i = 0; i < g->norder; i++) names_known(l, g->order[i]);
+    for (int i = 0; i < g->norder && whole; i++) names_known(l, g->order[i]);
     enter(g, &all[0]);
     write_callers(g, !testing);
     if (testing) {
@@ -349,6 +372,7 @@ static void lower(Core *m, Unit **unit, int count, bool only_general) {
 bool core_catch_up(Core *m) {
     G *g = m->lowering;
     bool any = false;
+    if (g && can_wait(g)) return false;
     for (int q = 0; g && q < g->nq && !any; q++) any = g->queue[q]->state == 0;
     for (const Arrow *a = g ? g->arrows : NULL; a; a = a->next) any |= a->fn && a->built != a->type->nfield;
     if (!any) {
@@ -369,6 +393,23 @@ bool core_catch_up(Core *m) {
     g->nq = 0;
     return true;
 }
+/* The program got to a function that is still a syntax tree. Its types are known, and by now everything else that ever will be. */
+void core_need(Core *m, Function *f) {
+    G *g = m->lowering;
+    Ly *ly = m->ly;
+    Instance *in = f->waiting;
+    if (!g || !in || in->state) return;
+    ly->arena = g->keep;
+    ly->depth = 0;
+    ly->making = NULL;
+    body(g, in);
+    f->waiting = NULL;
+    if (can_wait(g)) return;
+    make_bodies(g); /* from now on all of it has to be known */
+    write_callers(g, false);
+    passes_compute(g);
+    g->nq = 0;
+}
 /* More lines for a program that is there already. All the tables are as they were: what a name means, which functions there are and for
    which types. So only what these lines need for the first time is made. */
 Function *core_more(Core *m, const Node *lines) {
@@ -378,7 +419,8 @@ Function *core_more(Core *m, const Node *lines) {
     ly->depth = 0;
     ly->making = NULL;
     m->names = NULL;
-    g->nq = g->instances = g->retries = 0;
+    if (!can_wait(g)) g->nq = 0;
+    g->instances = g->retries = 0;
     g->early_left = EARLY_STEPS;
     enter(g, &g->space[0]);
     L top = {.g = g, .ly = ly, .script = true, .whole = lines};

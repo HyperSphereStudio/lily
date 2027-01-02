@@ -40,5 +40,5 @@
 #include "lower/concepts.c"       /* What a type can do and the laws it keeps. */
 #include "lower/interfaces.c"     /* A concept as an interface: f(s: Shape), Array[Shape], and calls that go to the definition for what is really there. */
 #include "lower/laws.c"           /* A program that tries every law of every claim on made-up values. */
-#include "lower/unused.c"         /* Functions that nobody calls are read too: a name that means nothing is a mistake now, and not when somebody first needs them. */
+#include "lower/unused.c"         /* Functions that nobody calls, for lily check: does every name in them mean something? */
 #include "lower/program.c"        /* The files of a program, from top to bottom. */

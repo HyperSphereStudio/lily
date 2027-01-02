@@ -248,6 +248,18 @@ static Flow block(Frame *f, const Block *b) {
     }
     return NEXT;
 }
+/* A function becomes Core when a program first gets to it. A mistake in its lines is only seen then, and stops the program there. */
+static void lower_now(Run *r, Function *g) {
+    Ly *const ly = r->m->ly;
+    jmp_buf outer;
+    memcpy(&outer, &ly->escape, sizeof outer);
+    const bool failed = setjmp(ly->escape);
+    if (!failed) program_need(r->m, g);
+    memcpy(&ly->escape, &outer, sizeof outer);
+    if (!failed) return;
+    ly_tell(ly, r->failure);
+    longjmp(r->stop, 1);
+}
 void run_invoke(Run *r, Function *g, const Instr *x, Frame *from, Cell *result) {
     if (run_low(r)) run_too_deep(r, g->file, g->line);
     Spot lent[g->nparam + 1]; /* vars handed over to be changed: they move in here, and back at the end */
@@ -260,6 +272,7 @@ void run_invoke(Run *r, Function *g, const Instr *x, Frame *from, Cell *result) 
         run_foreign(r, g, x, from, result);
         return;
     }
+    if (!g->done && g->waiting) lower_now(r, g);
     if (!g->done) run_stop(r, "'%s' is needed before it is complete", g->name);
     if (r->depth++ == DEEPEST_CALL) {
         r->depth--;

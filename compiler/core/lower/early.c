@@ -201,8 +201,15 @@ static void write_caller(G *g, Arrow *a) { /* which one is it? Then call exactly
     enter(g, here);
 }
 /* Once everything has been read: new callers can need new functions, and those can put more functions into arrows. */
+/* Can the bodies that nobody has got to yet stay syntax trees? Not if something has to be known about all of them: who can be in a
+   function value, whether a pass only computes, or how much memory the worst way through takes. */
+static bool can_wait(const G *g) { return g->m->lazily && !g->arrows && !g->passes; }
+static void make_bodies(G *g) {
+    for (int q = 0; q < g->nq && !can_wait(g); q++)
+        if (g->queue[q]->state == 0) body(g, g->queue[q]);
+}
 static void write_callers(G *g, bool last) {
-    for (bool more = true; more;) {
+    for (bool more = !can_wait(g); more;) {
         more = false;
         for (Arrow *a = g->arrows; a; a = a->next)
             if (a->fn && a->built != a->type->nfield) {
