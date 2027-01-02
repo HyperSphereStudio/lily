@@ -194,7 +194,6 @@ static void write_caller(G *g, Arrow *a) { /* which one is it? Then call exactly
         give_back(l, at, v);
     }
     l->out = f->body;
-    unshare(l);
     ly->arena = was;
     f->done = true;
     core_check(ly, f);

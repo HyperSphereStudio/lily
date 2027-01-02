@@ -54,8 +54,8 @@ library kernel32:
 # nobody can check that so many bytes are really there, so ask only for what the library promised
 extend read(as: Type[Array[u8]], from: Address, n: Int) -> Array[u8] or BadBytes:
     if n < 0: return BadBytes("there cannot be {n} bytes")
-    var raw = fill(u8(0), n)
-    if n > 0: c.memcpy(var raw, from, u64(n))
+    raw = fill(u8(0), n)
+    if n > 0: c.memcpy(raw, from, u64(n))
     raw
 # what lies at an address: read(Point, a), or many of them: read(Array[Point], a, 10). And write(p, a) puts it there
 extend read(as: Type[T], from: Address) -> T or BadBytes = read(T, try read(Array[u8], from, sizeof(T)))
@@ -77,8 +77,8 @@ public lasterror() -> Int = read(Int, host(4)) catch 0       # what the system s
 public whynot() -> Text:                       # the same in words
     code = lasterror()
     if context.system != "windows": return c.strerror(i32(code))
-    var said = fill(u16(0), 400)
-    kernel32.FormatMessageW(0x1200, nowhere, u32(code), 0, var said, 400, nowhere)
+    said = fill(u16(0), 400)
+    kernel32.FormatMessageW(0x1200, nowhere, u32(code), 0, said, 400, nowhere)
     trim(read(Text, said))
 
 # ---- letters as numbers. Windows wants its texts in units of 16 bits, with a zero at the end
@@ -95,7 +95,7 @@ public letter(c: Int) -> Text:                  # and the letter of a number
     else if c < 65536: Text.words([u8(224 + div(c, 4096)), u8(128 + div(c, 64) % 64), u8(128 + c % 64)])
     else: Text.words([u8(240 + div(c, 262144)), u8(128 + div(c, 4096) % 64), u8(128 + div(c, 64) % 64), u8(128 + c % 64)])
 public wide(t: Text) -> Array[u16]:
-    var out: Array[u16] = []
+    out: Array[u16] = []
     for l in letters(t):
         c = point(l)
         if c < 65536: add(out, u16(c))
@@ -106,7 +106,7 @@ public wide(t: Text) -> Array[u16]:
     out
 public ishigh(unit: u16) = unit >= 55296 and unit < 56320           # the first half of a letter that takes two
 public read(as: Type[Text], units: Array[u16]) -> Text:    # up to the zero, if there is one
-    var found: Array[Text] = []
+    found: Array[Text] = []
     var i = 0
     while i < length(units) and units[i] != 0:
         if ishigh(units[i]) and i + 1 < length(units):

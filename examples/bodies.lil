@@ -2,7 +2,7 @@
 accelerations(x: Grid[Real], m: Array[Real], soft: Real) -> Grid[Real]:
     n = x.shape[0]
     d = x.shape[1]
-    var a = zeros([n, d])
+    a = zeros([n, d])
     for i in 0..<n:
         for j in 0..<n:
             if i == j: continue

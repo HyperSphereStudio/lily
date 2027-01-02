@@ -5,7 +5,7 @@ static void add(L *l, Block *b, Instr *x) { PUSH(l->ly->arena, b->at, b->n, b->c
 static Instr *var_later(L *l, const Node *at, Value *v) {
     Instr *x = arena_get(l->ly->arena, sizeof *x);
     x->kind = I_LET;
-    x->op = v->grows ? O_ROOM : O_LATER;
+    x->op = O_LATER;
     x->line = at->line;
     x->out = v;
     x->type = v->type;
@@ -126,7 +126,7 @@ static Atom attempt(L *l, const Node *n, Mode mode, Type *want) {
     bool fell = !l->dead;
     if (mode == VALUE && fell && a.type != NOTHING) {
         a = settle(l, n, a, want);
-        v = holder(l, a.type);
+        v = temp(l, a.type, true);
         set(l, n, v, a);
     }
     if (fell) go(l, n, on);
@@ -167,9 +167,7 @@ static Atom choice(L *l, const Node *e, Mode mode, Type *want) {
             AT(l, e->kid[0], "I can only match numbers, text, yes-or-no and choices so far, not %s",
                type_text(l, c.subject.type));
         if (c.subject.kind == A_VALUE && c.subject.v->var)
-            c.subject = is_text(c.subject.type)
-                            ? clone(l, e, c.subject)
-                            : of(let(l, e, O_COPY, c.subject.type, c.subject.type, 1, c.subject)->out);
+            c.subject = of(let(l, e, O_COPY, c.subject.type, c.subject.type, 1, c.subject)->out);
         else if (kinds && e->kid[0]->kind == N_NAME) c.alias = str(e->kid[0]);
     }
     Block *o = l->out, *mine = new_block(l);

@@ -1,4 +1,4 @@
-# Lists inside types: who owns what, and when a copy is made
+# Lists inside types: who sees a change, and when a copy is made
 type M:
     data: Array[Real]
     rows: Int

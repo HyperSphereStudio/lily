@@ -29,7 +29,7 @@ print(fold(+, [P(1), P(2)], P(0)), plus(P(1), P(2)), less(P(1), P(2)), atmost(P(
 k = 3
 print(pow(P(2), k))
 """, "P(x: 3) P(x: 3) true false true P(x: 9) ab true true true\nP(x: 8)\n")
-runs("places by name", "var xs = [1, 2, 3]\nput(var xs, 0, 9)\nprint(at(xs, 0), range(1, 3), range(10, 0, -5), for i in range(1, 7, 3): i)\n", "9 1..3 10..0 by -5 [1, 4, 7]\n")
+runs("places by name", "var xs = [1, 2, 3]\nput(xs, 0, 9)\nprint(at(xs, 0), range(1, 3), range(10, 0, -5), for i in range(1, 7, 3): i)\n", "9 1..3 10..0 by -5 [1, 4, 7]\n")
 r = sh(CHECKED, "run", write("use collections\nvar q = queue([4, 5, 6])\ns = set([7, 8])\nd = dict([(\"a\", 1), (\"b\", 2)])\ng = build(2, 2, (i, j) => 10 * i + j)\nprint(first([1, 2]), last([1, 2]), first(\"abc\"), last(\"abc\"), first(q), last(q), first(s), last(s), first(2..9), last(0..9 by 2), last(g))\nprint(first(d), last(d), [1, 2][first])\n"))
 check("first and last, also where nothing can be indexed", r.returncode == 0 and r.stdout.startswith("1 2 a c 4 6 7 8 2 8 11\n"), r.stdout + r.stderr)
 runs("x^y and pow(x, y) are the same for every kind of number", "use complex\nz = Complex(1.0, 2.0)\nprint(pow(7, 3), 7^3, pow(2.0, 3), pow(2.0, 0.5) == 2.0^0.5, pow(z, 2) == z^2, pow(z, 0.5) == z^0.5)\n", "343 343 8.0 true true true\n")

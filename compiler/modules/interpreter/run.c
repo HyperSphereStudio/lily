@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MOST_LONG = 1 << 30 }; /* elements in a list that grows: 64-bit places of any element stay in reach */
 typedef enum { NEXT, BROKE, AGAIN, GAVE, LEFT } Flow; /* how a block ended */
 
 /* The computer has a stack of its own, and a program that fills it would end with a crash. So everything that calls itself looks first. */
@@ -65,60 +64,74 @@ static inline void release(Run *r, Cell *to) {
 #endif
     r->top = to;
 }
+static inline void back_to(Run *r, Mark to) {
+    release(r, to.top);
+    if (r->npool > to.pool) run_pool_down(r, to.pool);
+}
 
 /* The next two need room of their own. They are apart from block, which calls itself and so has to stay small. */
 static __attribute__((noinline)) void let_owner(Frame *f, const Instr *x, Cell *o) {
     Run *r = f->r;
     int n = run_cells(x->out->type);
-    Cell few[32], *mark = r->top, *now = n <= 32 ? few : run_aside(r, n);
+    const Mark mark = run_mark(r);
+    Cell few[32], *now = n <= 32 ? few : run_aside(r, n);
     run_operation(f, x, now);
-    r->spare = (long long)((r->top - mark) * (ptrdiff_t)sizeof *now); /* nobody would make it twice on a small machine */
-    run_replace(x->out->type, now, o);
+    r->spare = (long long)((r->top - mark.top) * (ptrdiff_t)sizeof *now); /* nobody would make it twice on a small machine */
+    run_replace(r, x->out->type, now, o);
     r->spare = 0;
-    release(r, mark); /* o has lists of its own now */
+    back_to(r, mark); /* o has them now */
 }
 static __attribute__((noinline)) void add_one(Frame *f, const Instr *x) {
     Run *r = f->r;
     const Type *w = x->arg[1].type;
-    const int cells = run_cells(w), each = run_each(w);
-    Cell *xs = run_reach(f, x, x->arg[0].v, x->path, x->npath).at;
+    const int cells = run_cells(w);
+    Thing *xs = run_thing(run_reach(f, x, x->arg[0].v, x->path, x->npath).at);
+    run_may_change(f, x, xs);
     Cell t, few[32], *mark = r->top, *now = cells <= 32 ? few : run_aside(r, cells);
     memcpy(now, run_value(f, &x->arg[1], &t), (size_t)cells * sizeof t);
-    if (core_holds(w)) run_own(w, now);
-    long long n = xs[1].i;
-    if (!xs[0].p || run_filled(w, n + 1) > xs[0].p[-1].i) { /* the cell in front says how much fits */
-        if (n > 8LL * MOST_LONG / each) run_stop(r, "no room left for lists");
-        xs[0].p = run_memory(xs[0].p ? xs[0].p - 1 : NULL, run_filled(w, n < 2 ? 4 : 2 * n)) + 1;
-    }
-    run_put(w, now, run_nth(w, xs, n));
-    xs[1].i = n + 1;
+    const long long n = xs->n;
+    if ((n + 1) * run_each(w) > xs->room) run_grow(r, xs, w, n + 1);
+    if (core_holds(w)) run_own(r, w, now);
+    run_put(w, now, (char *)xs->at + n * run_each(w));
+    xs->n = n + 1;
     r->top = mark;
+}
+static __attribute__((noinline)) void shorten(Frame *f, const Instr *x, long long n) {
+    Run *r = f->r;
+    Thing *xs = run_thing(run_reach(f, x, x->arg[0].v, x->path, x->npath).at);
+    run_may_change(f, x, xs);
+    if (n < 0 || n > xs->n) run_trap(r, f->f, x, false);
+    const Type *w = xs->t->elem;
+    const long long was = xs->n;
+    xs->n = n;
+    for (long long i = n, k = run_cells(w); core_holds(w) && i < was; i++) {
+        run_drop(r, w, (Cell *)xs->at + i * k);
+        memset((Cell *)xs->at + i * k, 0, (size_t)k * sizeof(Cell));
+    }
 }
 
 static Flow block(Frame *f, const Block *b) {
     if (run_low(f->r)) run_too_deep(f->r, f->f->file, b->n ? b->at[0]->line : f->f->line);
-    Cell *now = f->r->top, *before = now, *earlier; /* where the list stack was when this instruction began, and the two before it */
+    Mark now = run_mark(f->r), before = now, earlier; /* how far everything went when this instruction began, and the two before it */
     for (int k = 0; k < b->n; k++) {
         const Instr *x = b->at[k];
         Cell t;
         Run *r = f->r;
         earlier = before;
         before = now;
-        now = r->top;
+        now = run_mark(r);
         step(r);
         r->doing = x;
         switch (x->kind) {
         case I_LET: {
             Cell *o = f->c + f->p->at[x->out->id];
-            const Type *w = x->out->type;
             if (!core_owns(x->out)) {
                 run_operation(f, x, o);
                 break;
             }
-            if (x->op == O_LATER) break;
-            if (x->op == O_ROOM) {
-                run_drop(w, o);
-                run_operation(f, x, o);
+            if (x->op == O_LATER) { /* what it had in the last pass of a loop goes now, so that there is never room for two */
+                run_drop(r, x->out->type, o);
+                memset(o, 0, (size_t)run_cells(x->out->type) * sizeof *o);
                 break;
             }
             let_owner(f, x, o);
@@ -127,41 +140,35 @@ static Flow block(Frame *f, const Block *b) {
         case I_CALL: run_operation(f, x, NULL); break;
         case I_SET:
             if (x->slot == 2) before = earlier;
-            if (x->slot) r->spare = (long long)((r->top - before) * (ptrdiff_t)sizeof t);
-            run_replace(x->out->type, run_value(f, x->arg, &t), f->c + f->p->at[x->out->id]);
+            if (x->slot) r->spare = (long long)((r->top - before.top) * (ptrdiff_t)sizeof t);
+            run_replace(r, x->out->type, run_value(f, x->arg, &t), f->c + f->p->at[x->out->id]);
             r->spare = 0;
-            if (x->slot) release(r, now = before); /* see used_once in frames.c */
+            if (x->slot) back_to(r, now = before); /* see used_once in frames.c */
             break;
         case I_SETFIELD: {
             const Cell *v = run_value(f, x->arg, &t);
-            run_change(x->arg[0].type, v, run_reach(f, x, x->out, x->path, x->npath));
+            run_change(r, x->arg[0].type, v, run_reach(f, x, x->out, x->path, x->npath));
             break;
         }
         case I_STORE: {
             const Value *v = x->arg[0].v;
             const Type *w = x->arg[2].type;
             Cell *xs = run_reach(f, x, v, x->path, x->npath).at;
-            char *at = run_element(f, x, run_type_at(v->type, x->path, x->npath), xs, &x->arg[1]);
-            run_change(w, run_value(f, &x->arg[2], &t), (Spot){at, run_tight(w)});
+            const Type *lists = run_type_at(v->type, x->path, x->npath);
+            run_may_change(f, x, run_thing(xs));
+            char *at = run_element(f, x, lists, xs, &x->arg[1]);
+            run_change(r, w, run_value(f, &x->arg[2], &t), (Spot){at, run_tight(w)});
             break;
         }
         case I_ADD: add_one(f, x); break;
-        case I_SHORTEN: {
-            long long n = run_value(f, &x->arg[1], &t)->i;
-            Cell *xs = run_reach(f, x, x->arg[0].v, x->path, x->npath).at;
-            if (n < 0 || n > xs[1].i) run_trap(r, f->f, x, false);
-            const Type *w = run_type_at(x->arg[0].v->type, x->path, x->npath)->elem;
-            for (long long i = n; core_holds(w) && i < xs[1].i; i++) run_drop(w, (Cell *)(void *)run_nth(w, xs, i));
-            xs[1].i = n;
-            break;
-        }
+        case I_SHORTEN: shorten(f, x, run_value(f, &x->arg[1], &t)->i); break;
         case I_IF: {
             Flow w = run_value(f, x->arg, &t)->b ? block(f, x->yes) : x->no ? block(f, x->no) : NEXT;
             if (w != NEXT) return w;
             break;
         }
         case I_LOOP:
-            for (Cell *mark = r->top;; release(r, mark)) {
+            for (const Mark mark = run_mark(r);; back_to(r, mark)) {
                 if (sys_stopped) run_stop(r, "%s:%d: stopped, because you pressed Ctrl+C", f->f->file, x->line);
                 step(r);
                 Flow w = block(f, x->yes);
@@ -214,29 +221,22 @@ static Flow block(Frame *f, const Block *b) {
         case I_BREAK: return BROKE;
         case I_CONTINUE: return AGAIN;
         case I_RETURN:
-            if (x->narg && f->f->ret->kind == T_ARRAY &&
-                !core_holds(f->f->ret->elem)) { /* copied once, to where the caller keeps its own */
-                const Cell *v = run_value(f, x->arg, &t);
-                const Type *w = f->f->ret->elem;
-                long long n = v[1].i;
-                Cell *from = v[0].p;
-                r->top = f->mark;
-                if (!run_take_list(r, w, n)) run_stop(r, "%s:%d: no room left for lists", f->f->file, x->line);
-                if (n) memmove(f->mark, from, (size_t)n * (size_t)run_each(w));
-                f->result[0].p = f->mark;
-                f->result[1].i = n;
-                return GAVE;
-            }
-            if (x->narg && core_holds(f->f->ret)) {
-                memmove(f->result, run_value(f, x->arg, &t), (size_t)run_cells(f->f->ret) * sizeof t);
-                long long n = run_lists_size(f->f->ret, f->result);
-                Cell *to = run_take(r, n);
-                if (!to || n > r->end - f->mark) run_stop(r, "%s:%d: no room left for lists", f->f->file, x->line);
-                run_lists_move(f->f->ret, f->result, &to);
-                to = f->mark;
-                run_lists_move(f->f->ret, f->result, &to);
+            if (x->narg && core_holds(f->f->ret)) { /* its things are held until the pool of the caller has them, and its texts go down to where the caller keeps its own */
+                const Type *w = f->f->ret;
+                memmove(f->result, run_value(f, x->arg, &t), (size_t)run_cells(w) * sizeof t);
+                run_hand_up(r, w, f->result, false);
+                long long n = run_texts(w, f->result);
+                Cell *to = f->mark.top;
+                if (n && !is_text(w)) { /* several: first out of the way */
+                    to = run_take(r, n);
+                    if (!to || n > r->end - f->mark.top) run_stop(r, "%s:%d: no room left for lists", f->f->file, x->line);
+                    run_texts_move(w, f->result, &to);
+                    to = f->mark.top;
+                }
+                if (to + n > r->top && !run_take(r, to + n - r->top)) run_stop(r, "%s:%d: no room left for lists", f->f->file, x->line);
+                run_texts_move(w, f->result, &to);
                 release(r, to);
-                return GAVE; /* first out of the way, then down to where the caller keeps its own */
+                return GAVE;
             }
             if (x->narg) memmove(f->result, run_value(f, x->arg, &t), (size_t)run_cells(f->f->ret) * sizeof t);
             return GAVE;
@@ -264,7 +264,7 @@ void run_invoke(Run *r, Function *g, const Instr *x, Frame *from, Cell *result) 
     if (run_low(r)) run_too_deep(r, g->file, g->line);
     Spot lent[g->nparam + 1]; /* vars handed over to be changed: they move in here, and back at the end */
     for (int i = 0; i < g->nparam; i++)
-        lent[i] = g->param[i].v->var
+        lent[i] = g->param[i].v->lent
                       ? run_reach(from, x, x->arg[i].v, x->in ? x->in[i].path : NULL, x->in ? x->in[i].npath : 0)
                       : (Spot){NULL, false};
     if (sys_stopped) run_stop(r, "%s:%d: stopped, because you pressed Ctrl+C", g->file, g->line);
@@ -285,7 +285,7 @@ void run_invoke(Run *r, Function *g, const Instr *x, Frame *from, Cell *result) 
     Plan *p = run_plan(r, g);
     Arena *a = r->live[r->depth - 1] = arena_new();
     Cell t;
-    Frame f = {r, p, arena_get(a, ((size_t)p->size + 1) * sizeof(Cell)), result, g, r->top};
+    Frame f = {r, p, arena_get(a, ((size_t)p->size + 1) * sizeof(Cell)), result, g, run_mark(r)};
     r->cells[r->depth - 1] = f.c;
     r->plans[r->depth - 1] = p;
     r->fn[r->depth - 1] = g;
@@ -295,34 +295,43 @@ void run_invoke(Run *r, Function *g, const Instr *x, Frame *from, Cell *result) 
         const Cell *v = lent[i].at ? lent[i].at : run_value(from, &x->arg[i], &t);
         if (lent[i].tight) run_get(q->v->type, v, f.c + p->at[q->v->id]);
         else memmove(f.c + p->at[q->v->id], v, k);
-        if (q->v->lent && core_holds(q->v->type)) memset(lent[i].at, 0, k);
+        if (q->v->lent && core_holds(q->v->type)) /* the caller's own stays as it is until the end */
+            run_hold(r, q->v->type, f.c + p->at[q->v->id]);
         v = f.c + p->at[q->v->id];
-        if (q->v->type->kind != T_ARRAY) continue;
-        bool wrong = q->fixed >= 0 && v[1].i != q->fixed;
+        if (!is_list(q->v->type)) continue;
+        const long long n = run_thing(v)->n;
+        bool wrong = q->fixed >= 0 && n != q->fixed;
         if (q->size) {
             bool again = false;
             for (int j = 0; j < i; j++) again |= g->param[j].size == q->size;
-            if (again) wrong |= f.c[p->at[q->size->id]].i != v[1].i;
-            else f.c[p->at[q->size->id]].i = v[1].i;
+            if (again) wrong |= f.c[p->at[q->size->id]].i != n;
+            else f.c[p->at[q->size->id]].i = n;
         }
         if (wrong) {
             core_sizes(r->failure, g->file, g, q, false);
             run_called(r, g);
             longjmp(r->stop, 1);
         }
+        for (int j = 0; j < g->nparam && g->proven && q->v->var; j++) /* what is proven about one list relies on it */
+            if (j != i && is_list(g->param[j].v->type) && run_value(from, &x->arg[j], &t)->p == v->p)
+                run_stop_in(r, g, "%s:%d: '%s' and '%s' are the same list here, and %s is proven only for two different ones; give it copy(...) of one of them",
+                            g->file, g->line, q->v->name, g->param[j].v->name, g->name);
     }
     const bool quiet = r->quiet;
     if (g->voice != AS_ITS_CALLER) r->quiet = g->voice == MAY_NOT_WRITE;
     block(&f, g->body);
     r->quiet = quiet;
-    if (!core_holds(g->ret)) release(r, f.mark);
     for (int i = 0; i < g->nparam; i++)
-        if (g->param[i].v->lent) {
-            const Cell *v = f.c + p->at[g->param[i].v->id];
-            if (lent[i].tight) run_put(g->param[i].v->type, v, lent[i].at);
-            else memcpy(lent[i].at, v, (size_t)run_cells(g->param[i].v->type) * sizeof t);
+        if (g->param[i].v->lent) { /* the place is looked for again, because a list on the way may lie somewhere else by now */
+            const Type *w = g->param[i].v->type;
+            const Spot at = x->in && x->in[i].npath ? run_reach(from, x, x->arg[i].v, x->in[i].path, x->in[i].npath) : lent[i];
+            run_change(r, w, f.c + p->at[g->param[i].v->id], at);
+            run_drop(r, w, f.c + p->at[g->param[i].v->id]);
         }
-    for (int i = 0; i < p->nowns; i++) run_drop(p->owns[i]->type, f.c + p->at[p->owns[i]->id]);
+    for (int i = 0; i < p->nowns; i++) run_drop(r, p->owns[i]->type, f.c + p->at[p->owns[i]->id]);
+    if (r->npool > f.mark.pool) run_pool_down(r, f.mark.pool);
+    if (!core_holds(g->ret)) release(r, f.mark.top);
+    else run_hand_up(r, g->ret, result, true);
     arena_free(a);
     r->live[--r->depth] = NULL;
 }
@@ -331,9 +340,9 @@ void run_let_go(Run *r) { /* after a stop: every frame still has its own */
         if (r->live[i]) {
             const Plan *p = r->plans[i];
             const Function *g = r->fn[i];
-            for (int k = 0; k < p->nowns; k++) run_drop(p->owns[k]->type, r->cells[i] + p->at[p->owns[k]->id]);
+            for (int k = 0; k < p->nowns; k++) run_drop(r, p->owns[k]->type, r->cells[i] + p->at[p->owns[k]->id]);
             for (int k = 0; k < g->nparam; k++)
-                if (g->param[k].v->lent) run_drop(g->param[k].v->type, r->cells[i] + p->at[g->param[k].v->id]);
+                if (g->param[k].v->lent) run_drop(r, g->param[k].v->type, r->cells[i] + p->at[g->param[k].v->id]);
             arena_free(r->live[i]);
         }
 }
@@ -372,9 +381,11 @@ Run *run_begin(Core *m, Buf *into, Buf *failure, long long steps) {
     run_now = r;
     r->context_before = context_enter(m->context);
     r->most = (size_t)ly_target->memory;
+    run_begin_things(r);
     return r;
 }
 void run_end(Run *r) {
+    run_end_things(r);
     run_give_back(r);
     run_now = (Run *)(uintptr_t)r->before;
     context_enter(r->context_before);
@@ -383,11 +394,10 @@ void run_end(Run *r) {
     free(r);
 }
 
-void run_later_over(void);
 void run_thread_over(void) {
     if (stack) sys_space_gone(stack, room);
     stack = used = NULL;
-    run_later_over();
+    run_thread_things_over();
 }
 static int run(Core *m, Buf *into, Buf *failure, long long max_steps) {
     if (!m->entry) {
@@ -419,12 +429,14 @@ static Data *value(Core *m, Function *f, Buf *failure, long long *steps_left) {
     if (!r) return NULL;
     Cell *const out = arena_get(m->ly->arena, ((size_t)run_cells(f->ret) + 1) * sizeof *out);
     volatile bool ok = false;
+    Data *volatile kept = NULL;
     run_meter = &r->steps;
     r->most = 0; /* this happens here, and not in the context */
     if (setjmp(r->stop)) run_let_go(r);
     else {
         run_invoke(r, f, NULL, NULL, out);
         *steps_left = r->steps;
+        kept = run_kept(m->ly->arena, f->ret, out);
         ok = true;
     }
     run_meter = NULL;
@@ -434,6 +446,6 @@ static Data *value(Core *m, Function *f, Buf *failure, long long *steps_left) {
         buf_fmt(failure, "it prints, and nobody can see that while compiling");
         return NULL;
     }
-    return run_kept(m->ly->arena, f->ret, out);
+    return kept;
 }
 const Runner interpreter = {run, value};

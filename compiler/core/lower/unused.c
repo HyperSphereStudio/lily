@@ -42,7 +42,7 @@ static bool means_something(L *l, const Known *k, const char *s) {
     static const char *const own[] = {"true",     "false",   "none",    "pi",     "first", "last",        "nothing",
                                       "_",        "...",     "foreign", "gather", "either",      "leave",
                                       "trail",    "divert",  "stop",    "host",   "writewords", "frombytes",
-                                      "tobytes", "shorten", "load",    "store",  "room",   "context"};
+                                      "tobytes", "shorten", "load",    "store",  "context"};
     for (; k; k = k->next)
         if (is_same(k->name, s)) return true;
     for (size_t i = 0; i < sizeof own / sizeof *own; i++)

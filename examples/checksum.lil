@@ -7,15 +7,15 @@ fletcher(bytes: Array[u8, n]) -> u32:
         b = (b + a) % 255
     b * 256 + a
 
-reverse(xs: var Array[T, n]):
+reverse(xs: Array[T, n]):
     for i in 0..<div(n, 2):
         keep = xs[i]
         xs[i] = xs[n - 1 - i]
         xs[n - 1 - i] = keep
 
-var bytes: Array[u8] = [97, 98, 99, 100, 101]
+bytes: Array[u8] = [97, 98, 99, 100, 101]
 print(fletcher(bytes))
-reverse(var bytes)
+reverse(bytes)
 print(bytes, bytes[0], bytes[last], bytes[last - 1], length(bytes))
 for (i, x) in zip([1, 2, 3], [0.5, 0.25, 0.125]): print(i, x)
 print(i64(bytes[0]) - 200, max(3, 7), min(2.5, 1), 2.0^0.5, 5 in 1..5, 5 in 1..<5)

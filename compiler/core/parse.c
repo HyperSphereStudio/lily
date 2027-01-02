@@ -231,6 +231,10 @@ static Node *stmt_inner(P *p) {
         }
         return N3(N_CONTEXT, name, on, at(p, ":") ? block(p) : NULL);
     }
+    if (soft(p, "mutable") && is(ahead(p, 1), "type")) { /* mutable type Account: whoever has one sees its changes */
+        node_add(ly, marks, STR("mutable"));
+        p->i++;
+    }
     const bool lib = soft(p, "library") && ahead(p, 1)->kind == K_NAME; /* library m: */
     NodeKind k = lib                ? N_LIBRARY
                  : at(p, "type")    ? N_TYPE

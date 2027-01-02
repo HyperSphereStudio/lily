@@ -19,7 +19,7 @@ program : (statement NL)* EOF ;
 statement
     : 'public'? 'use' postfix (',' postfix)*                                              # use            // public: only in a context
     | 'context' name ('on' name (',' name)*)? block?                                      # context
-    | mark* kind=('type' | 'concept' | 'claim') postfix where* (value | block)?           # kindOfThing
+    | mark* (mutable='mutable'? kind='type' | kind=('concept' | 'claim')) postfix where* (value | block)?  # kindOfThing    // mutable: shared, and can change
     | mark* 'library' name suffix* where* (value | block)?                                # library
     | 'while' expression where* block                                                     # while
     | 'return' expression?                                                                # return
@@ -112,7 +112,7 @@ group  : target (',' name)* ('in' expression)? ;                      // i in 0.
 target : name | '(' arguments ')' ;
 
 // Words that mean something in one place only, and are ordinary names everywhere else
-name : NAME | 'by' | 'on' | 'any' | 'all' | 'with' | 'library' | 'parallel' | 'trusted' | 'true' | 'false' ;
+name : NAME | 'by' | 'on' | 'any' | 'all' | 'with' | 'library' | 'parallel' | 'trusted' | 'mutable' | 'true' | 'false' ;
 // After a dot every word is a name
 word : name | 'type' | 'concept' | 'claim' | 'use' | 'where' | 'if' | 'else' | 'match' | 'for' | 'in' | 'while' | 'return' | 'break'
      | 'continue' | 'public' | 'open' | 'extend' | 'proven' | 'var' | 'try' | 'catch' | 'finally' | 'and' | 'or' | 'not'

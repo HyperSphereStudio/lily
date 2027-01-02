@@ -52,4 +52,4 @@ def finish():
 def functions(core):
     """The lines of its functions, in any order. What only a claim asked for is there when a program is read the first time,
     and not when its Core is read again, because Core has no claims."""
-    return collections.Counter(re.sub(r"(?m)^type .*\n(?: .*\n)*", "", core + "\n").strip().split("\n"))
+    return collections.Counter(re.sub(r"(?m)^(?:mutable )?type .*\n(?: .*\n)*", "", core + "\n").strip().split("\n"))

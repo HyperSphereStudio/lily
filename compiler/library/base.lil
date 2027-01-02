@@ -21,8 +21,10 @@ public open eachindex(x)
 extend eachindex(x) = 0..<length(x)         # for i in eachindex(xs): all places, one after the other
 public open first(x)
 public open last(x)
-public open copy(x)                             # a value of its own, so that changing one leaves the other alone
-extend copy(x: T) -> T = x                      # what a function gives back belongs to whoever called it
+public open copy(x)                             # one that shares nothing with x, so changing one leaves the other alone
+extend copy(x: T) -> T = x                      # the compiler does it, for every type
+public open frozen(x)                           # a copy that nobody can change: to hand out what has to stay as it is
+extend frozen(x: T) -> T = x
 public open sum(x)
 public open product(x)
 public open show(x)
@@ -117,7 +119,7 @@ public bytes(x: T) -> Array[u8] = tobytes(x)
 extend length(t: Text) -> Int = count(begins, bytes(t))
 public letters(t: Text) -> Array[Text]:
     raw = bytes(t)
-    var found: Array[Text] = []
+    found: Array[Text] = []
     var start = 0
     for i in 1..length(raw) where length(raw) > 0:
         if i == length(raw) or begins(raw[i]):
@@ -164,7 +166,7 @@ public split(t: Text, by: Text) -> Array[Text]:
     check(by != "", "split needs something to split at; for single letters, say letters")
     raw = bytes(t)
     wanted = bytes(by)
-    var found: Array[Text] = []
+    found: Array[Text] = []
     var start = 0
     while true:
         i = nextplace(raw, wanted, start)
@@ -202,11 +204,11 @@ extend read(as: Type[T], from: Array[u8]) -> T or BadBytes = frombytes(from)
 extend read(as: Type[Text], from: Array[u8]) -> Text or BadBytes:
     t = Text.words(from)
     if length(bytes(t)) == length(from): t else: BadBytes("this is no text in UTF-8")
-# bytes that are read one thing after another: var s = Stream(raw), then read(u32, var s). If it fails, s stays where it is
-public type Stream:
+# bytes that are read one thing after another: var s = Stream(raw), then read(u32, s). If it fails, s stays where it is
+public mutable type Stream:
     raw: Array[u8]
     at: Int = 0
-extend read(as: Type[T], from: var Stream) -> T or BadBytes:
+extend read(as: Type[T], from: Stream) -> T or BadBytes:
     to = from.at + sizeof(T)
     if to > length(from.raw): return BadBytes("the bytes end before this one does")
     x = try read(T, from.raw[from.at..<to])
@@ -233,7 +235,7 @@ extend read(as: Type[Real], t: Text) -> Real?:
     body = if minus: t[1..] else: t
     if body == "inf": return if minus: -1.0 / 0.0 else: 1.0 / 0.0
     if t == "nan": return 0.0 / 0.0
-    var digits = fill(0, min(length(raw), 800))      # long enough from the start, so this also works where lists cannot grow
+    digits = fill(0, min(length(raw), 800))      # long enough from the start, so this also works where lists cannot grow
     var many = 0                              # how many of them there are
     var point = 0                             # the value is 0.digits * 10^point
     var seen = 0                              # digits before and after the dot
@@ -268,16 +270,16 @@ closest(digits: Array[Int], point: Int) -> f64:
         whole = f64(fold((n, d) => 10 * n + i64(d), digits, i64(0)))
         ten = f64(10.0)^abs(point - length(digits))
         return if point < length(digits): whole / ten else: whole * ten
-    var d = Digits(copy(digits), point)
+    d = Digits(copy(digits), point)
     var twos = 0
     while d.point > 16 or (d.point == 16 and d.list[0] >= 9):
-        halve(var d)
+        halve(d)
         twos += 1
     while twos > -1074 and (d.point < 16 or (d.point == 16 and hasfraction(d))):
-        double(var d)
+        double(d)
         twos -= 1
     while not hasfraction(d) and d.point >= 16 and rounded(d) >= 9007199254740992:
-        halve(var d)
+        halve(d)
         twos += 1
     n = f64(rounded(d))
     two = f64(2.0)
@@ -285,7 +287,7 @@ closest(digits: Array[Int], point: Int) -> f64:
 hasfraction(d: Digits) -> Bool = d.point < 16 or (d.point == 16 and wholepart(d) < 4503599627370496)
 
 # a number with all its digits: 0.list * 10^point
-type Digits:
+mutable type Digits:
     list: Array[Int]
     point: Int
 wholepart(d: Digits) -> i64:
@@ -299,7 +301,7 @@ rising(d: Digits, away: Bool) -> Bool:       # to the nearest whole number; exac
     middle = next == 5 and every(x => x == 0, d.list[d.point + 1..])
     if middle: away or (d.point > 0 and digit(d, d.point - 1) % 2 == 1) else: next >= 5
 rounded(d: Digits) -> i64 = wholepart(d) + (if rising(d, false): i64(1) else: i64(0))
-double(d: var Digits):
+double(d: Digits):
     var carry = 0
     for k in 0..<length(d.list):
         i = length(d.list) - 1 - k
@@ -310,7 +312,7 @@ double(d: var Digits):
         d.list = join([carry], d.list)
         d.point += 1
     while length(d.list) > 0 and d.list[last] == 0: shorten(d.list, length(d.list) - 1)
-halve(d: var Digits):
+halve(d: Digits):
     var left = 0
     for i in eachindex(d.list):
         x = 10 * left + d.list[i]
@@ -354,7 +356,7 @@ public round(x: Int, digits: Int) -> Int:
 withdigits(x: Real, digits: Int) -> Text:
     a = abs(x)
     sign = if x < 0.0: "-" else: ""
-    var d = Digits([], 0)
+    d = Digits([], 0)
     var twos = 0
     var m = a
     while m != floor(m):                      # a is m * 2^twos, with a whole m
@@ -365,8 +367,8 @@ withdigits(x: Real, digits: Int) -> Text:
         twos += 1
     for c in bytes("{i64(m)}"): add(d.list, Int(c) - 48)
     d.point = length(d.list)
-    for i in 0..<-twos: halve(var d)
-    for i in 0..<twos: double(var d)
+    for i in 0..<-twos: halve(d)
+    for i in 0..<twos: double(d)
     d.point += digits
     var all = for i in 0..<max(d.point, digits + 1): if d.point > digits: digit(d, i) else if i < digits + 1 - d.point: 0 else: digit(d, i - digits - 1 + d.point)
     if rising(d, d.point >= 0):
@@ -405,7 +407,7 @@ public within(x, xs) -> Bool = x in xs          # contains(xs, x), with the side
 public range(from, to) = from..to               # and without the end: from..<to
 public range(from, to, by) = from..to by by
 extend at(xs: Array[T], i: Int) -> T = xs[i]
-extend put(xs: var Array[T], i: Int, value: T): xs[i] = value
+extend put(xs: Array[T], i: Int, value: T): xs[i] = value
 
 # ---- whole numbers bit by bit, and arithmetic that starts again at 0 instead of stopping when a number gets too large
 public bitand(a: T, b: T) -> T = T.bitand(a, b)
@@ -546,7 +548,7 @@ extend at(t: NTuple[N, T], i: Int) -> T = t[i]
 public open map(f, xs: Array[T]) = for x in xs: f(x)
 # the values for which good(x) is true, in order
 public open filter(good, xs: Array[T]) -> Array[T]:
-    var kept: Array[T] = []
+    kept: Array[T] = []
     for x in xs:
         if good(x): add(kept, x)
     kept
@@ -626,8 +628,8 @@ public order(xs: Array[T]) -> Array[Int] = order((a, b) => before(a, b), xs)
 # the positions that put xs in order; first(a, b) says whether a must come before b
 public order(first, xs: Array[T]) -> Array[Int]:
     n = length(xs)
-    var from = for i in 0..<n: i
-    var to = fill(0, n)
+    from = for i in 0..<n: i
+    to = fill(0, n)
     var width = 1
     while width < n:
         var low = 0
@@ -672,13 +674,13 @@ public search(xs: Array[T], x: T) -> Int:
 # each value once, in order of size
 public unique(xs: Array[T]) -> Array[T]:
     ys = sort(xs)
-    var kept: Array[T] = []
+    kept: Array[T] = []
     for i in eachindex(ys):
         if i == 0 or ys[i] != ys[max(i - 1, 0)]: add(kept, ys[i])
     kept
 
 # ---- dictionaries: what belongs to a key. Anything can be a key, and the keys stay in the order in which they came
-public type Dict[K, V]:
+public mutable type Dict[K, V]:
     names: Array[K] = []
     data: Array[V] = []                     # d.data[i] belongs to d.names[i]
     marks: Array[u64] = []                  # the hash of each key
@@ -687,11 +689,11 @@ public type Dict[K, V]:
     count: Int = 0
 public dict(names: Array[K], values: Array[V]) -> Dict[K, V]:
     check(length(names) == length(values), "every key needs one value")
-    var d: Dict[K, V] = Dict()
+    d: Dict[K, V] = Dict()
     for i in eachindex(names): d[names[i]] = values[i]
     d
 public dict(pairs: Array[(K, V)]) -> Dict[K, V]:        # dict([("a", 1), ("b", 2)])
-    var d: Dict[K, V] = Dict()
+    d: Dict[K, V] = Dict()
     for (k, v) in pairs: d[k] = v
     d
 slotfor(mark: u64, slots: Int) -> Int = Int(mark % u64(slots))
@@ -705,33 +707,33 @@ spot(d: Dict[K, V], key: K) -> Int:
         if d.marks[i] == mark and not d.gone[i] and d.names[i] == key: return i
         s = if s + 1 == length(d.slots): 0 else: s + 1
     -1
-enter(slots: var Array[Int], mark: u64, number: Int):
+enter(slots: Array[Int], mark: u64, number: Int):
     var s = slotfor(mark, length(slots))
     while slots[s] > 0: s = if s + 1 == length(slots): 0 else: s + 1
     slots[s] = number + 1
 # twice the room, or the same without what is gone
-makeroom(d: var Dict[K, V]):
+makeroom(d: Dict[K, V]):
     kept = filter(i => not d.gone[i], for i in eachindex(d.names): i)
     if length(kept) < length(d.names):
         d.names = pick(d.names, kept)
         d.data = pick(d.data, kept)
         d.marks = pick(d.marks, kept)
         d.gone = fill(false, length(kept))
-    var slots = fill(0, max(8, 4 * length(kept)))
-    for i in eachindex(d.marks): enter(var slots, d.marks[i], i)
+    slots = fill(0, max(8, 4 * length(kept)))
+    for i in eachindex(d.marks): enter(slots, d.marks[i], i)
     d.slots = slots
 place(d: Dict[K, V], key: K) -> Int:
     i = spot(d, key)
     check(i >= 0, "there is nothing under {key} in this dictionary; get(d, key) gives none then")
     i
-put(d: var Dict[K, V], key: K, value: V):               # d[key] = value
+put(d: Dict[K, V], key: K, value: V):               # d[key] = value
     i = spot(d, key)
     if i >= 0:
         d.data[i] = value
         return
-    if 2 * (length(d.names) + 1) > length(d.slots): makeroom(var d)
+    if 2 * (length(d.names) + 1) > length(d.slots): makeroom(d)
     mark = hash(key)
-    enter(var d.slots, mark, length(d.names))
+    enter(d.slots, mark, length(d.names))
     add(d.names, key)
     add(d.data, value)
     add(d.marks, mark)
@@ -744,12 +746,12 @@ public get(d: Dict[K, V], key: K) -> V?:
 public get(d: Dict[K, V], key: K, otherwise: V) -> V:
     i = spot(d, key)
     if i < 0: otherwise else: d.data[i]
-public remove(d: var Dict[K, V], key: K) -> Bool:       # was it there?
+public remove(d: Dict[K, V], key: K) -> Bool:       # was it there?
     i = spot(d, key)
     if i < 0: return false
     d.gone[i] = true
     d.count -= 1
-    if 2 * d.count < length(d.names): makeroom(var d)
+    if 2 * d.count < length(d.names): makeroom(d)
     true
 public contains(d: Dict[K, V], key: K) -> Bool = spot(d, key) >= 0      # key in d
 public keys(d: Dict[K, V]) -> Array[K] = if d.count == length(d.names): d.names else: pick(d.names, there(d))
@@ -784,15 +786,15 @@ public mapvalues(f: V -> B, d: Dict[K, V]) -> Dict[K, B] = dict(keys(d), map(f, 
 # all of both; where a key is in both, the second one wins, or what f makes of the two
 public merge(a: Dict[K, V], b: Dict[K, V]) -> Dict[K, V] = merge((x, y) => y, a, b)
 public merge(f: (V, V) -> V, a: Dict[K, V], b: Dict[K, V]) -> Dict[K, V]:
-    var out = copy(a)
+    out = copy(a)
     for (k, v) in b: out[k] = if k in a: f(a[k], v) else: v
     out
 public counts(xs: Array[T]) -> Dict[T, Int]:        # counts(letters("hello"))["l"] is 2
-    var d: Dict[T, Int] = Dict()
+    d: Dict[T, Int] = Dict()
     for x in xs: d[x] = get(d, x, 0) + 1
     d
 public groupby(key: T -> K, xs: Array[T]) -> Dict[K, Array[T]]:
-    var d: Dict[K, Array[T]] = Dict()
+    d: Dict[K, Array[T]] = Dict()
     for x in xs:
         k = key(x)
         if not (k in d): d[k] = []
@@ -800,14 +802,14 @@ public groupby(key: T -> K, xs: Array[T]) -> Dict[K, Array[T]]:
     d
 
 # ---- sets: is it in there, yes or no
-public type Set[T]:
+public mutable type Set[T]:
     members: Dict[T, Bool] = Dict()
 public set(xs: Array[T]) -> Set[T]:
-    var s: Set[T] = Set()
+    s: Set[T] = Set()
     for x in xs: add(s, x)
     s
-public add(s: var Set[T], x: T): s.members[x] = true
-public remove(s: var Set[T], x: T) -> Bool = remove(var s.members, x)
+public add(s: Set[T], x: T): s.members[x] = true
+public remove(s: Set[T], x: T) -> Bool = remove(s.members, x)
 public contains(s: Set[T], x: T) -> Bool = x in s.members
 extend length(s: Set[T]) = s.members.count
 extend items(s: Set[T]) -> Array[T] = keys(s.members)
@@ -927,17 +929,17 @@ public pairs(xs: Array[A], ys: Array[B]) -> Array[(A, B)]:
     check(length(xs) == length(ys), "these lists have different lengths")
     for i in eachindex(xs): (xs[i], ys[i])
 # ---- lists that change
-public takelast(xs: var Array[T]) -> T:
+public takelast(xs: Array[T]) -> T:
     check(length(xs) > 0, "this list is empty, so there is nothing to take")
     x = xs[last]
     shorten(xs, length(xs) - 1)
     x
-public insert(xs: var Array[T], at: Int, x: T):
+public insert(xs: Array[T], at: Int, x: T):
     check(at >= 0 and at <= length(xs), "this place lies outside the list")
     add(xs, x)
     for k in 1..<length(xs) - at: xs[length(xs) - k] = xs[length(xs) - k - 1]
     xs[at] = x
-public removeat(xs: var Array[T], at: Int) -> T:
+public removeat(xs: Array[T], at: Int) -> T:
     x = xs[at]
     for k in at..<length(xs) - 1: xs[k] = xs[k + 1]
     shorten(xs, length(xs) - 1)
@@ -965,7 +967,7 @@ cells(shape: Array[Int]) -> Int = product(for n in shape: n)
 sameshape(a: Array[Int], b: Array[Int]) = check(a == b, "these grids have different shapes")
 # how far apart neighbours lie in each dimension
 strides(shape: Array[Int]) -> Array[Int]:
-    var out = fill(1, length(shape))
+    out = fill(1, length(shape))
     for d in 1..<length(shape): out[d] = out[d - 1] * shape[d - 1]
     out
 public grid(data: Array[T], shape: Array[Int]) -> Grid[T]:
@@ -1019,13 +1021,13 @@ public build(m: Int, n: Int, k: Int, f):
     Grid(data, [m, n, k])
 public build(shape: Array[Int], f):
     n = cells(shape)
-    var at = fill(0, length(shape))
+    at = fill(0, length(shape))
     data = for k in 0..<n:
-        if k > 0: step(var at, shape)
+        if k > 0: step(at, shape)
         f(CartesianIndex(at))
     Grid(data, shape)
 # the next position, with the first dimension going fastest
-step(at: var Array[Int], shape: Array[Int]):
+step(at: Array[Int], shape: Array[Int]):
     for d in 0..<length(shape):
         at[d] += 1
         if at[d] < shape[d]: return
@@ -1104,23 +1106,23 @@ partshape(at: Array[Int]) -> Array[Int] = [length(at)]
 partshape(at: Array[Array[Int]], stay: Array[Int]) -> Array[Int] = for d in stay: length(at[d])
 part(g: Grid[T], at: Array[Array[Int]], stay: Array[Int]) -> Grid[T] = Grid(pick(g.data, wheres(g, at)), partshape(at, stay))
 pick(g: Grid[T], at: Array[Int]) -> Array[T] = pick(g.data, at)
-putvalues(xs: var Array[T], at: Array[Int], new: Array[T]):
+putvalues(xs: Array[T], at: Array[Int], new: Array[T]):
     for i in eachindex(at): xs[at[i]] = new[i]
-putvalues(g: var Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Array[T]): putvalues(var g.data, wheres(g, at), new)
-putpart(xs: var Array[T], at: Array[Int], new: Array[T]):
+putvalues(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Array[T]): putvalues(g.data, wheres(g, at), new)
+putpart(xs: Array[T], at: Array[Int], new: Array[T]):
     check(length(at) == length(new), "there are {length(at)} places and {length(new)} new values")
-    putvalues(var xs, at, new)
-putpart(xs: var Array[T], at: Array[Int], new: Range[T]): putpart(var xs, at, items(new))
-putpart(xs: var Array[T], at: Array[Int], new: Grid[T]): putpart(var xs, at, new.data)
-putpart(g: var Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Array[T]): putpart(var g, at, stay, grid(new))
-putpart(g: var Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Range[T]): putpart(var g, at, stay, grid(items(new)))
-putpart(g: var Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Grid[T]):
+    putvalues(xs, at, new)
+putpart(xs: Array[T], at: Array[Int], new: Range[T]): putpart(xs, at, items(new))
+putpart(xs: Array[T], at: Array[Int], new: Grid[T]): putpart(xs, at, new.data)
+putpart(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Array[T]): putpart(g, at, stay, grid(new))
+putpart(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Range[T]): putpart(g, at, stay, grid(items(new)))
+putpart(g: Grid[T], at: Array[Array[Int]], stay: Array[Int], new: Grid[T]):
     shape = partshape(at, stay)
     check(filter(n => n != 1, shape) == filter(n => n != 1, new.shape), "these places have the shape {shape}, and the new values have {new.shape}")
-    putvalues(var g, at, stay, new.data)
-putall(xs: var Array[T], new: Array[T]):
+    putvalues(g, at, stay, new.data)
+putall(xs: Array[T], new: Array[T]):
     for i in eachindex(xs): xs[i] = new[i]
-putall(g: var Grid[T], new: Array[T]): putall(var g.data, new)
+putall(g: Grid[T], new: Array[T]): putall(g.data, new)
 # the values of x, used again where x has length 1, until they have this shape
 spreadover(x: T, shape: Array[Int]) -> Array[T] = fill(x, cells(shape))
 spreadover(xs: Array[T], shape: Array[Int]) -> Array[T] = spreadover(grid(xs), shape)
@@ -1160,9 +1162,9 @@ extend map(f, a: Grid[A], b: Grid[B]):
         return Grid(same, shape)
     sa = stretched(a.shape, shape)
     sb = stretched(b.shape, shape)
-    var at = fill(0, length(shape))
+    at = fill(0, length(shape))
     data = for k in 0..<cells(shape):
-        if k > 0: step(var at, shape)
+        if k > 0: step(at, shape)
         f(a.data[dot(sa, at)], b.data[dot(sb, at)])
     Grid(data, shape)
 lengthat(shape: Array[Int], d: Int) = if d < length(shape): shape[d] else: 1
@@ -1232,13 +1234,13 @@ positions(xs: Array[T]) -> Array[Int] = for i in eachindex(xs): i
     check(m > 0 and length(b.data) > 0 and n > 0, "this product has nothing to add up")
     x = a.data
     y = b.data
-    var out = fill(x[0] * y[0], n * p)
+    out = fill(x[0] * y[0], n * p)
     for j in 0..<p:
         for i in 0..<n: out[i + j * n] = x[i] * y[j * m]
-        for k in 1..<m: addscaled(var out, j * n, x, k * n, y[k + j * m], n)
+        for k in 1..<m: addscaled(out, j * n, x, k * n, y[k + j * m], n)
     Grid(out, [n, p])
 # to[a + i] += from[b + i] * s, for i up to n. The inside of every matrix product
-addscaled(to: var Array[T], a: Int, from: Array[S], b: Int, s, n: Int):
+addscaled(to: Array[T], a: Int, from: Array[S], b: Int, s, n: Int):
     for i in 0..<n: to[a + i] = to[a + i] + from[b + i] * s
 (a: Grid[A]) * (v: Array[B]):                   # a list counts as a column
     product = a * Grid(v, [length(v), 1])
@@ -1279,9 +1281,9 @@ public permutedims(g: Grid[T], order: Array[Int]) -> Grid[T]:
     if order == positions(g.shape): return g
     shape = pick(g.shape, order)
     s = pick(strides(g.shape), order)
-    var at = fill(0, length(shape))
+    at = fill(0, length(shape))
     data = for k in 0..<length(g.data):
-        if k > 0: step(var at, shape)
+        if k > 0: step(at, shape)
         g.data[dot(s, at)]
     Grid(data, shape)
 public transpose(g: Grid[T]) -> Grid[T]:
@@ -1365,7 +1367,7 @@ public mapslices(f, g: Grid[T], dims: Int):
     m = length(firstline)
     shape = for d in eachindex(g.shape): if d == dims: m else: g.shape[d]
     if m == 0: return Grid(firstline, shape)
-    var out = fill(firstline[0], a * m * b)
+    out = fill(firstline[0], a * m * b)
     for i in 0..<a:
         for j in 0..<b:
             line = aslist(f(for k in 0..<n: g.data[i + a * (k + n * j)]))

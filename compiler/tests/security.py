@@ -128,7 +128,7 @@ CHECKED_ONLY = [
     (
         9,
         "\n".join(f"x{i} = @fill({i}, 8000000)" for i in range(30)),
-        ("more memory than I may use", "cannot make a list"),
+        ("more memory than I may use", "cannot make a list", "run out of memory"),
     ),
     (9, deep_types(30), "too many for a single value"),
 ]

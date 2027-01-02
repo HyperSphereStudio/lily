@@ -25,8 +25,8 @@ public typedwithin(seconds: Real) -> Bool:
     shownow()
     ms = Int(round(clamp(seconds, 0.0, 86400.0) * 1000.0))
     if iswindows(): return windowstyped(ms)
-    var what = [PollFile(posix.STDIN, i16(posix.POLLIN), 0)]
-    c.poll(var what, 1, i32(ms)) > 0
+    what = [PollFile(posix.STDIN, i16(posix.POLLIN), 0)]
+    c.poll(what, 1, i32(ms)) > 0
 windowstyped(ms: Int) -> Bool:
     var got: u32 = 0
     if not iskeyboard():
@@ -37,11 +37,11 @@ windowstyped(ms: Int) -> Bool:
         return false
     end = Int(kernel32.GetTickCount64()) + ms
     while true:
-        var events = fill(InputRecord(0, 0, 0, 0, 0, 0, 0), 64)
-        if kernel32.PeekConsoleInputW(keyboard(), var events, 64, var got) == 0: return false
+        events = fill(InputRecord(0, 0, 0, 0, 0, 0, 0), 64)
+        if kernel32.PeekConsoleInputW(keyboard(), events, 64, var got) == 0: return false
         for i in 0..<Int(got): if events[i].kind == 1 and events[i].down != 0 and events[i].letter != 0: return true
         seen = got
-        if seen > 0: kernel32.ReadConsoleInputW(keyboard(), var events, seen, var got)      # only a moved window or a key let go: nothing for us
+        if seen > 0: kernel32.ReadConsoleInputW(keyboard(), events, seen, var got)      # only a moved window or a key let go: nothing for us
         now = Int(kernel32.GetTickCount64())
         if now >= end: return false
         kernel32.WaitForSingleObject(keyboard(), u32(end - now))
@@ -65,10 +65,10 @@ everykey() -> Settings:
         if mode < 0: return Unchanged
         kernel32.SetConsoleMode(keyboard(), u32(mode - mode % 8 + (if div(mode, 512) % 2 == 1: 0 else: 512)))
         return Windows(mode)
-    var was = fill(u8(0), 256)                 # more than a struct termios needs anywhere
-    if c.isatty(0) == 0 or c.tcgetattr(0, var was) != 0: return Unchanged
-    var now = copy(was)
-    c.cfmakeraw(var now)
+    was = fill(u8(0), 256)                 # more than a struct termios needs anywhere
+    if c.isatty(0) == 0 or c.tcgetattr(0, was) != 0: return Unchanged
+    now = copy(was)
+    c.cfmakeraw(now)
     c.tcsetattr(0, posix.TCSADRAIN, now)
     Posix(was)
 putback(k: Settings) = match k:
@@ -153,14 +153,14 @@ nextpoint() -> Int:                            # the number of the next letter o
     for _ in 1..more: c = c * 64 + max(nextbyte(), 128) - 128
     c
 heardwide(n: Int) -> Array[u16]:               # what a person typed on Windows; nothing if it is over
-    var units = fill(u16(0), n)
+    units = fill(u16(0), n)
     var got: u32 = 0
-    if kernel32.ReadConsoleW(keyboard(), var units, u32(n), var got, nowhere) == 0: return []
+    if kernel32.ReadConsoleW(keyboard(), units, u32(n), var got, nowhere) == 0: return []
     slice(units, 0, Int(got))
 nextbyte() -> Int:
     if not iskeyboard(): return Int(c.getchar())
-    var raw = [u8(0)]
-    if Int(c.read(0, var raw, 1)) < 1: -1 else: Int(raw[0])
+    raw = [u8(0)]
+    if Int(c.read(0, raw, 1)) < 1: -1 else: Int(raw[0])
 # after the escape mark: [A for the up key, [3~ for delete, and so on
 special() -> Key:
     if not typedwithin(0.02): return Escape
@@ -190,7 +190,7 @@ special() -> Key:
         else: Other(inner)
 pasted() -> Text:                               # everything up to the mark that ends it
     end = letters(escapemark + "[201~")
-    var got: Array[Text] = []
+    got: Array[Text] = []
     while true:
         c = nextpoint()
         if c < 0: break
@@ -238,16 +238,16 @@ typedline() -> Text:                           # with its end, so that an empty 
         return read(Text, found)
     var found: Array[u8] = []
     while length(found) == 0 or found[last] != 10:
-        var raw = fill(u8(0), 4096)
-        n = Int(c.read(0, var raw, 4096))
+        raw = fill(u8(0), 4096)
+        n = Int(c.read(0, raw, 4096))
         if n < 1: break
         found = join(found, slice(raw, 0, n))
     Text.words(found)
 nextline() -> Text:                            # the same from a file
     var found: Array[u8] = []
     while true:
-        var raw = fill(u8(0), 4096)
-        if c.scanf("%4095[^\n]", var raw) == 1:
+        raw = fill(u8(0), 4096)
+        if c.scanf("%4095[^\n]", raw) == 1:
             n = find(b => b == 0, raw) catch 0
             found = join(found, slice(raw, 0, n))
             if n == 4095: continue
@@ -258,12 +258,12 @@ nextline() -> Text:                            # the same from a file
     Text.words(found)
 
 public type Line = Typed(text: Text) or Dropped or Over      # Dropped: Ctrl+C. Over: Ctrl+D on an empty line, or the end
-type Draft:
+mutable type Draft:
     left: Array[Text]                           # before the cursor
     right: Array[Text]                          # after it
     row: Int                                    # how far down the cursor is, if the line needs several rows
 whole(d: Draft) -> Text = join(d.left, "") + join(d.right, "")
-draw(d: var Draft, question: Text, asks: Int):
+draw(d: Draft, question: Text, asks: Int):
     columns = max(screensize().columns, 1)
     left = join(d.left, "")
     before = asks + width(left)
@@ -273,7 +273,7 @@ draw(d: var Draft, question: Text, asks: Int):
     put("{back}")
     moveright(before % columns)
     d.row = div(before, columns)
-backword(d: var Draft):
+backword(d: Draft):
     while length(d.left) > 0 and d.left[last] == " ": d.left = slice(d.left, 0, length(d.left) - 1)
     while length(d.left) > 0 and d.left[last] != " ": d.left = slice(d.left, 0, length(d.left) - 1)
 # A line that can be edited: the arrow keys, Home and End, Delete, and up and down for the lines in `history`, the newest last.
@@ -287,7 +287,7 @@ public editline(question: Text, history: Array[Text]) -> Line:
     was = everykey()
     put(code("?2004h") + question)
     shownow()
-    var d = Draft([], [], div(asks, max(screensize().columns, 1)))
+    d = Draft([], [], div(asks, max(screensize().columns, 1)))
     var at = length(history)
     var unsent = ""
     var answer: Line = Over
@@ -304,7 +304,7 @@ public editline(question: Text, history: Array[Text]) -> Line:
                     d.right = []
                     answer = Typed(whole(d))
                     if not contains(d.left, "\n"):
-                        draw(var d, question, asks)
+                        draw(d, question, asks)
                         break
             Back: if length(d.left) > 0: d.left = slice(d.left, 0, length(d.left) - 1)
             Delete: if length(d.right) > 0: d.right = slice(d.right, 1, length(d.right))
@@ -346,7 +346,7 @@ public editline(question: Text, history: Array[Text]) -> Line:
                     d.right = []
                 if c == "u": d.left = []
                 if c == "k": d.right = []
-                if c == "w": backword(var d)
+                if c == "w": backword(d)
                 if c == "l":
                     clearscreen()
                     moveto(0, 0)
@@ -357,7 +357,7 @@ public editline(question: Text, history: Array[Text]) -> Line:
                 answer = Typed(whole(d))
                 put("{if d.row > 0: code("{d.row}A") else: ""}{back}{code("J")}{question}{replace(whole(d), "\n", "{back}\n")}")
                 break
-            if show: draw(var d, question, asks)
+            if show: draw(d, question, asks)
     put("{back}\n{code("?2004l")}")
     shownow()
     putback(was)

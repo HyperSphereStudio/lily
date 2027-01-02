@@ -19,6 +19,6 @@ value() = sum(for i in shop: area(i.shape))
 print(value(), shop)
 longest() = length(shop[0].tags[1])
 print(longest(), @step(1, 8), @(2.0 ^ 0.5))
-var mine = copy(table)
+mine = copy(table)
 mine[0] = 7
 print(mine[0], table[0], crc([1]))

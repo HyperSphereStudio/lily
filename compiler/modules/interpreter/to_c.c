@@ -154,8 +154,9 @@ static Handed hand_over(const Trip *trip, Arena *a, const Crossing *k, const Cel
     } else if (k->as == AS_LIST) {
         int each = k->size;
         Cell few[MOST_TIGHT];
-        h->at = room_for(trip, a, c[1].i, each, k->align);
-        for (long long i = 0; i < c[1].i; i++)
+        const long long many = run_thing(c)->n;
+        h->at = room_for(trip, a, many, each, k->align);
+        for (long long i = 0; i < many; i++)
             c_store(trip, k->type, run_look(k->type, c, i, few), (unsigned char *)h->at + i * each, 0);
     } else {
         h->at = room_for(trip, a, 1, k->size, k->align);
@@ -171,7 +172,7 @@ static void bring_back(const Trip *trip, const Crossing *k, const Handed *h, Cel
         c_load(trip, k->type, at, c, 0, false);
         return;
     }
-    for (long long i = 0; i < c[1].i; i++) c_load_nth(trip, k->type, at + i * k->size, c, i, 0, false);
+    for (long long i = 0; i < run_thing(c)->n; i++) c_load_nth(trip, k->type, at + i * k->size, c, i, 0, false);
 }
 static void take_result(const Trip *trip, const Way *way, const Handed *got, Cell *result) {
     const Crossing *k = &way->gives;
@@ -188,7 +189,7 @@ static void take_result(const Trip *trip, const Way *way, const Handed *got, Cel
         }
         long long n = s ? (long long)strlen(s) : 0;
         long long many = run_as_text((const unsigned char *)s, n, NULL);
-        Cell *to = run_take_list(trip->r, ly_text->elem, many);
+        Cell *to = run_take_text(trip->r, many);
         if (!to) run_stop(trip->r, "%s:%d: no room left for lists", trip->f->file, trip->line);
         run_as_text((const unsigned char *)s, n, (unsigned char *)to);
         n = many;
@@ -213,7 +214,7 @@ static void over_bridge(const Function *g, const Way *way, const Handed *v, Cell
     LilyValue in[MOST_HANDED], out = {0};
     for (int i = 0; i < g->nparam; i++) {
         const Crossing *k = &way->takes[i];
-        if (k->as != AS_NUMBER) in[i].list.at = v[i].at, in[i].list.n = k->as == AS_LIST ? at[i][1].i : 1;
+        if (k->as != AS_NUMBER) in[i].list.at = v[i].at, in[i].list.n = k->as == AS_LIST ? run_thing(at[i])->n : 1;
         else if (k->type->kind == T_F32) in[i].d = (double)at[i]->f;
         else in[i].u = at[i]->u;
     }
@@ -240,7 +241,7 @@ void run_foreign(Run *r, Function *g, const Instr *x, Frame *from, Cell *result)
     Handed v[MOST_HANDED];
     for (int i = 0; i < g->nparam; i++) {
         const Atom *given = &x->arg[i];
-        place[i] = g->param[i].v->var
+        place[i] = g->param[i].v->lent
                        ? run_reach(from, x, given->v, x->in ? x->in[i].path : NULL, x->in ? x->in[i].npath : 0)
                        : (Spot){(Cell *)(uintptr_t)run_value(from, given, &room), false};
         at[i] = place[i].at;
@@ -252,6 +253,7 @@ void run_foreign(Run *r, Function *g, const Instr *x, Frame *from, Cell *result)
             at[i] = arena_get(a, sizeof room);
             *at[i] = room;
         }
+        if (g->param[i].v->var && way->takes[i].as == AS_LIST) run_may_change(from, x, run_thing(at[i]));
         v[i] = hand_over(&trip, a, &way->takes[i], at[i], i >= g->before_dots);
     }
     Handed back = way->gives.handed, *got = &back;

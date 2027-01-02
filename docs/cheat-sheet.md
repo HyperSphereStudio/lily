@@ -33,7 +33,7 @@ while total < 20: total += 5
 squares = for i in 0..<5: i * i        # as a value, a loop makes a list
 odd = abs.(squares .* 2 .- 9)          # a dot: value by value, all in one loop
 
-var xs = [3, 1, 2]
+xs = [3, 1, 2]
 add(xs, 9)
 ys = copy(xs)                          # a list that changes has one owner, so a second name needs its own
 xs[0] = 7

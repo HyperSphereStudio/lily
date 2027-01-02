@@ -303,7 +303,7 @@ cherry
 A list marked `var` can grow:
 
 ```
-var shopping = ["milk"]
+shopping = ["milk"]
 add(shopping, "bread")
 add(shopping, "tea")
 print(sort(shopping))

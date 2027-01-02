@@ -108,7 +108,7 @@ static Atom number(L *l, const Node *n) {
 /* ---- names */
 static bool from_conditions(L *, const char *, const char *op, Atom *);
 static const Space *whose(L *, const Node *, const char *);
-static Atom clone(L *, const Node *, Atom);
+static Atom clone(L *, const Node *, Atom, bool frozen);
 static Atom apart(L *, const Node *, Atom);
 static const Node *pattern(const Node *p, bool *var);
 static Instr *new_list(L *, const Node *, Type *);
@@ -136,8 +136,10 @@ typedef struct {
     int path[PLACES], n;
     Atom step[PLACES];
     int nstep;
+    bool shared; /* the way goes through a list or something else that is shared, so the name may stay as it is */
 } Where; /* path: as in Core, but -k is step k - 1 */
 static void find_place(L *, const Node *, Where *);
+static void find_list(L *, const Node *, Where *);
 static int *way(L *, Instr *, const Where *, int have);
 static bool mentions(const Node *n, const char *s);
 static const Node *root_of(const Node *n) {
@@ -241,93 +243,35 @@ static void rename_value(L *l, Value *v, const char *s) { /* the temporary name 
     l->newest = NULL;
     v->name = unique(l->ly->arena, &l->names, s);
 }
-/* Is the list `s` given a new value, or made longer, anywhere in this function? */
-static bool resized(L *l, const Node *n, const char *s, int deep) {
-    if (!n) return false;
-    if (n->kind == N_ASSIGN && is_name(n->kid[2], s)) return true;
-    const char *f = n->kind != N_CALL            ? NULL
-                    : n->kid[0]->kind == N_NAME  ? str(n->kid[0])
-                    : n->kid[0]->kind == N_FIELD ? n->kid[0]->kid[1]->text
-                                                 : NULL; /* add or base.add */
-    if (f)
-        for (int i = 0; i < n->kid[1]->n; i++) {
-            const Node *a = n->kid[1]->kid[i];
-            if (!is_name(bare(a->kind == N_NAMED ? a->kid[1] : a), s)) continue;
-            if (!i && (is_same(f, "add") || is_same(f, "shorten"))) return true;
-            for (Def *d = defs_of(l->g, f); d && deep < 6; d = d->next)
-                for (int k = 0; k < d->nparam; k++) {
-                    bool var;
-                    pattern(d->params->kid[k], &var);
-                    if (var && resized(l, d->node->kid[4], d->params->kid[k]->kid[0]->text, deep + 1)) return true;
-                }
-        }
-    for (int i = 0; i < n->n; i++)
-        if (resized(l, n->kid[i], s, deep)) return true;
-    return false;
-}
-/* Give a value a name. If the line just written made it, that line takes the name. */
+/* A name that the compiler made up, and that nobody has given a real one yet */
+static bool nameless(const Value *v) { return v->name[0] == '_' && v->name[1] >= '0' && v->name[1] <= '9'; }
+/* Give a value a name. If the line just written made it, that line takes the name. A list, and everything that is `mutable`, is shared: after
+   ys = xs both names mean the same one. */
 static void define(L *l, const Node *at, const char *s, Atom a, bool var) {
     if (a.type->kind == T_NOTHING) AT(l, at, "'%s' has no value to be given", s);
-    if (is_text(a.type) &&
-        (var || a.kind == A_TEXT ||
-         a.v->var)) { /* text is never shared with something that can change, so nobody has to say copy */
-        if (!var && a.kind == A_TEXT) {
-            bind_atom(l, s, a);
-            return;
-        }
-        const Instr *made = l->out->n ? l->out->at[l->out->n - 1] : NULL;
-        if (var && a.kind == A_VALUE && made && made->out == a.v && made->op == O_ROOM &&
-            a.v->name == l->newest) { /* var t: Text = room(), in Core */
-            rename_value(l, a.v, s);
-            bind(l, s, a.v, false);
-            return;
-        }
-        if (var) {
-            Value *v = new_list(l, at, a.type)->out;
-            set(l, at, v, a);
-            rename_value(l, v, s);
-            bind(l, s, v, false);
-            return;
-        }
-        a = clone(l, at, a);
-    }
-    if (a.type->kind == T_ARRAY && var && !(a.v->grows && a.v->name[0] == '_' && a.v->name[1] <= '9') &&
-        (l->fn->proven
-             ? false
-             : core_holds(a.type->elem) ||
-                   resized(l, l->whole, s, 0))) { /* it will get longer or be replaced, so it needs memory of its own */
-        Value *v = new_list(l, at, a.type)->out;
-        set(l, at, v, a);
-        rename_value(l, v, s);
-        bind(l, s, v, false);
+    const bool list = a.type->kind == T_ARRAY;
+    if (!var && a.kind == A_TEXT) {
+        bind_atom(l, s, a);
         return;
     }
-    Instr *last = l->out->n ? l->out->at[l->out->n - 1] : NULL;
-    if (a.type->kind == T_ARRAY && var && last && last->out == a.v &&
-        (last->op == O_GET || last->op == O_LOAD || last->op == O_DATA)) {
-        a = clone(l, at, a);
-        last = l->out->at[l->out->n - 1];
-    }
-    if (a.kind == A_VALUE && last && last->kind == I_LET && last->out == a.v && a.v->name == l->newest && !a.v->var) {
-        rename_value(l, a.v, strchr(s, ' ') ? "value" : s);
+    const Instr *last = l->out->n ? l->out->at[l->out->n - 1] : NULL;
+    const char *named = strchr(s, ' ') ? "value" : s;
+    if (a.kind == A_VALUE && !a.v->var && last && last->kind == I_LET && last->out == a.v && a.v->name == l->newest &&
+        !(var && l->fn->proven && list && (last->op == O_GET || last->op == O_LOAD))) {
+        rename_value(l, a.v, named);
         a.v->var = var;
         bind(l, s, a.v, false);
         return;
     }
-    if (a.type->kind == T_ARRAY && a.v->grows && a.v->name[0] == '_' && a.v->name[1] <= '9') {
-        rename_value(l, a.v, s);
-        bind(l, s, a.v, !var);
+    if (a.kind == A_VALUE && !a.v->var && !var && core_holds(a.type)) { /* neither name can get another value, so this is only a second name */
+        if (nameless(a.v)) rename_value(l, a.v, named);
+        bind(l, s, a.v, false);
         return;
     }
-    if (a.type->kind == T_ARRAY && !a.v->var && !var) {
-        bind(l, s, a.v, true);
-        return;
-    } /* neither can change, so this is only a second name */
-    if (a.type->kind == T_ARRAY)
-        AT(l, at, "a list that can change has one owner, so '%s' cannot share it; write copy(%s)", s,
-           show(l, at)[0] == '(' ? "..." : a.v->name);
+    if (l->fn->proven && list)
+        AT(l, at, "in proven code a list that changes has one name only, so '%s' cannot be another one for '%s'", s, a.v->name);
     Instr *x = let(l, at, O_COPY, a.type, a.type, 1, a);
-    rename_value(l, x->out, strchr(s, ' ') ? "value" : s);
+    rename_value(l, x->out, named);
     x->out->var = var;
     bind(l, s, x->out, false);
 }
@@ -351,14 +295,7 @@ static Atom made_up(L *l, const Node *at, Type *t) {
     x->out = temp(l, t, false);
     return of(x->out);
 }
-static Instr *new_list(L *l, const Node *at, Type *t);
-static Value *holder(L *l, Type *t) {
-    Value *v = temp(l, t, true);
-    v->grows = t->kind == T_ARRAY;
-    return v;
-} /* a var that is set later */
-static Atom later(L *l, const Node *at, Type *t) {
-    if (t->kind == T_ARRAY) return of(new_list(l, at, t)->out);
+static Atom later(L *l, const Node *at, Type *t) { /* a var that is set later */
     Instr *x = emit(l, at, I_LET);
     x->op = O_LATER;
     x->type = t;
@@ -385,12 +322,16 @@ static Atom arm_begin(L *l, Instr *x, int i) { /* the value as it is known to be
     x->bind[i] = temp(l, t, false);
     return of(x->bind[i]);
 }
-static Atom clone(L *l, const Node *at, Atom a) {
-    return core_holds(a.type) ? op1(l, at, O_CLONE, a.type, a.type, a) : a;
+static Atom clone(L *l, const Node *at, Atom a, bool frozen) { /* shares nothing with it. Of what never changes there need not be two */
+    if (is_text(a.type) || !core_holds(a.type)) return a;
+    Atom c = op1(l, at, O_CLONE, a.type, a.type, a);
+    l->out->at[l->out->n - 1]->slot = frozen;
+    return c;
 }
+/* What a var holds now, even if the var gets another value later */
 static Atom apart(L *l, const Node *at, Atom a) {
-    return a.kind == A_VALUE && a.v->var && core_holds(a.type) ? clone(l, at, a) : a;
-} /* a list in something bigger is nobody's to change */
+    return a.kind == A_VALUE && a.v->var && core_holds(a.type) && !l->fn->proven ? op1(l, at, O_COPY, a.type, a.type, a) : a;
+}
 static Atom either(L *l, const Node *at, Atom a, Type *t) { /* puts a into the choice t, which accepts it */
     if (l->fn->proven) AT(l, at, "proven code can't hold values that are one thing or another yet");
     if (a.type == t) return a;

@@ -229,7 +229,6 @@ static Atom attempt(L *, const Node *, Mode, Type *want);
 static Function *instance(G *, Def *, Type **arg, TypeBind *, const Node *at, L *from);
 static void body(G *g, Instance *in);
 static Function *new_function(G *, const char *name, int nparam, int line);
-static void unshare(L *);
 static Atom make(L *, const Node *, Type *, Atom *);
 static bool has_rules(const Type *);
 static int fixed_length(L *, const Type *, int);

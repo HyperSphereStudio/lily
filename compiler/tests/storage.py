@@ -92,7 +92,7 @@ r = sh(CHECKED, "run", write("""type Near
 type Far:
     by: i16
 xs: Array[Near or Far] = [Near, Far(-3), Near]
-var maybe: Array[i8?] = [i8(5), none]
+maybe: Array[i8?] = [i8(5), none]
 add(maybe, -128)
 maybe[1] = 7
 maybe[0] = none

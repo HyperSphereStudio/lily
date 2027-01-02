@@ -14,15 +14,15 @@ type CompressError:
 compress(input: Array[u8]) -> Array[u8] or CompressError:
     n = u64(length(input))
     var written = z.compressBound(n)
-    var out = fill(u8(0), Int(written))
-    code = z.compress(var out, var written, input, n)
+    out = fill(u8(0), Int(written))
+    code = z.compress(out, var written, input, n)
     if code != 0: return CompressError(code)
     slice(out, 0, Int(written))
 
 expand(input: Array[u8], length: Int) -> Array[u8] or CompressError:
-    var out = fill(u8(0), length)
+    out = fill(u8(0), length)
     var written = u64(length)
-    code = z.uncompress(var out, var written, input, u64(length(input)))
+    code = z.uncompress(out, var written, input, u64(length(input)))
     if code != 0: return CompressError(code)
     slice(out, 0, Int(written))
 

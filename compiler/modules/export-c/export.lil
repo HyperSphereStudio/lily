@@ -102,14 +102,14 @@ parameter(shapes: Array[Shape], p: Part, program: Text) -> Text:
     else: "{valuetype(shapes, k, program)} {if changes: "*" else: ""}{name}"
 signature(shapes: Array[Shape], f: Function, program: Text) -> Text:
     gives = unfailing(f.gives)
-    var takes = for p in f.takes: parameter(shapes, p, program)
+    takes = for p in f.takes: parameter(shapes, p, program)
     if element(gives) != "": add(takes, "int64_t *resultcount")
     back = if gives == "nothing": "void " else if gives == "Text": "const char *" else if element(gives) != "": "const {cnumber(element(gives))} *" else: "{valuetype(shapes, gives, program)} "
     "{back}{program}_{publicname(f)}({if length(takes) == 0: "void" else: join(takes, ", ")})"
 stub(shapes: Array[Shape], f: Function, program: Text) -> Text:
     gives = unfailing(f.gives)
     var out = ["{signature(shapes, f, program)} \{", "    LilyValue v[{max(length(f.takes), 1)}] = \{\{0\}\}, r = \{0\};"]
-    var later: Array[Text] = []                 # what a var gets back
+    later: Array[Text] = []                 # what a var gets back
     for i in eachindex(f.takes):
         p = f.takes[i]
         k = plainvar(p.kind)
@@ -223,7 +223,7 @@ declared(said: Said, f: Function) -> Text:
     "extern {if gives == "nothing": "void" else: handover(gives)} {f.symbol}({if length(takes) == 0: "void" else: join(takes, ", ")});\n"
 # every struct that one of these functions takes or gives back as a whole
 structsfor(said: Said, functions: Array[Function]) -> Text:
-    var done: Array[Text] = []
+    done: Array[Text] = []
     for f in functions:
         for k in join(for p in f.takes: p.kind, [unfailing(f.gives)]):
             if startswith(passing(said, k), "struct "):
@@ -251,11 +251,11 @@ type Said:                                      # everything Lily said about the
     functions: Array[Function]
     files: Array[Carried]
 readall(answer: Text) -> Said:
-    var shapes: Array[Shape] = []
-    var layouts: Array[Layout] = []
-    var fields: Array[Field] = []
-    var functions: Array[Function] = []
-    var files: Array[Carried] = []
+    shapes: Array[Shape] = []
+    layouts: Array[Layout] = []
+    fields: Array[Field] = []
+    functions: Array[Function] = []
+    files: Array[Carried] = []
     var left = answer
     while left != "":
         line = before(left, "\n")
@@ -291,16 +291,16 @@ header(said: Said, mine: Array[Function], leftout: Array[Function], program: Tex
 code(said: Said, mine: Array[Function], source: Text, program: Text, file: Text) -> Text:
     others = filter(f => f.library != "", said.functions)
     theirs = filter(f => not fromc(f) and not windowsonly(f), others)
-    var out = ["{mark} {incomment(file)} */\n{headers}#include \"{program}.h\"\n#include \"lily.h\"\n"]
+    out = ["{mark} {incomment(file)} */\n{headers}#include \"{program}.h\"\n#include \"lily.h\"\n"]
     add(out, structsfor(said, others))
     if length(theirs) > 0:
         add(out, "/* If a library has a header, name it, and your compiler checks every call: cc -DLILY_HEADER='\"sensor.h\"' */\n#ifdef LILY_HEADER\n#include LILY_HEADER\n#else\n")
-        var announced: Set[Text] = Set()          # one line for each; your C compiler holds a second use of it to the same types
+        announced: Set[Text] = Set()          # one line for each; your C compiler holds a second use of it to the same types
         for f in theirs:
             if not (f.symbol in announced): add(out, declared(said, f))
             add(announced, f.symbol)
         add(out, "#endif\n\n")
-    var seen: Array[Text] = []
+    seen: Array[Text] = []
     var known = ""
     for f in others:
         if knownas(f) in seen: continue

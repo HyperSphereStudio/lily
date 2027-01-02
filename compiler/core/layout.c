@@ -37,7 +37,7 @@ static bool fits_in(Arena *a, const Type *t, int *size, int *align, const char *
     else if (t->kind == T_F32) *size = 4, *align = whole_align(4);
     else if (t->kind == T_F64) *size = 8, *align = whole_align(8);
     else if (is_int(t)) *size = type_bytes(t), *align = whole_align(*size);
-    else if (t->kind == T_STRUCT && t->nfield > 0 && !t->calls && !t->arrow && !t->loops && !t->stands) {
+    else if (t->kind == T_STRUCT && t->nfield > 0 && !t->calls && !t->arrow && !t->loops && !t->stands && !t->mutable) {
         const Layout *k = core_layout(a, (Type *)t);
         if (k->wrong) {
             *wrong = k->wrong;
@@ -46,7 +46,8 @@ static bool fits_in(Arena *a, const Type *t, int *size, int *align, const char *
         *size = k->size;
         *align = k->align;
     } else {
-        *wrong = is_text(t) ? "is Text, which has no fixed size; use Array[u8, 16] for letters inside the struct, or "
+        *wrong = t->mutable ? "is mutable, so it is shared and only Lily knows where it is; a plain type can go to C"
+                 : is_text(t) ? "is Text, which has no fixed size; use Array[u8, 16] for letters inside the struct, or "
                                 "Address for a pointer to them"
                  : t->kind == T_ARRAY
                      ? "is a list, so say how many go inside, as in Array[i32, 4], or use Address for a pointer to them"

@@ -27,7 +27,7 @@ typedef enum {
     T_WORDS,                                              /* only the place of Text in ly_type; its kind is T_ARRAY */
     T_NOTHING,                                            /* what a function gives that gives nothing */
     T_ARRAY,                                              /* a list of elem */
-    T_STRUCT,                                             /* fields, one after the other */
+    T_STRUCT,                                             /* fields, one after the other. With `mutable`, a thing that everyone who has it shares */
     T_CHOICE                                              /* one of several types. This is also how a function can fail */
 } TypeKind;
 typedef struct Type Type;
@@ -45,6 +45,7 @@ struct Type {
                                                              was asked for, then the ways it can go wrong */
     bool *boxed, loops;                                   /* boxed: this field leads back to the type itself, so it is kept as a list of
                                                              one. loops: there is such a field, or a list that does the same */
+    bool mutable;                                         /* a struct that can change: a value of it is where the fields are, like a list */
     bool rules;                                           /* its fields have conditions, as in value: Int where value > 0 */
     Node *def; Type **arg; int narg;                      /* where a struct came from: Pair[Int, Text] is Pair with two types */
     void *home;                                           /* the file that made it */
@@ -59,6 +60,7 @@ struct Type {
     bool shared;                                          /* all of that has been asked, so several threads may look at it */
     int each, align; bool tight;                          /* and in a list, how many bytes; tight: its numbers have their true size there */
     signed char holds;                                    /* does a value of it hold lists? 0 until somebody asks, then 1 no, 2 yes */
+    signed char rings;                                    /* can it be part of a circle? The same */
     bool words;                                           /* it is Text */
     bool tuple;                                           /* (1, "a"), see lower/tuples.c */
     bool counts; long long count;                         /* no type of any value, but a whole number in a type: the 3 of NTuple[3, Int] */
@@ -119,10 +121,9 @@ typedef struct {
     const char *name;
     Type *type;
     int id;                                               /* 0, 1, 2 ... within the function */
-    bool var;                                             /* it can change */
-    bool grows;                                           /* a list that owns its memory and can get longer */
+    bool var;                                             /* the name can get another value */
     bool element;                                         /* one thing out of a list that a loop goes through */
-    bool lent;                                            /* the caller's own var, handed over to be changed */
+    bool lent;                                            /* a parameter: a new value goes back to the caller's own var */
 } Value;
 typedef enum { A_VALUE, A_INT, A_FLOAT, A_BOOL, A_TEXT } AtomKind;
 typedef struct {
@@ -168,8 +169,7 @@ typedef struct Data {
     X(MAKE, "make")         /* a struct from its fields */ \
     X(LIST, "list")         /* [a, b, c] */ \
     X(FILL, "fill")         /* n times the same value */ \
-    X(ROOM, "room")         /* an empty list that can grow */ \
-    X(CLONE, "copy")        /* with lists of its own */ \
+    X(CLONE, "copy")        /* shares nothing with it. slot: and nobody can change it, which is frozen(x) */ \
     X(EITHER, "either")     /* a value as one of the things a choice can be; slot says which */ \
     /* text */ \
     X(WRITTEN, "written")   /* what was written since the last I_GATHER */ \
@@ -199,8 +199,8 @@ typedef enum {
     I_LET,                                                /* out = op(arg...), in the type `type` */
     I_SET,                                                /* a var gets a new value: out = arg[0] */
     I_SETFIELD,                                           /* a field of a var, along path: out.a.b = arg[0] */
-    I_STORE,                                              /* an element of a list in a var: arg[0][arg[1]] = arg[2] */
-    I_ADD,                                                /* a list in a var gets longer by one: add(arg[0], arg[1]) */
+    I_STORE,                                              /* an element of a list: arg[0][arg[1]] = arg[2] */
+    I_ADD,                                                /* a list gets longer by one: add(arg[0], arg[1]) */
     I_SHORTEN,                                            /* and shorter, to the length arg[1] */
     /* where it goes on */
     I_IF,                                                 /* arg[0] decides between yes and no */
@@ -228,7 +228,7 @@ struct Instr {
     Value *out;                                           /* the value made or changed */
     Type *type;                                           /* the type the operation works in */
     Atom *arg; int narg;
-    int *path, npath;                                     /* a place inside a var: field positions, outermost first. A negative step -k
+    int *path, npath;                                     /* a place inside a value: field positions, outermost first. A negative step -k
                                                              goes to an element, whose index is arg[k - 1] */
     Function *callee;                                     /* a call */
     struct Step { int *path, npath; } *in;                /* a call: for each value handed over to be changed, its place in the var */
@@ -237,6 +237,7 @@ struct Instr {
     Instr *to;                                            /* leave: the block it goes to the end of */
     int slot;                                             /* either: which one. trail: what to do. host: the question. list: kept by
                                                              whatever runs it */
+    bool brief;                                           /* only the next instruction looks at what this gives. Also kept by whatever runs it */
     Data *data;                                           /* O_DATA */
     Node **where; int nwhere;                             /* loop: facts that hold on every pass */
     const char *text;                                     /* check: what failed. trail: what to say */
@@ -281,18 +282,20 @@ struct Function {
 static inline bool core_in_place(const Instr *x) { return x->kind == I_SETFIELD || x->kind == I_STORE || x->kind == I_ADD || x->kind == I_SHORTEN; }
 static inline const Value *core_root(const Instr *x) { return x->kind == I_SETFIELD ? x->out : x->arg[0].v; }
 bool core_holds(const Type *);                            /* lists, or something that has lists in it */
-int core_stale(Ly *, Function *);                         /* a value that shares a list with a var which changes while it is still in use, or -1 */
+bool core_shared_way(const Type *, const int *path, int n);      /* does the way to this place go through something that is shared? Then no var is needed */
+bool core_rings(const Type *);                            /* can a thing of this type be part of a circle, such as a node that knows its parent? */
 void core_print(Buf *, const Function *);
 void core_quoted(Buf *, const char *, size_t n);
 void core_print_type(Buf *, const Type *);
 void core_forget(Function *);
 const char *type_said(const Type *);
 void type_say(Buf *, const Type *);                       /* a type as people write it */
-static inline bool core_owns(const Value *v) { return v->var && (v->type->kind == T_ARRAY ? v->grows : core_holds(v->type)); }      /* every list in it has memory of its own */
+static inline bool core_owns(const Value *v) { return v->var && core_holds(v->type); }      /* what it holds stays until it gets another value */
+static inline bool core_thing(const Type *t) { return is_list(t) || t->mutable; }          /* shared: whoever has it sees its changes */
 bool core_leaves(const Block *loop_body);
 bool core_makes_lists(const Block *);                     /* does it use the list stack? */
 void core_data(Buf *, const Data *);                      /* a value as people would write it */
-/* A list of a small, fixed length lives in the frame. Others live on the list stack. */
+/* A list whose length is written in the program */
 static inline bool in_frame(const Instr *x, const Function *f) { return x->op == O_LIST || (x->op == O_FILL && x->arg[0].kind == A_INT && x->arg[0].i >= 1 && x->arg[0].i <= (f->proven ? 1 << 20 : 64)); }
 void core_trap(Buf *, const char *file, const Instr *, bool zero);
 void core_sizes(Buf *, const char *file, const Function *, const Param *, bool too_long);

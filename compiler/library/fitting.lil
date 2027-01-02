@@ -42,10 +42,10 @@ public spline(xs: Array[Real], ys: Array[Real]) -> Spline:
     if n == 3:
         c = (s[1] - s[0]) / (h[0] + h[1])
         return Spline(xs, ys, [s[0] - c * h[0], s[0] + c * h[0], s[1] + c * h[1]])
-    var low = fill(0.0, n)
-    var middle = fill(0.0, n)
-    var high = fill(0.0, n)
-    var right = fill(0.0, n)
+    low = fill(0.0, n)
+    middle = fill(0.0, n)
+    high = fill(0.0, n)
+    right = fill(0.0, n)
     for i in 1..<n - 1:
         low[i] = h[i]
         middle[i] = 2.0 * (h[i - 1] + h[i])
@@ -63,7 +63,7 @@ public spline(xs: Array[Real], ys: Array[Real]) -> Spline:
         w = low[i] / middle[i - 1]
         middle[i] -= w * high[i - 1]
         right[i] -= w * right[i - 1]
-    var slopes = fill(0.0, n)
+    slopes = fill(0.0, n)
     slopes[n - 1] = right[n - 1] / middle[n - 1]
     for k in 1..<n:
         i = n - 1 - k

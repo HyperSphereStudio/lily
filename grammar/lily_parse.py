@@ -73,7 +73,7 @@ class Tree(LilyVisitor):
         return ("context", first, [("name", x) for x in on], s.maybe(n.block()))
 
     def visitKindOfThing(s, n):
-        return (n.kind.text, s.marks(n), s.visit(n.postfix()), s.wheres(n), s.body(n))
+        return (n.kind.text, s.marks(n) + (['mutable'] if n.mutable else []), s.visit(n.postfix()), s.wheres(n), s.body(n))
 
     def visitLibrary(s, n):
         return ("library", s.marks(n), s.suffixes(("name", s.visit(n.name())), n), s.wheres(n), s.body(n))

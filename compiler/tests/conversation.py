@@ -17,7 +17,7 @@ print(find("héllo", "l"), find("abc", "z"), contains("abc", "bc"), startswith("
 type P:
     name: Text
     n: Int
-var ps = [P("a{1 + 1}", 1)]
+ps = [P("a{1 + 1}", 1)]
 add(ps, P(t, 2))
 ps[0].name = "changed {ps[1].n}"
 print(ps, read(Int, "-42"), read(Int, "4x"), ps[0].name == "changed 2")
@@ -64,7 +64,7 @@ for what, typed, want in [
     ),
     (
         "text, types and lists are kept",
-        'type P:\n    a: Text\nvar ps = [P("é\\n")]\nadd(var ps, P("b"))\nlength(ps[0].a)\nps[1]\n',
+        'type P:\n    a: Text\nvar ps = [P("é\\n")]\nadd(ps, P("b"))\nlength(ps[0].a)\nps[1]\n',
         "2\nP(a: b)\n",
     ),
 ]:

@@ -63,10 +63,10 @@ public findroot(f, a: Real, b: Real) -> Real or NoRoot:
 # x with f(x) == 0 for as many equations as unknowns. f gets a list and gives a list (Newton, with shorter steps when needed)
 public solveequations(f, start: Array[Real]) -> Array[Real] or NotFound:
     var x = copy(start)
-    var y = f(copy(x))
+    var y = f(x)
     for _ in 1..100:
         if norm(y) == 0.0: return x
-        step = match solve(jacobian(f, copy(x)), -y):
+        step = match solve(jacobian(f, x), -y):
             (s: Array[Real]): s
             Singular: return NotFound(x)
         var t = 1.0
@@ -95,8 +95,8 @@ public type Lowest:
 public minimize(f, start: Array[Real]) -> Lowest:
     n = length(start)
     var x = copy(start)
-    var y = f(copy(x))
-    var g = gradient(f, copy(x))
+    var y = f(x)
+    var g = gradient(f, x)
     var h = identity(n)
     for _ in 1..500:
         if norm(g) <= 1e-10 * (1.0 + abs(y)): break
@@ -158,13 +158,13 @@ public minimizerough(f, start: Array[Real]) -> Lowest:
     for step in 1..400 * n:
         o = order(values)
         points = for i in o, j in 0..<n: points[i * n + j]
-        values = pick(copy(values), o)
+        values = pick(values, o)
         if abs(values[n] - values[0]) <= 1e-14 * (abs(values[0]) + 1e-14) and spread(points, n) < 1e-9: break
         middle = for j in 0..<n: sum(for i in 0..<n: points[i * n + j]) / Real(n)
         worst = slice(points, n * n, n * n + n)
         away = 2.0 * middle - worst
         fa = f(away)
-        var new = copy(away)
+        var new = away
         var fnew = fa
         if fa < values[0]:
             further = 3.0 * middle - 2.0 * worst
@@ -193,11 +193,11 @@ public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
     check(length(xs) == length(ys), "there must be one y for every x")
     n = length(start)
     var p = copy(start)
-    var now = misses(model, xs, ys, copy(p))
+    var now = misses(model, xs, ys, p)
     var cost = dot(now, now)
     var damping = 0.001
     for _ in 1..300:
-        j = jacobian(q => misses(model, xs, ys, q), copy(p))
+        j = jacobian(q => misses(model, xs, ys, q), p)
         jt = transpose(j)
         a = jt * j
         g = jt * now
@@ -217,5 +217,5 @@ public fit(model, xs: Array[X], ys: Array[Real], start: Array[Real]) -> Lowest:
                 break
             damping *= 10.0
         if stopped: break
-    Lowest(copy(p), cost)
+    Lowest(p, cost)
 misses(model, xs: Array[X], ys: Array[Real], p: Array[T]) -> Array[T] = for i in eachindex(xs): model(p, xs[i]) - ys[i]

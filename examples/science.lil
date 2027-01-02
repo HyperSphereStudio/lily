@@ -4,10 +4,10 @@ xs = [2.0, 4.0, 4.0, 5.0, 7.0, 9.0]
 print(mean(xs), std(xs), median(xs), quantile(xs, 0.3), skewness(xs), ranks(xs), histogram(xs, 3))
 print(fit(Line, [1.0, 2.0, 3.0, 4.0], [2.1, 3.9, 6.2, 7.8]))
 print(gammalower(2.5, 1.7), betalower(2.0, 3.0, 0.4), digamma(2.5), choose(50, 25), factorial(10))
-var dice = seeded(42)
-print(bits(var dice), uniform(var dice), whole(var dice, 1, 6), normal(var dice), shuffle(var dice, [1, 2, 3, 4, 5]))
+dice = seeded(42)
+print(bits(dice), uniform(dice), whole(dice, 1, 6), normal(dice), shuffle(dice, [1, 2, 3, 4, 5]))
 print(below(Normal(0.0, 1.0), 1.96), quantile(StudentT(5.0), 0.975), quantile(Normal(1.0, 2.0), 0.9), below(Binomial(10, 0.3), 3))
-print(ttest(xs, 4.0), draw(var dice, Beta(2.0, 3.0)))
+print(ttest(xs, 4.0), draw(dice, Beta(2.0, 3.0)))
 print(integrate(x => exp(-x * x), -1.0 / 0.0, 1.0 / 0.0).value, integrate(p => p[0] * p[1]^2, [0.0, 0.0], [1.0, 2.0], 1e-8).value)
 p = solveode((t, y) => [y[1], -y[0]], [1.0, 0.0], 0.0, 10.0)
 match p:

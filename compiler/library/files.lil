@@ -32,8 +32,8 @@ extend read(as: Type[Array[u8]], from: File) -> Array[u8] or NoFile:
     var raw: Array[u8] = []
     var room = 4096
     while true:
-        var piece = fill(u8(0), room)
-        n = Int(c.fread(var piece, 1, room, f))
+        piece = fill(u8(0), room)
+        n = Int(c.fread(piece, 1, room, f))
         if n > 0: raw = if length(raw) == 0: piece[0..<n] else: join(raw, piece[0..<n])
         if n < room: break
         room = 4 * room
@@ -75,8 +75,8 @@ public islink(f: File) -> Bool:
     if iswindows():
         a = kernel32.GetFileAttributesW(wide(f.name))
         return a != windows.INVALID_FILE_ATTRIBUTES and bitand(Int(a), windows.FILE_ATTRIBUTE_REPARSE_POINT) != 0
-    var target = fill(u8(0), 1)
-    Int(c.readlink(f.name, var target, 1)) >= 0
+    target = fill(u8(0), 1)
+    Int(c.readlink(f.name, target, 1)) >= 0
 # all of it or nothing: it is written beside the old one and then takes its place. A link that was there is replaced, and not followed
 public replace(f: File, by: Text) -> nothing or NoFile:
     var beside = File(f.name + ".new")
@@ -102,7 +102,7 @@ public remove(f: Folder) -> nothing or NoFile:       # only an empty one
 # the names of what is in a folder, in order; "." is the folder you are in
 public contents(f: Folder) -> Array[Text] or NoFile:
     try sound(f.name)
-    var found: Array[Text] = []
+    found: Array[Text] = []
     if iswindows():
         var entry = emptyfind()
         h = kernel32.FindFirstFileW(wide(f.name + "/*"), var entry)

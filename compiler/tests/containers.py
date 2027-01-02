@@ -43,7 +43,7 @@ def dictionary(r):
             d[k] = v
             src.append(f"d[{lit(k)}] = {v}")
         elif what < 6:
-            src.append(f"print(remove(var d, {lit(k)}))")
+            src.append(f"print(remove(d, {lit(k)}))")
             out.append(text(d.pop(k, None) is not None))
         elif what == 6:
             src.append(f"print({lit(k)} in d, get(d, {lit(k)}, -1))")
@@ -103,7 +103,7 @@ def lines(r):  # a heap and a queue
             q.append(v)
             src += [f"add(h, {v})", f"add(q, {v})"]
         elif what < 5 and h:
-            src += ["print(take(var h))", "print(take(var q))"]
+            src += ["print(take(h))", "print(take(q))"]
             out += [str(heapq.heappop(h)), str(q.pop(0))]
         elif what == 5:
             src.append("print(h, q)")
@@ -111,14 +111,14 @@ def lines(r):  # a heap and a queue
         elif what == 6:
             i = r.randint(0, len(xs))
             xs.insert(i, v)
-            src.append(f"insert(var xs, {i}, {v})")
+            src.append(f"insert(xs, {i}, {v})")
         elif xs:
             if v % 2:
-                src.append("print(takelast(var xs))")
+                src.append("print(takelast(xs))")
                 out.append(str(xs.pop()))
             else:
                 i = r.randrange(len(xs))
-                src.append(f"print(removeat(var xs, {i}))")
+                src.append(f"print(removeat(xs, {i}))")
                 out.append(str(xs.pop(i)))
     return src + ["print(xs)"], out + [text(xs)]
 
@@ -173,7 +173,7 @@ FIXED = [  # source, what must be in the answer, whether it runs
         1,
     ),
     ("print(hash(x => x))", "a function has no hash", 0),
-    ("var xs: Array[Int] = []\ntakelast(var xs)", "this list is empty", 0),
+    ("var xs: Array[Int] = []\ntakelast(xs)", "this list is empty", 0),
     ("var xs = [1]\nshorten(xs, 2)", "the list is shorter than that", 0),
     ("(a, b, c) = (1, 2)", "has 2 parts, but there are 3 names", 0),
     ("n = 7\n(q, r) = (div(n, 2), n % 2)\nprint(q, r)", "3 1", 1),

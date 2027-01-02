@@ -113,29 +113,29 @@ pagesize(on: Linux) -> Int = Int(c.sysconf(linux.SC_PAGESIZE))
 pagesize(on: MacOS) -> Int = Int(c.sysconf(macos.SC_PAGESIZE))
 memorysize(on: Linux) -> Int = Int(c.sysconf(linux.SC_PHYS_PAGES)) * pagesize(on)
 memorysize(on: MacOS) -> Int:
-    var raw = fill(u8(0), 8)
+    raw = fill(u8(0), 8)
     var room = Csize(8)
-    if c.sysctlbyname("hw.memsize", var raw, var room, nowhere, 0) != 0: return 0
+    if c.sysctlbyname("hw.memsize", raw, var room, nowhere, 0) != 0: return 0
     read(Int, raw) catch 0
 hostname(on: Posix) -> Text:
-    var raw = fill(u8(0), 256)
-    if c.gethostname(var raw, 255) != 0: "" else: untilzero(raw)
+    raw = fill(u8(0), 256)
+    if c.gethostname(raw, 255) != 0: "" else: untilzero(raw)
 processid(on: Posix) -> Int = Int(c.getpid())
 setting(on: Posix, name: Text) -> Text? = c.getenv(name)
 change(on: Posix, name: Text, value: Text) -> Bool = c.setenv(name, value, 1) == 0
 workingfolder(on: Posix) -> Text:
-    var raw = fill(u8(0), 4096)
-    if exists(c.getcwd(var raw, 4096)): untilzero(raw) else: "."
+    raw = fill(u8(0), 4096)
+    if exists(c.getcwd(raw, 4096)): untilzero(raw) else: "."
 enter(on: Posix, folder: Text) -> Bool = c.chdir(folder) == 0
 home(on: Posix) -> Text = setting(on, "HOME") catch "/"
 temporary(on: Posix) -> Text = setting(on, "TMPDIR") catch "/tmp"
 
 # what a program prints arrives through a pipe. A second pipe closes by itself when the program starts, and says why if it does not
 start(on: Posix, command: Array[Text]) -> Finished or NoProgram:
-    var output = [i32(0), i32(0)]
-    var trouble = [i32(0), i32(0)]
-    if c.pipe(var output) != 0: return NoProgram(command[0], whynot())
-    if c.pipe(var trouble) != 0:
+    output = [i32(0), i32(0)]
+    trouble = [i32(0), i32(0)]
+    if c.pipe(output) != 0: return NoProgram(command[0], whynot())
+    if c.pipe(trouble) != 0:
         why = whynot()
         closeall(output)
         return NoProgram(command[0], why)
@@ -164,8 +164,8 @@ closeall(files: Array[i32]): for file in files: c.close(file)
 everything(file: i32) -> Array[u8]:             # until the other end is closed
     var found: Array[u8] = []
     while true:
-        var piece = fill(u8(0), 65536)
-        n = Int(c.read(file, var piece, length(piece)))
+        piece = fill(u8(0), 65536)
+        n = Int(c.read(file, piece, length(piece)))
         if n < 1: break
         found = join(found, piece[0..<n])
     found
@@ -203,22 +203,22 @@ memorysize(on: Windows) -> Int:
     var m = MemoryStatus(u32(sizeof(MemoryStatus)), 0, 0, 0, 0, 0, 0, 0, 0)
     if kernel32.GlobalMemoryStatusEx(var m) == 0: 0 else: Int(m.total)
 hostname(on: Windows) -> Text:
-    var raw = fill(u16(0), 256)
+    raw = fill(u16(0), 256)
     var room: u32 = 256
-    if kernel32.GetComputerNameW(var raw, var room) == 0: "" else: read(Text, raw)
+    if kernel32.GetComputerNameW(raw, var room) == 0: "" else: read(Text, raw)
 processid(on: Windows) -> Int = Int(kernel32.GetCurrentProcessId())
 setting(on: Windows, name: Text) -> Text?:
-    var raw = fill(u16(0), 32768)
-    if kernel32.GetEnvironmentVariableW(wide(name), var raw, 32768) == 0: none else: read(Text, raw)
+    raw = fill(u16(0), 32768)
+    if kernel32.GetEnvironmentVariableW(wide(name), raw, 32768) == 0: none else: read(Text, raw)
 change(on: Windows, name: Text, value: Text) -> Bool = kernel32.SetEnvironmentVariableW(wide(name), wide(value)) != 0
 workingfolder(on: Windows) -> Text:
-    var raw = fill(u16(0), 32768)
-    if kernel32.GetCurrentDirectoryW(32768, var raw) == 0: "." else: read(Text, raw)
+    raw = fill(u16(0), 32768)
+    if kernel32.GetCurrentDirectoryW(32768, raw) == 0: "." else: read(Text, raw)
 enter(on: Windows, folder: Text) -> Bool = kernel32.SetCurrentDirectoryW(wide(folder)) != 0
 home(on: Windows) -> Text = setting(on, "USERPROFILE") catch "C:\\"
 temporary(on: Windows) -> Text:
-    var raw = fill(u16(0), 32768)
-    if kernel32.GetTempPathW(32768, var raw) == 0: "." else: read(Text, raw)
+    raw = fill(u16(0), 32768)
+    if kernel32.GetTempPathW(32768, raw) == 0: "." else: read(Text, raw)
 start(on: Windows, command: Array[Text]) -> Finished or NoProgram:
     name = command[0]
     if script(name): return NoProgram(name, "a .bat or .cmd file goes through a shell, which would read the values as commands")
@@ -229,8 +229,8 @@ start(on: Windows, command: Array[Text]) -> Finished or NoProgram:
     kernel32.SetHandleInformation(ours, windows.HANDLE_FLAG_INHERIT, 0)
     var info = StartupInfo(u32(sizeof(StartupInfo)), nowhere, nowhere, nowhere, fill(u32(0), 7), windows.STARTF_USESTDHANDLES, 0, 0, nowhere, kernel32.GetStdHandle(-10), theirs, kernel32.GetStdHandle(-12))
     var made = ProcessInformation(nowhere, nowhere, 0, 0)
-    var line = wide(join(for word in command: quoted(word), " "))
-    ok = kernel32.CreateProcessW(nowhere, var line, nowhere, nowhere, 1, 0, nowhere, nowhere, var info, var made) != 0
+    line = wide(join(for word in command: quoted(word), " "))
+    ok = kernel32.CreateProcessW(nowhere, line, nowhere, nowhere, 1, 0, nowhere, nowhere, var info, var made) != 0
     why = if ok: "" else: whynot()
     kernel32.CloseHandle(theirs)
     if not ok:
@@ -238,9 +238,9 @@ start(on: Windows, command: Array[Text]) -> Finished or NoProgram:
         return NoProgram(name, why)
     var said: Array[u8] = []
     while true:
-        var piece = fill(u8(0), 65536)
+        piece = fill(u8(0), 65536)
         var n: u32 = 0
-        if kernel32.ReadFile(ours, var piece, 65536, var n, nowhere) == 0 or n == 0: break
+        if kernel32.ReadFile(ours, piece, 65536, var n, nowhere) == 0 or n == 0: break
         said = join(said, piece[0..<Int(n)])
     kernel32.WaitForSingleObject(made.process, windows.INFINITE)
     var code: u32 = 0

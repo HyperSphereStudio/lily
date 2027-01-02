@@ -1,60 +1,6 @@
 /* A part of lower.c. One copy of a function for each set of types, and what it gives back. */
 
 /* ---- functions */
-static bool part_ways(L *l, Block *b, int id) {
-    for (int i = 0; b && i < b->n; i++) {
-        Instr *x = b->at[i];
-        Block *in = NULL;
-        Value *v = NULL;
-        int at = 0;
-        if (x->kind == I_LET && x->out->id == id) {
-            if (x->out->var) return false;
-            v = x->out;
-            in = b;
-            at = i + 1;
-        }
-        for (int k = 0; k < x->narm && !v; k++)
-            if (x->bind[k] && x->bind[k]->id == id) {
-                v = x->bind[k];
-                in = x->arm[k];
-            }
-        if (!v) {
-            if (part_ways(l, x->yes, id) || part_ways(l, x->no, id)) return true;
-            for (int k = 0; k < x->narm; k++)
-                if (part_ways(l, x->arm[k], id)) return true;
-            continue;
-        }
-        Value *w = arena_get(l->ly->arena, sizeof *w);
-        *w = (Value){.name = unique(l->ly->arena, &l->names, "shared"), .type = v->type, .id = l->fn->nvalue++};
-        if (at) x->out = w;
-        else
-            for (int k = 0; k < x->narm; k++)
-                if (x->bind[k] == v) x->bind[k] = w;
-        Instr *y = arena_get(l->ly->arena, sizeof *y);
-        y->kind = I_LET;
-        y->op = O_CLONE;
-        y->line = x->line;
-        y->type = v->type;
-        y->out = v;
-        y->arg = arena_get(l->ly->arena, sizeof(Atom));
-        y->arg[0] = of(w);
-        y->narg = 1;
-        y->text = "a copy";
-        PUSH(l->ly->arena, in->at, in->n, in->cap, y);
-        for (int k = in->n - 1; k > at; k--) in->at[k] = in->at[k - 1];
-        in->at[at] = y;
-        return true;
-    }
-    return false;
-}
-/* A value that shares a list with a var gets a copy of its own if that var changes while it is still needed. */
-static void unshare(L *l) {
-    Function *f = l->fn;
-    for (int id; (id = core_stale(l->ly, f)) >= 0;)
-        if (!part_ways(l, f->body, id))
-            ly_fail(l->ly, f->line, 0,
-                    "in %s, a list that can change is shared in a way I can't follow yet; copy will help", f->name);
-}
 static void finish(G *g, Function *f) {
     f->done = true;
     core_check(g->ly, f);
@@ -185,7 +131,7 @@ static bool one_body(G *g, Instance *in, bool open) { /* false: the result type 
         if (!right) return false;
     }
     if (no_result(f->ret) && !l->dead) give(l, n, NULL, false);
-    if (!f->proven) unshare(l);
+
     return true;
 }
 /* Anyone may leave out how a function can fail. In a library it helps readers to say so: this is advice, never an error. */
@@ -423,9 +369,7 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
         if (var) {
             if (f->proven && arg[k]->kind != T_ARRAY)
                 AT(from, p, "only arrays can be handed over to be changed in proven code");
-            q->v->grows = arg[k]->kind == T_ARRAY && !f->proven &&
-                          (is_text(arg[k]) || core_holds(arg[k]->elem) || resized(from, n->kid[4], q->v->name, 0));
-            q->v->lent = arg[k]->kind != T_ARRAY || q->v->grows;
+            q->v->lent = !(arg[k]->kind == T_ARRAY && (f->proven || foreign(n))); /* a list is shared, so the caller sees what changes in it */
         }
         for (int j = 0; j < k; j++)
             if (is_same(f->param[j].v->name, q->v->name))
@@ -460,7 +404,7 @@ static Function *instance(G *g, Def *d, Type **arg, TypeBind *env, const Node *a
     }
     bool lists = core_holds(f->ret);
     for (int k = 0; k < d->nparam; k++)
-        lists |= f->param[k].v->grows || (arg[k]->kind != T_ARRAY && core_holds(arg[k])) ||
+        lists |= (arg[k]->kind != T_ARRAY && core_holds(arg[k])) ||
                  (arg[k]->kind == T_ARRAY && core_holds(arg[k]->elem));
     if (lists) f->exported = false; /* C has no list stack to put it on */
     if (f->proven) {

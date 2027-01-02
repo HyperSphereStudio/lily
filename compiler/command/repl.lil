@@ -9,7 +9,7 @@ use terminal
 type Value:
     name: Text
     source: Text                   # var total: Int = 5
-type Session:
+mutable type Session:
     definitions: Array[Text]       # functions, types, concepts, claims and what is used
     values: Array[Value]
     kept: Array[Text]              # names that hold a function, as they were written
@@ -20,7 +20,7 @@ type Session:
 
 # a line without its comment, and with every text in it emptied, so that only marks that count are left
 bare(line: Text) -> Text:
-    var out: Array[u8] = []
+    out: Array[u8] = []
     var inside = false
     var skip = false
     for b in bytes(line):
@@ -46,7 +46,7 @@ openbrackets(text: Text) -> Int:
 
 indented(line: Text) -> Bool = startswith(line, " ") or startswith(line, "\t")
 firstword(line: Text) -> Text:
-    var out: Array[u8] = []
+    out: Array[u8] = []
     for b in bytes(line):
         if not ((b >= 97 and b <= 122) or (b >= 65 and b <= 90) or (b >= 48 and b <= 57) or b == 95 or b > 127): break
         add(out, b)
@@ -62,7 +62,7 @@ unfinished(text: Text) -> Bool:
 
 # what was pasted, cut where a new piece begins at the left edge
 pieces(text: Text) -> Array[Text]:
-    var found: Array[Text] = []
+    found: Array[Text] = []
     var now: Array[Text] = []
     var deep = 0
     for line in lines(text):
@@ -142,7 +142,7 @@ ask(s: Session, values: Array[Value], piece: Text) -> Answer:
     else if startswith(got, "R"): Refused(placeless(got))
     else: Stopped(placeless(got))
 
-keep(s: var Session, names: Array[Value], piece: Text):
+keep(s: Session, names: Array[Value], piece: Text):
     name = givenname(piece)
     var values = filter(v => v.source != "", names)
     var again = name != "" and some(v => v.source == "" and v.name == name, names)
@@ -164,20 +164,20 @@ tell(why: Text):                               # the message first, and the plac
     for p in rest(parts): print(gray(p))
 
 # functions and types, all at once, so that they may use each other. One with the same beginning takes the place of the old one
-learn(s: var Session, new: Array[Text]) -> Bool:
+learn(s: Session, new: Array[Text]) -> Bool:
     was = s.definitions
     heads = for n in new: head(n)
     s.definitions = join(filter(d => not contains(heads, head(d)), was), new)
     match ask(s, s.values, ""):
         Fine(names):
-            keep(var s, names, "")
+            keep(s, names, "")
             return true
         Refused(why): tell(why)
         Stopped(why): tell(why)
     s.definitions = was
     false
 
-workout(s: var Session, piece: Text) -> Bool:
+workout(s: Session, piece: Text) -> Bool:
     name = givenname(piece)
     settled = not some(v => v.name == name and changeable(v), s.values)
     if name != "" and known(s, name) and (settled or startswith(piece, "var ")):      # a name that stays as it is may still be given again, from the start
@@ -186,7 +186,7 @@ workout(s: var Session, piece: Text) -> Bool:
         s.kept = filter(v => givenname(v) != name, s.kept)
         match ask(s, rest, piece):
             Fine(names):
-                keep(var s, names, piece)
+                keep(s, names, piece)
                 return true
             Stopped(why):
                 s.kept = kept
@@ -201,14 +201,14 @@ workout(s: var Session, piece: Text) -> Bool:
     if some(n => known(s, n), many):
         match ask(s, filter(v => not (v.name in many), s.values), piece):
             Fine(names):
-                keep(var s, names, piece)
+                keep(s, names, piece)
                 return true
             else: pass()
     var also = ""
     if name == "":                             # if it has a value, they want to see it
         match ask(s, s.values, "print({trim(piece)})"):
             Fine(names):
-                keep(var s, names, piece)
+                keep(s, names, piece)
                 return true
             Stopped(why):
                 tell(why)
@@ -216,7 +216,7 @@ workout(s: var Session, piece: Text) -> Bool:
             Refused(why): also = why
     match ask(s, s.values, piece):
         Fine(names):
-            keep(var s, names, piece)
+            keep(s, names, piece)
             true
         Refused(why):
             tell(if contains(why, "and then never used") and also != "": also else: why)
@@ -230,7 +230,7 @@ workout(s: var Session, piece: Text) -> Bool:
 help = "Type or paste anything, and I'll work it out. Some things to try:\n\n    2 + 2\n    x = 20\n    x * 2 + 2\n    area(w, h) = w * h\n    area(3, 4)\n    for i in 1..3: print(i, i * i)\n\nAn empty line ends a function or a loop of several lines. A mistake costs nothing: everything you had is still there.\n\n    names     what you have made so far\n    forget    start again with a clean page\n    bye       close\n\ndocs/cheat-sheet.md shows the whole language on one page."
 hello = "Hello, I'm Lily. Type or paste something, and I'll work it out. help gives ideas, bye closes.\n"
 
-listen(s: var Session) -> Text:                # the next thing to work out, which may take several lines
+listen(s: Session) -> Text:                # the next thing to work out, which may take several lines
     var heard = ""
     while true:
         match editline(if heard == "": "> " else: ". ", s.history):
@@ -253,9 +253,9 @@ shownames(s: Session):
 var s = Session([], [], [], [], false)
 if iskeyboard(): print(hello)
 while not s.over:
-    heard = listen(var s)
+    heard = listen(s)
     word = trim(heard)
-    if word != "" and known(s, word): workout(var s, word)
+    if word != "" and known(s, word): workout(s, word)
     else if word == "help": print(help)
     else if word == "names": shownames(s)
     else if word == "forget":
@@ -267,6 +267,6 @@ while not s.over:
     else:
         everypiece = pieces(heard)
         new = filter(p => defines(p), everypiece)
-        if length(new) == 0 or learn(var s, new):
+        if length(new) == 0 or learn(s, new):
             for p in filter(q => not defines(q), everypiece):
-                if not workout(var s, p): break
+                if not workout(s, p): break

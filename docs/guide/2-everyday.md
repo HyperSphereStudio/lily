@@ -106,14 +106,14 @@ Any function can do this, also your own. The lists have to be equally long, and 
 A list belongs to one name. If you want to change one, mark it `var`. If two names should have their own, make a `copy`. A function that changes what you hand it must say so, and so must you:
 
 ```
-var scores = [3, 1, 2]
-var other = copy(scores)
+scores = [3, 1, 2]
+other = copy(scores)
 add(scores, 9)
 scores[0] = 100
 
-raiseall(xs: var Array[Int], by: Int):
+raiseall(xs: Array[Int], by: Int):
     for i in eachindex(xs): xs[i] += by
-raiseall(var other, 10)
+raiseall(other, 10)
 print(scores, other)
 ```
 
@@ -136,7 +136,7 @@ ages["ann"] += 1
 print(ages["ann"], "bob" in ages, get(ages, "zed", 0))
 for (name, age) in ages: print(name, age)
 
-var seen = set([3, 1, 3])
+seen = set([3, 1, 3])
 add(seen, 4)
 print(seen, 3 in seen)
 ```

@@ -11,7 +11,7 @@ print(rows, columns)
 
 # parts: a range or a list for each dimension, .. for all of it, and last for the end
 print(b[0, ..], b[.., last], b[.., 1..2], b[.., [2, 0]], b[b .> 2])
-var z = zeros(3, 3)
+z = zeros(3, 3)
 z[1, ..] = [1.0, 2.0, 3.0]
 z[.., 0] .= 7
 z[1..2, 1..2] .+= 10

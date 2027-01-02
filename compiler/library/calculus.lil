@@ -30,10 +30,10 @@ public integrate(f, a: Real, b: Real, tolerance: Real) -> Integral:
 # splits the worst piece in two until all errors together are small enough
 adapted(f, a: Real, b: Real, tolerance: Real) -> Integral:
     whole = onepanel(f, a, b)
-    var lows: Array[Real] = [a]
-    var highs: Array[Real] = [b]
-    var values: Array[Real] = [whole.value]
-    var errors: Array[Real] = [whole.error]
+    lows: Array[Real] = [a]
+    highs: Array[Real] = [b]
+    values: Array[Real] = [whole.value]
+    errors: Array[Real] = [whole.error]
     for _ in 1..2000:
         if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
         w = argmax(errors)
@@ -56,17 +56,17 @@ public integrate(f, from: Array[Real], to: Array[Real], tolerance: Real) -> Inte
     n = length(from)
     check(n == length(to) and n >= 1, "give a start and an end for every dimension")
     if n == 1: return integrate(x => f([x]), from[0], to[0], tolerance)
-    var centers = for i in 0..<n: 0.5 * (from[i] + to[i])
-    var halves = for i in 0..<n: 0.5 * (to[i] - from[i])
+    centers = for i in 0..<n: 0.5 * (from[i] + to[i])
+    halves = for i in 0..<n: 0.5 * (to[i] - from[i])
     whole = onebox(f, copy(centers), copy(halves))
-    var values: Array[Real] = [whole.value]
-    var errors: Array[Real] = [whole.error]
-    var ways: Array[Int] = [whole.way]
+    values: Array[Real] = [whole.value]
+    errors: Array[Real] = [whole.error]
+    ways: Array[Int] = [whole.way]
     for _ in 1..20000:
         if sum(errors) <= max(tolerance * abs(sum(values)), 1e-300): break
         w = argmax(errors)
-        var c = slice(centers, w * n, (w + 1) * n)
-        var h = slice(halves, w * n, (w + 1) * n)
+        c = slice(centers, w * n, (w + 1) * n)
+        h = slice(halves, w * n, (w + 1) * n)
         d = ways[w]
         h[d] /= 2.0
         c[d] -= h[d]
@@ -143,8 +143,8 @@ public solveode(f, start: Array[T], from: Real, to: Real, tolerance: Real) -> Pa
     ahead = if to >= from: 1.0 else: -1.0
     var t = from
     var y = copy(start)
-    var times: Array[Real] = [from]
-    var values = copy(start)
+    times: Array[Real] = [from]
+    values = copy(start)
     var k1 = f(t, start)
     check(length(k1) == n, "f must give as many values as it gets")
     var h = firststep(start, k1, abs(to - from), tolerance)
@@ -169,7 +169,7 @@ public solveode(f, start: Array[T], from: Real, to: Real, tolerance: Real) -> Pa
             add(times, t)
             for x in z: add(values, x)
         h *= if e == 0.0: 5.0 else: clamp(0.9 * pow(e, -0.2), 0.2, 5.0)
-    Path(copy(times), transpose(grid(copy(values), [n, length(times)])))
+    Path(times, transpose(grid(values, [n, length(times)])))
 stepped(k: Array[T], h: Real) -> Array[T] = for x in k: scaled(x, h)
 firststep(y: Array[T], k: Array[T], span: Real, tolerance: Real) -> Real:
     speed = max(for x in k: weight(x)) + 1e-10

@@ -110,6 +110,7 @@ static Space *enter(G *g, Space *s) { /* go to another file: its names, and its 
 }
 /* Does a value of type t hold one of type in, without a list between them? A type that is still being made may. */
 static bool contains(const Type *t, const Type *in) {
+    if (t->mutable && t != in) return false; /* only where it is */
     if (t == in || ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->nfield < 0)) return true;
     if (t->kind == T_STRUCT || t->kind == T_CHOICE)
         for (int i = 0; i < t->nfield; i++)
@@ -156,6 +157,7 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
     t->kind = T_STRUCT;
     t->def = d->node;
     t->tuple = d->tuple;
+    t->mutable = marked(d->node->kid[0], "mutable");
     t->narg = d->nparam;
     t->arg = arena_get(g->keep, ((size_t)d->nparam + 1) * sizeof(Type *));
     const char *name = d->name;
@@ -192,6 +194,7 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
                 alt[i] = make_struct(l, part, its, at);
             } else alt[i] = resolve(l, q, true);
         }
+        if (t->mutable) AT(l, b, "a choice cannot be mutable itself; the types in it can: mutable type %s: ...", str(p[0]->kind == N_CALL ? p[0]->kid[0] : p[0]));
         make_choice(l, b, alt, n, name, t);
         l->ly->depth--;
         l->types = env;
@@ -227,6 +230,7 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
                    "'%s' would always contain itself, so none could ever be made; use %s? if it may be missing, or a "
                    "list",
                    d->name, type_text(l, t->ftype[i]));
+            if (t->mutable) continue;
             if (!t->boxed) t->boxed = arena_get(g->keep, (size_t)n + 1);
             t->boxed[i] = true;
             t->ftype[i] = type_array(l->ly, t->ftype[i]);

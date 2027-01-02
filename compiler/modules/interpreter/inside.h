@@ -1,7 +1,8 @@
 /* What the files of the interpreter share among themselves. Nobody outside needs it; they use interpreter.h.
 
    frames.c      where each value lives            operations.c  what each operation does
-   lists.c       the memory of lists               output.c      printing
+   lists.c       the list stack, for texts         output.c      printing
+   things.c      what is shared, and its memory
    elements.c    how one thing lies in a list
    values.c      reading values and places         run.c         instructions, calls, and starting a program
    
@@ -29,6 +30,22 @@ typedef struct Plan {
     bool lists;
     bool shared;                                          /* everything that it calls has a plan too, so several threads may use it */
 } Plan;
+/* ---- things. A list, or a value of a `mutable type`, is one cell: where the thing is. So everyone who has it has the same one. A thing lives as
+   long as somebody has it, and count says how many do:
+
+       a var, a field or an element that it is in        from when it gets there until it gets another value
+       the pool of the function that made it or saw it   until that function, or that pass of a loop, ends. So no other value in a frame counts
+
+   A Text in a var or in a thing is kept the same way: its letters follow a Thing. One that is only on its way lies on the list stack. */
+typedef struct Thing {
+    const Type *t;                                        /* a list, a struct, or Text */
+    uint32_t count, owner;                                /* owner: the run it belongs to; 0: a constant of the program; 1: see parallel.c */
+    void *at;                                             /* the elements, or the fields in cells */
+    int64_t n, room;                                      /* how many there are, and how many bytes there are for them */
+    uint32_t frozen, watch;                               /* nobody may change it; its place in Run.watched, from 1 on */
+} Thing;
+enum { CONSTANT, ON_ITS_WAY, FIRST_RUN };
+typedef struct Mark { Cell *top; size_t pool; } Mark;    /* how far the list stack and the pool went */
 /* one running program */
 typedef struct Run {
     Core *m;
@@ -42,6 +59,10 @@ typedef struct Run {
     Buf words; size_t began[DEEPEST_TEXT]; int gathers;   /* texts being built, one inside the other */
     const Instr *to;                                      /* the block that an I_LEAVE goes to the end of */
     Cell *top, *end, *base, **used;                              /* the list stack */
+    Thing **pool; size_t npool, pool_room;                /* the things that the open functions look at */
+    Thing **watched; size_t nwatched, watched_room, look_at;      /* those that can be part of a circle; and how many it takes until somebody looks for circles */
+    uint32_t id; long long loose;                         /* bytes that are not yet counted for the whole process */
+    Arena *memo;                                          /* while something is copied */
     const char *floor;                                    /* the stack must not go below this address; NULL if nobody knows where it ends */
     const struct Run *before;                             /* the program that waits for this one */
     Context *context_before;                              /* types and machine are those of the program that runs */
@@ -54,7 +75,7 @@ typedef struct Run {
     const char *file; int line;                           /* the last line of the program's own file */
 } Run;
 /* one open call */
-typedef struct Frame { Run *r; const Plan *p; Cell *c; Cell *result; const Function *f; Cell *mark; } Frame;
+typedef struct Frame { Run *r; const Plan *p; Cell *c; Cell *result; const Function *f; Mark mark; } Frame;
 
 /* stopping */
 _Noreturn void run_stop(Run *, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
@@ -105,7 +126,10 @@ static inline void run_get(const Type *t, const void *at, Cell *c) {
     default: run_get_parts(t, at, c);
     }
 }
-static inline char *run_nth(const Type *elem, const Cell *list, long long i) { return (char *)list[0].p + i * run_each(elem); }
+static inline Thing *run_thing(const Cell *c) { return (Thing *)(void *)c->p; }
+typedef struct Row { char *at; long long n; } Row;       /* what is in a list or a Text */
+static inline Row run_row(const Type *t, const Cell *c) { return t->words ? (Row){(char *)c[0].p, c[1].i} : (Row){run_thing(c)->at, run_thing(c)->n}; }
+static inline char *run_nth(const Type *elem, const Cell *list, long long i) { return (char *)run_thing(list)->at + i * run_each(elem); }
 static inline Cell *run_look(const Type *elem, const Cell *list, long long i, Cell room[MOST_TIGHT]) {      /* one of a list, as cells: in room, or where it is */
     char *at = run_nth(elem, list, i);
     if (!run_tight(elem)) return (Cell *)(void *)at;
@@ -114,26 +138,56 @@ static inline Cell *run_look(const Type *elem, const Cell *list, long long i, Ce
 }
 static inline long long run_filled(const Type *elem, long long n) { return (n * run_each(elem) + 7) / 8; }      /* how many cells n of them fill */
 typedef struct Spot { void *at; bool tight; } Spot;      /* somewhere in a var */
-/* lists.c */
+/* lists.c: the list stack */
 extern PER_THREAD long long *run_meter;                              /* while compiling: the steps that are left, which lists cost too */
-long long run_lists_size(const Type *, const Cell *);     /* how many cells all the lists in a value take */
-Cell *run_memory(Cell *had, long long n);                 /* a list with memory of its own: cell 0 says how much fits, then n cells */
-void run_memory_free(Cell *);
 extern size_t run_most;                                   /* the most bytes that all lists together may take */
 Cell *run_aside(Run *, long long n);                      /* for a moment: give r->top back what it was */
 Cell *run_take(Run *, long long n);                       /* so many cells from the list stack; NULL if there is no room */
-Cell *run_take_list(Run *, const Type *elem, long long n);      /* and for so many of these */
-void run_lists_move(const Type *, Cell *, Cell **to);
-void run_own(const Type *, Cell *);                       /* gives every list in it memory of its own */
-void run_drop(const Type *, Cell *);
-void run_replace(const Type *, const Cell *v, Cell *at);
-void run_change(const Type *, const Cell *v, Spot);
+Cell *run_take_text(Run *, long long bytes);
+void run_count(Run *, long long bytes);                   /* a thing takes so much more, or less. It stops if that is too much */
+void run_counted(Run *);
+long long run_texts(const Type *, const Cell *);          /* how many cells the texts in a value take */
+void run_texts_move(const Type *, Cell *, Cell **to);
+/* things.c */
+void run_begin_things(Run *);
+void run_end_things(Run *);                               /* the pool, the circles, and whatever was counted */
+Thing *run_new(Run *, const Type *, long long n, long long bytes);      /* in the pool, and its fields are all 0 if they can hold something */
+Thing *run_new_list(Run *, const Type *list, long long n);      /* NULL if nothing can be that long */
+Thing *run_new_struct(Run *, const Type *);
+void run_pool_more(Run *);
+static inline void run_pool(Run *r, Thing *o) {
+    if (r->npool == r->pool_room) run_pool_more(r);
+    r->pool[r->npool++] = o;
+}
+void run_pool_down(Run *, size_t to);
+static inline Mark run_mark(const Run *r) { return (Mark){r->top, r->npool}; }
+void run_keep_parts(Run *, const Type *, const Cell *);
+static inline void run_keep(Run *r, const Type *t, const Cell *c) {      /* it was seen in a var or in a thing, and has to last even if that changes */
+    if (core_thing(t)) {
+        Thing *o = run_thing(c);
+        if (o->owner == r->id) o->count++, run_pool(r, o);
+    } else if (core_holds(t)) run_keep_parts(r, t, c);
+}
+void run_own(Run *, const Type *, Cell *);                /* a var or a thing has it now */
+void run_hold(Run *, const Type *, Cell *);               /* the same for what a var or a thing had already */
+void run_drop(Run *, const Type *, Cell *);               /* and no longer */
+void run_hand_up(Run *, const Type *, Cell *, bool pool); /* what a function gives: its things are held first, and are in the pool of the caller then */
+void run_replace(Run *, const Type *, const Cell *v, Cell *at);
+void run_change(Run *, const Type *, const Cell *v, Spot);
+void run_grow(Run *, Thing *, const Type *elem, long long n);      /* room for so many */
+void run_copy(Run *, const Type *, const Cell *, Cell *out, bool frozen);
+void run_single(Run *, Cell *);                           /* a part of a value, kept as a list of one: nobody else may see it change */
+void run_arrive(Run *, const Type *, Cell *);             /* from a run that is over, see parallel.c */
+void run_settle(Run *, const Type *, Cell *);
+void run_thread_things_over(void);
 /* values.c */
 const Cell *run_value(Frame *, const Atom *, Cell *room);
-Spot run_reach(Frame *, const Instr *, const Value *, const int *path, int n);      /* a place inside a var */
-char *run_element(Frame *, const Instr *, const Type *, const Cell *list, const Atom *index);
+Spot run_reach(Frame *, const Instr *, const Value *, const int *path, int n);      /* a place that is going to change */
+void run_may_change(Frame *, const Instr *, const Thing *);      /* stops if not */
+char *run_element(Frame *, const Instr *, const Type *list, const Cell *, const Atom *index);
 const Type *run_type_at(const Type *, const int *path, int n);
-void run_fixed(Arena *, const Data *, Cell *);            /* from a value of the compiler */
+void run_fixed(Arena *, const Data *, Cell *);            /* from a value of the compiler, as a constant */
+void run_made(Run *, Arena *, const Data *, Cell *);             /* the same, as if the program had made it */
 Data *run_kept(Arena *, Type *, const Cell *);            /* and back */
 char *run_letters(Arena *, const Cell *);                 /* a Text as C has it */
 long long run_as_text(const unsigned char *, long long n, unsigned char *to);      /* and from bytes that may not be UTF-8 */

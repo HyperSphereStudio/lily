@@ -5,8 +5,8 @@ smooth(xs: Array[Real]) -> Array[Real]:
 map(f, xs) = for x in xs: f(x)
 
 primes(limit: Int) -> Array[Int]:
-    var crossed = fill(false, limit + 1)
-    var found: Array[Int] = []
+    crossed = fill(false, limit + 1)
+    found: Array[Int] = []
     for n in 2..limit:
         if crossed[n]: continue
         add(found, n)
@@ -30,7 +30,7 @@ var total = 0
 for i in 1..100000: total += sum(squares(i % 50))
 print(total)
 bins(xs: Array[Real], n: Int) -> Array[Int]:
-    var count = fill(0, n)
+    count = fill(0, n)
     for x in xs: count[Int(floor(x * Real(n)))] += 1
     count
 print(bins([0.1, 0.15, 0.5, 0.9], 4), round(2.5), Int(round(-3.7)), cos(pi))

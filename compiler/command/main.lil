@@ -86,7 +86,7 @@ workon(what: Text, name: Text, machines: Text) -> Int:
 
 # lily trust NAME HASH --allow=print --version=1.2
 trust(words: Array[Text]) -> Int:
-    var allow: Array[Text] = []
+    allow: Array[Text] = []
     var version = "unnamed"
     for w in slice(words, 3, length(words)):
         power = replace(w, "--allow=", "")

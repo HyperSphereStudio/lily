@@ -253,7 +253,7 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
     Type *type = type_only(l, of_what, (Atom){0}, 0, 0);
     const bool grid = in_base(l, type, "Grid");
     if (!grid && !is_list(type)) return false;
-    Node *args = node_new(l->ly, N_LIST, n->line, n->col, 1, node_new(l->ly, N_UNARY, t->line, t->col, 2, node_str(l->ly, "var", t->line, t->col), (Node *)of_what));
+    Node *args = node_new(l->ly, N_LIST, n->line, n->col, 1, (Node *)of_what);
     Bind *env = l->env;
     const char *say = o;
     const Node *now_there = t; /* what is there now, for .+= */
@@ -280,8 +280,8 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
         for (int i = 0; i < at->n; i++) v[i] = place_atom(l, at->kid[i], xs, i, at->n);
         const int stay = name_places(l, n, xs, v, at, args);
         if (grid && at->n == 1)
-            args->kid[0]->kid[1] = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)of_what, node_str(l->ly, "data", t->line, t->col));
-        Node *same_places = node_new(l->ly, N_LIST, n->line, n->col, 1, args->kid[0]->kid[1]); /* g[next(var n), ..] .+= 1 asks for the place once */
+            args->kid[0] = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)of_what, node_str(l->ly, "data", t->line, t->col));
+        Node *same_places = node_new(l->ly, N_LIST, n->line, n->col, 1, args->kid[0]); /* g[next(var n), ..] .+= 1 asks for the place once */
         for (int i = 1; i < args->n; i++) node_add(l->ly, same_places, args->kid[i]);
         now_there = from_base(l, t, at->n == 1 ? "pick" : "part", same_places);
         if (at->n > 1 && stay == 1) now_there = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)now_there, node_str(l->ly, "data", t->line, t->col));

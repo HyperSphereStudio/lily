@@ -117,10 +117,10 @@ ys = [0, 1]
 print(xs[last], xs[last - 1], xs[div(last, 2)], xs[min(9, last)], xs[ys[last]], xs[last - ys[last]], xs[last - 1..], xs[0..last by 2], xs[last..0 by -1])
 g = [1 2 3; 4 5 6]
 print(g[last, 0], g[0, last], g[last, last - 1], "hello"[last..0 by -1], "hello"[1..last - 1])
-var zs = [1, 2, 3]
+zs = [1, 2, 3]
 zs[last] = 9
 zs[last - 1] += 5
-var h = [1 2; 3 4]
+h = [1 2; 3 4]
 h[last, 0] = 7
 print(zs, h[1, 0])
 """, "5 4 3 5 2 4 [4, 5] [1, 3, 5] [5, 4, 3, 2, 1]\n4 3 5 olleh ell\n[1, 7, 9] 7\n")
@@ -142,7 +142,7 @@ says("two names", "for (a, b) in 1..3: print(a)", "one number for each pass")
 r = sh(CHECKED, "run", write("""type A
 type B
 xs = [3, 1, 2]
-var ys = copy(xs)
+ys = copy(xs)
 ys[first] += 10
 m = build(2, 3, (i, j) => 10 * i + j)
 print(xs[first], xs[first + 1], xs[first..1], xs[last..first by -1], ys, m[first, last], (4..9)[first])

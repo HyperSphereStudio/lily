@@ -53,10 +53,10 @@ void run_elsewhere(Frame *f, const Instr *x, Cell *o) {
         run_place(&t->p, &v[i]);
         t->call.arg[i] = (Atom){.kind = A_VALUE, .type = v[i].type, .v = &v[i]};
     }
-    t->f = (Frame){.r = q, .p = &t->p, .c = arena_get(a, ((size_t)t->p.size + 1) * sizeof(Cell)), .f = &t->caller, .mark = q->top};
+    t->f = (Frame){.r = q, .p = &t->p, .c = arena_get(a, ((size_t)t->p.size + 1) * sizeof(Cell)), .f = &t->caller, .mark = run_mark(q)};
     if (setjmp(q->stop)) run_let_go(q);
     else {
-        for (int i = 0; i < x->narg; i++) run_fixed(a, in[i], t->f.c + t->p.at[i]);
+        for (int i = 0; i < x->narg; i++) run_made(q, a, in[i], t->f.c + t->p.at[i]);
         Cell *given = arena_get(a, ((size_t)run_cells(g->ret) + 1) * sizeof *given);
         run_invoke(q, g, &t->call, &t->f, given);
         if (x->type->kind != T_NOTHING) t->out = run_kept(a, g->ret, given);
@@ -72,10 +72,7 @@ void run_elsewhere(Frame *f, const Instr *x, Cell *o) {
     if (x->type->kind == T_NOTHING) o->b = true;
     else {
         carry(r, f, x, t->out, x->type);
-        run_fixed(a, t->out, o);
-        Cell *to = run_take(r, run_lists_size(x->type, o));
-        if (!to) run_trap(r, f->f, x, false);
-        run_lists_move(x->type, o, &to);
+        run_made(r, a, t->out, o);
     }
     run_give_back(r);
 }

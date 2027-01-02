@@ -1,5 +1,5 @@
-"""Random programs with lists of lists, trees, and vars changed deep inside, compared with the same program in Python, where every
-value is copied whenever it gets a name. If two names ever shared something that changes, the answers would differ."""
+"""Random programs with lists of lists, trees, and values changed deep inside, compared with the same program in Python. There, as here,
+a list is shared by everybody who has it; a plain type of Lily is a value, so Python makes a new N whenever one gets another name or place."""
 
 import random
 import subprocess
@@ -15,19 +15,34 @@ pick(xs: Array[T], i: Int, other: T) -> T = if length(xs) == 0: other else: xs[i
 """
 PY = """import copy, sys
 sys.setrecursionlimit(9000)
-def D(x): return [D(y) for y in x] if isinstance(x, list) else N(x.g, x.kids, x.n) if isinstance(x, N) else x      # deepcopy would keep [a, a] shared
+def D(x): return N(x.g, x.kids, x.n) if isinstance(x, N) else x
+C = copy.deepcopy
 class N:
-    def __init__(s, g, kids, n): s.g, s.kids, s.n = D(g), D(kids), n
+    def __init__(s, g, kids, n): s.g, s.kids, s.n = g, kids, n
     def __repr__(s): return f"N(g: {s.g}, kids: {s.kids}, n: {s.n})"
     def __eq__(s, o): return repr(s) == repr(o)
 def pick(xs, i, other): return D(other) if len(xs) == 0 else D(xs[i % len(xs)])
-def put(a, v):
-    v = D(v)
-    if isinstance(a, list): a[:] = v
-    else: a.g, a.kids, a.n = v.g, v.kids, v.n
+def walk(x, steps):
+    for k in steps: x = getattr(x, k) if isinstance(k, str) else x[k]
+    return x
+def change(root, steps, new):  # the place first, then the new value, and then it goes there
+    at = []
+    for k in steps: at.append(k if isinstance(k, str) else k % len(walk(root, at)))
+    v = D(new(D(walk(root, at))))
+    if not at: return v
+    x = walk(root, at[:-1])
+    if isinstance(at[-1], str): setattr(x, at[-1], v)
+    else: x[at[-1]] = v
+    return root
+def more(root, steps, new):
+    at = []
+    for k in steps: at.append(k if isinstance(k, str) else k % len(walk(root, at)))
+    v = D(new())
+    walk(root, at).append(v)
 def show(*xs):
-    s = " ".join("true" if x is True else "false" if x is False else str(x) for x in xs)
-    if len(s) > 20000: sys.exit(7)
+    try: s = " ".join("true" if x is True else "false" if x is False else str(x) for x in xs)
+    except RecursionError: sys.exit(7)  # a list that is inside itself
+    if len(s) > 20000 or "..." in s: sys.exit(7)  # a list inside itself, here too
     print(s)
 """
 PART = {
@@ -54,21 +69,23 @@ def program(r):
                 return None
             v, t = r.choice(vs)
             a = b = v
-            ga, gb = [], []
+            ga, gb, steps = [], [], []
             for _ in range(r.randint(0, most)):
                 if not PART[t]:
                     break
                 p, u = r.choice(PART[t])
                 if p == "[]":
                     k = r.randint(0, 5)
+                    steps.append(k)
                     ga.append(f"length({a}) > 0")
                     gb.append(f"len({b}) > 0")
                     a, b = f"{a}[{k} % length({a})]", f"{b}[{k} % len({b})]"
                 else:
                     a, b = a + p, b + p
+                    steps.append(p[1:])
                 t = u
             if t == want:
-                return a, b, ga, gb, v
+                return a, steps, ga, gb, v
         return None
 
     def value(vs, t, d=0):
@@ -100,6 +117,7 @@ def program(r):
             f = r.choice(fs)
             ts = next(ts for g, ts, _ in funs if g == f)
             xs = [value(vs, w, d + 1) for w in ts]
+            xs = [(x, f"D({y})") for x, y in xs]
             return f"{f}({', '.join(x[0] for x in xs)})", f"{f}({', '.join(x[1] for x in xs)})"
         if t == "N":
             g, ks, n = value(vs, "G", d + 1), value(vs, "K", d + 1) if d < 2 else ("[]", "[]"), value(vs, "I", d + 1)
@@ -109,7 +127,7 @@ def program(r):
             return f"none_{t}()", "[]"
         return ("rows([" if t == "G" else "[") + ", ".join(x[0] for x in xs) + (
             "])" if t == "G" else "]"
-        ), "D([" + ", ".join(x[1] for x in xs) + "])"
+        ), "[" + ", ".join(f"D({x[1]})" for x in xs) + "]"
 
     def body(vs, ms, tab, back, depth=0):
         vs, ms = list(vs), list(ms)
@@ -129,31 +147,30 @@ def program(r):
             if k < 0.2:
                 v = fresh()
                 a = value(vs, t)
-                a = (f"copy({a[0]})" if a[0].isalnum() and t != "N" else a[0], a[1])
+                if r.random() < 0.3:
+                    a = f"copy({a[0]})", f"C({a[1]})"
                 put(f"var {v}: {NAME[t]} = {a[0]}", f"{v} = D({a[1]})")
                 vs.append((v, t))
                 ms.append((v, t))
             elif k < 0.36:
                 v = fresh()
                 a = value(vs, t)
-                a = (f"copy({a[0]})" if a[0].isalnum() and t != "N" else a[0], a[1])
+                if r.random() < 0.3:
+                    a = f"copy({a[0]})", f"C({a[1]})"
                 put(f"{v} = {a[0]}", f"{v} = D({a[1]})")
-                vs.append((v, t))  # may share, until something changes
-            elif k < 0.5 and (p := place(ms, t)):
-                a = value(vs, t)
-                put(f"{p[0]} = {a[0]}", f"put({p[1]}, {a[1]})", p[2], p[3])
-            elif k < 0.56 and (p := place(ms, "I")) and p[0] != p[4]:
-                a = value(vs, "I")
-                put(f"{p[0]} = {a[0]}", f"{p[1]} = {a[1]}", p[2], p[3])
-            elif k < 0.72 and (p := place(ms, t := r.choice("LGK"))):
+                vs.append((v, t))
+            elif k < 0.56 and (p := place(vs, t if k < 0.5 else "I")) and (p[2] or (p[4], dict(vs)[p[4]]) in ms) and p[0] != p[4] * (k >= 0.5):
+                a = value(vs, t if k < 0.5 else "I")
+                put(f"{p[0]} = {a[0]}", f"{p[4]} = change({p[4]}, {p[1]}, lambda _: {a[1]})", p[2], p[3])
+            elif k < 0.72 and (p := place(vs, t := r.choice("LGK"))):
                 a = value(vs, ELEM[t])
-                put(f"add({p[0]}, {a[0]})", f"{p[1]}.append(D({a[1]}))", p[2], p[3])
+                put(f"add({p[0]}, {a[0]})", f"more({p[4]}, {p[1]}, lambda: {a[1]})", p[2], p[3])
             elif k < 0.8 and muts:
                 f, t, u = r.choice(muts)
                 p = place(ms, t)
                 if p:
                     a = value([x for x in vs if x[0] != p[4]], u)
-                    put(f"{f}(var {p[0]}, {a[0]})", f"{f}({p[1]}, D({a[1]}))", p[2], p[3])
+                    put(f"{f}(var {p[0]}, {a[0]})", f"{p[4]} = change({p[4]}, {p[1]}, lambda x: {f}(x, D({a[1]})))", p[2], p[3])
             elif k < 0.88 and depth < 2:
                 m = r.randint(1, 4)
                 i = fresh()
@@ -180,6 +197,7 @@ def program(r):
         lily.append(f"{f}(a: var {NAME[t]}, b: {NAME[u]}):")
         py.append(f"def {f}(a, b):")
         body([("a", t), ("b", u)], [("a", t)], 1, None)
+        py.append("    return a")
         muts.append((f, t, u))
     for i in range(r.randint(1, 3)):
         ts, u = [r.choice("ILGNK") for _ in range(2)], r.choice("LGNK")

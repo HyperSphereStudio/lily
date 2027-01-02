@@ -52,7 +52,7 @@ static bool welcome(const Function *g, const LilyValue *args, Buf *failure) {
 }
 
 /* The values are laid out as if a function of Lily had them, and then it is a call like any other. */
-static void come_in(Arena *a, const Type *t, LilyValue *v, Cell *c) {
+static void come_in(Run *r, Arena *a, const Type *t, LilyValue *v, Cell *c, bool var) {
     if (is_text(t)) {
         const unsigned char *s = v->list.at;
         long long n = !s ? 0 : v->list.n < 0 ? (long long)strlen((const char *)s) : v->list.n;
@@ -63,16 +63,17 @@ static void come_in(Arena *a, const Type *t, LilyValue *v, Cell *c) {
     }
     if (t->kind == T_ARRAY) {
         const size_t n = (size_t)v->list.n * (size_t)run_each(t->elem); /* numbers lie in a list of Lily as they do in C */
-        c[0].p = arena_get(a, n + 1);
-        c[1].i = v->list.n;
-        if (n) memcpy(c[0].p, v->list.at, n);
+        Thing *o = run_new_list(r, t, v->list.n);
+        if (n) memcpy(o->at, v->list.at, n);
+        o->frozen = !var; /* C only lent it, so a change would be lost */
+        c->p = (Cell *)(void *)o;
         return;
     }
     if (t->kind == T_STRUCT) {
         int at = 0;
         for (int i = 0; i < t->nfield; i++) {
             LilyValue *w = (LilyValue *)v->list.at + at, in = {.list = {w, 0}};
-            come_in(a, t->ftype[i], t->ftype[i]->kind == T_STRUCT ? &in : w, c + at);
+            come_in(r, a, t->ftype[i], t->ftype[i]->kind == T_STRUCT ? &in : w, c + at, var);
             at += run_cells(t->ftype[i]);
         }
         return;
@@ -91,12 +92,13 @@ static void go_out(Arena *a, const Type *t, const Cell *c, LilyValue *v,
     }
     if (t->kind == T_ARRAY) {
         const size_t k = (size_t)run_each(t->elem);
+        const Thing *o = run_thing(c);
         if (!back) {
-            v->list.at = arena_get(a, (size_t)c[1].i * k + 8);
-            v->list.n = c[1].i;
+            v->list.at = arena_get(a, (size_t)o->n * k + 8);
+            v->list.n = o->n;
         }
-        const long long n = c[1].i < v->list.n ? c[1].i : v->list.n;
-        if (n > 0) memcpy(v->list.at, c[0].p, (size_t)n * k);
+        const long long n = o->n < v->list.n ? o->n : v->list.n;
+        if (n > 0) memcpy(v->list.at, o->at, (size_t)n * k);
         return;
     }
     if (t->kind == T_STRUCT) {
@@ -136,11 +138,11 @@ int interpreter_call(Core *m, Function *g, LilyValue *args, LilyValue *result, A
         run_place(&p, &v[i]);
         x.arg[i] = (Atom){.kind = A_VALUE, .type = w->type, .v = &v[i]};
     }
-    Frame f = {.r = r, .p = &p, .c = arena_get(a, ((size_t)p.size + 1) * sizeof(Cell)), .f = &caller, .mark = r->top};
+    Frame f = {.r = r, .p = &p, .c = arena_get(a, ((size_t)p.size + 1) * sizeof(Cell)), .f = &caller, .mark = run_mark(r)};
     Cell *const given = arena_get(a, ((size_t)run_cells(g->ret) + 1) * sizeof *given);
-    for (int i = 0; i < g->nparam; i++) come_in(a, v[i].type, &args[i], f.c + p.at[i]);
     if (setjmp(r->stop)) run_let_go(r);
     else {
+        for (int i = 0; i < g->nparam; i++) come_in(r, a, v[i].type, &args[i], f.c + p.at[i], v[i].var);
         run_invoke(r, g, &x, &f, given);
         code = 0;
         Type *t = g->ret;

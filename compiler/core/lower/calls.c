@@ -552,44 +552,29 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
                            args->kid[2]));
         return true;
     }
-    if (is_same(s, "room") && !k && want && want->kind == T_ARRAY) {
-        *out = of(new_list(l, n, want)->out);
-        return true;
-    }
     if (free && layout_question(l, n, s, args, want, out)) return true;
     bool shorter = free && is_same(s, "shorten");
     if ((shorter || is_same(s, "add")) && k == 2 && is_var(a0))
         a0 = bare(a0); /* add(xs, 1) says enough, and add(var xs, 1) is welcome too */
     if ((shorter || is_same(s, "add")) && k == 2 && root_of(a0)->kind == N_NAME && find(l->env, str(root_of(a0))) &&
         find(l->env, str(root_of(a0)))->v) { /* anything else may be a function called add in a file that is used */
+        Bind *b = find(l->env, str(root_of(a0)));
+        if (a0->kind == N_NAME && !is_list(b->v->type)) return false;
         Block *now = l->out;
         int before = now->n;
-        Bind *b = find(l->env, str(root_of(a0)));
-        if (a0->kind == N_NAME && !is_list(b->v->type) && field_of(b->v->type, "shape") < 0) return false;
-        if (b->fixed || !b->v->var) {
-            if (a0->kind != N_NAME) {
-                Atom xs = expr(l, a0, NULL);
-                l->out = now;
-                now->n = before;
-                if (!is_list(xs.type)) return false;
-            }
-            not_in_a_pass(l, root_of(a0));
-            AT(l, a0, "'%s' stays as it is, because it is not marked var", str(root_of(a0)));
-        }
-        Where w;
-        find_place(l, a0, &w);
-        if (w.type->kind == T_STRUCT && field_of(w.type, "shape") >= 0) array(l, a0);
-        if (!is_list(w.type)) {
+        if (a0->kind != N_NAME) {
+            Atom xs = expr(l, a0, NULL);
             l->out = now;
             now->n = before;
-            return false;
+            if (!is_list(xs.type)) return false;
         }
+        if (l->fn->proven) AT(l, n, "in proven code every list keeps its length, so it cannot get %s", shorter ? "shorter" : "longer");
+        Where w;
+        find_list(l, a0, &w);
         if (!shorter && !l->g->m->context->target->growing)
             AT(l, n, "a list cannot get longer in the context '%s', which has no memory to hand out while it runs (growing = false). Make it as long as it will "
-                     "ever be, as in var xs = fill(0, 100), and count how much of it is used",
+                     "ever be, as in xs = fill(0, 100), and count how much of it is used",
                l->g->m->context->target->name);
-        if (!w.n && !w.v->grows)
-            AT(l, a0, "'%s' has a fixed length; only a list started here with [] or 'for' can get longer", show(l, a0));
         Type *t = shorter ? INT : w.type->elem;
         Atom one = coerce(l, args->kid[1], expr(l, args->kid[1], t), t);
         act(l, n, shorter ? I_SHORTEN : I_ADD, show(l, shorter ? n : a0), 2, of(w.v), one);
@@ -931,8 +916,8 @@ static Atom call_node(L *l, const Node *n, Type *want) {
         }
         if (via) goto known; /* what it means in the file the code comes from */
         static const char *const inner[] = {"write",  "writewords", "either", "leave", "trail",
-                                            "divert", "stop",       "store",  "load",  "room"};
-        for (int i = 0; i < 10; i++)
+                                            "divert", "stop",       "store",  "load"};
+        for (int i = 0; i < 9; i++)
             if (is_same(s, inner[i]))
                 AT(l, f, "code from %s uses '%s', which only the compiler may", home->unit->name, s);
         if (is_same(s, "print") && !home->unit->print && !home->unit->std)
@@ -1423,28 +1408,27 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
                "%s gives %s, and nothing here tells me what %s is; say it where the result goes, as in x: %s = ...", s,
                all, open, all);
     }
-    if (best->from == l->g->base && is_same(s, "copy") && n == 1)
-        return clone(l, at, v[0]); /* without the detour through a call */
+    if (best->from == l->g->base && n == 1 && (is_same(s, "copy") || is_same(s, "frozen")))
+        return clone(l, at, settle(l, at, v[0], NULL), s[0] == 'f'); /* without the detour through a call */
     Function *f = instance(l->g, best, types, env, at, l);
     Atom *arg = arena_get(a, z * sizeof *arg);
     int have = n;
     Where *to = NULL;
     for (int k = 0; k < n; k++) {
         const Value *p = f->param[k].v;
-        if (!p->var) {
-            if (given && order[k] < given->n) {
-                const Node *q = given->kid[order[k]];
-                if (q->kind == N_NAMED) q = q->kid[1];
-                if (is_var(q)) AT(l, q, "%s leaves '%s' as it is, so you can drop the 'var'", s, p->name);
-            }
-            arg[k] = coerce(l, at, v[order[k]], types[k]);
+        if (!p->lent && !(p->var && l->fn->proven)) { /* lent: it gives the caller's own name another value */
+            const Node *q = given && order[k] < given->n ? given->kid[order[k]] : NULL;
+            if (q && q->kind == N_NAMED) q = q->kid[1];
+            if (q && is_var(q) && !p->var)
+                AT(l, q, core_thing(types[k]) ? "a list or a mutable type is shared, so %s can change '%s' without a 'var' here"
+                                              : "%s leaves '%s' as it is, so you can drop the 'var'", s, p->name);
+            arg[k] = coerce(l, at, q && is_var(q) && bare(q)->kind != N_NAME ? expr(l, bare(q), types[k]) : v[order[k]], types[k]);
             continue;
         }
         if (!given) AT(l, at, "%s changes '%s', so it has to be called by its name, with a var", s, p->name);
         const Node *q = given->kid[order[k]];
         if (q->kind == N_NAMED) q = q->kid[1];
-        if (!is_var(q) && !is_same(s, "add"))
-            AT(l, q, "%s will change this; write var %s, so everyone can see it", s, show(l, q));
+        if (!is_var(q)) AT(l, q, "%s will give this another value; write var %s, so everyone can see it", s, show(l, q));
         q = bare(q);
         if (!to) to = arena_get(a, z * sizeof *to);
         if (root_of(q)->kind != N_NAME)
@@ -1452,10 +1436,13 @@ static Atom call(L *l, const Node *at, const char *s, Atom *v, const char **labe
         find_place(l, q, &to[k]);
         if (to[k].type != types[k])
             AT(l, q, "%s needs %s here, not %s", s, type_text(l, types[k]), type_text(l, to[k].type));
-        if (p->grows && !to[k].n && !to[k].v->grows)
-            AT(l, q, "%s makes '%s' longer or replaces it, but '%s' has a fixed length", s, p->name, show(l, q));
+        for (int i = 0; i < to[k].nstep && !l->fn->proven; i++) /* the place is looked for twice, and a var could be another one by then */
+            if (to[k].step[i].kind == A_VALUE && to[k].step[i].v->var)
+                to[k].step[i] = of(let(l, at, O_COPY, to[k].step[i].type, to[k].step[i].type, 1, to[k].step[i])->out);
         arg[k] = of(to[k].v);
     }
+    for (int k = 0; to && k < n; k++) /* f(var s, s): the second is what s was before */
+        if (!f->param[k].v->var) arg[k] = apart(l, at, arg[k]);
     if (f->proven && !l->fn->proven &&
         best->node->kid[3]->n) { /* an ordinary caller checks what proven code relies on */
         Bind *was = l->env;

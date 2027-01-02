@@ -57,7 +57,7 @@ extend at(x: Packed[T], i: Int) -> T:
     wide = bits(T)
     each = div(64, wide)
     decoded(T, Int(bitand(shiftright(x.words[div(i, each)], u64(i % each * wide)), allones(wide))))
-extend put(x: var Packed[T], i: Int, value: T):
+extend put(x: Packed[T], i: Int, value: T):
     check(0 <= i and i < x.count, "this place lies outside the packed list")
     wide = bits(T)
     each = div(64, wide)

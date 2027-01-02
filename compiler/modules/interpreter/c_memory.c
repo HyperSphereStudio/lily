@@ -97,9 +97,9 @@ void c_store(const Trip *trip, const Type *t, const Cell *c, unsigned char *to, 
         const Type *w = t->ftype[i];
         int its = k->order[i] ? k->order[i] : order;
         if (is_list(w)) {
-            if (c[1].i != k->count[i])
+            if (run_thing(c)->n != k->count[i])
                 run_stop_in(trip->r, trip->f, "%s:%d: '%s' of %s has %lld values, and its place in C holds exactly %d",
-                            trip->f->file, trip->line, t->field[i], t->name, (long long)c[1].i, k->count[i]);
+                            trip->f->file, trip->line, t->field[i], t->name, (long long)run_thing(c)->n, k->count[i]);
             int each = c_size(keep, w->elem);
             Cell room[MOST_TIGHT];
             for (int j = 0; j < k->count[i]; j++)
@@ -114,8 +114,9 @@ void c_load_nth(const Trip *trip, const Type *elem, const unsigned char *from, c
     Cell *c = tight ? room : (Cell *)(void *)run_nth(elem, list, i);
     c_load(trip, elem, from, c, order, fresh);
     if (tight) run_put(elem, c, run_nth(elem, list, i));
+    else if (fresh) run_own(trip->r, elem, c);
 }
-/* fresh: c has no lists yet, so they get room on the list stack. Otherwise the ones that are there are filled. */
+/* fresh: c has no lists yet, so they are made. Otherwise the ones that are there are filled. */
 void c_load(const Trip *trip, const Type *t, const unsigned char *from, Cell *c, int order, bool fresh) {
     if (!order) order = ly_target->high_first ? HIGH_FIRST : LOW_FIRST;
     Arena *keep = trip->r->m->ly->arena;
@@ -134,9 +135,7 @@ void c_load(const Trip *trip, const Type *t, const unsigned char *from, Cell *c,
         int its = k->order[i] ? k->order[i] : order;
         if (is_list(w)) {
             if (fresh) {
-                c[0].p = run_take_list(trip->r, w->elem, k->count[i]);
-                c[1].i = k->count[i];
-                if (!c[0].p) run_stop_in(trip->r, trip->f, "%s:%d: no room left for lists", trip->f->file, trip->line);
+                c->p = (Cell *)(void *)run_new_list(trip->r, w, k->count[i]);
             }
             int each = c_size(keep, w->elem);
             for (int j = 0; j < k->count[i]; j++) c_load_nth(trip, w->elem, from + k->at[i] + j * each, c, j, its, fresh);
@@ -151,34 +150,34 @@ static const Type *one_of(const Type *t) { return is_list(t) ? t->elem : t; }
 void c_to_bytes(Frame *f, const Instr *x, const Cell *c, Cell *out) {
     Trip trip = {f->r, f->f, x->line};
     const Type *t = x->arg[0].type, *one = one_of(t);
-    long long many = is_list(t) ? c[1].i : 1;
+    long long many = is_list(t) ? run_thing(c)->n : 1;
     int each = c_size(f->r->m->ly->arena, one);
     if (many > MOST_LONG_LIST / each) run_trap(f->r, f->f, x, false);
-    Cell *to = run_take_list(f->r, ly_text->elem, many * each), room[MOST_TIGHT];
-    if (!to) run_trap(f->r, f->f, x, false);
+    Thing *const made = run_new_list(f->r, x->out->type, many * each);
+    unsigned char *const to = made->at;
+    Cell room[MOST_TIGHT];
     for (long long i = 0; i < many; i++)
-        c_store(&trip, one, is_list(t) ? run_look(one, c, i, room) : c, (unsigned char *)to + i * each, 0);
-    out[0].p = to;
-    out[1].i = many * each;
+        c_store(&trip, one, is_list(t) ? run_look(one, c, i, room) : c, to + i * each, 0);
+    out->p = (Cell *)(void *)made;
 }
 void c_from_bytes(Frame *f, const Instr *x, const Cell *c, Cell *out) {
     Trip trip = {f->r, f->f, x->line};
     const Type *t = x->type, *one = one_of(t);
-    long long n = c[1].i;
+    long long n = run_thing(c)->n;
     int each = c_size(f->r->m->ly->arena, one);
     if (is_list(t) ? n % each != 0 : n != each)
         run_stop_in(f->r, f->f, "%s:%d: %s takes %s%d bytes, and here are %lld", f->f->file, x->line, one->name,
                     is_list(t) ? "a multiple of " : "", each, n);
-    const unsigned char *bytes = (const unsigned char *)c[0].p;
+    const unsigned char *bytes = run_thing(c)->at;
     if (!is_list(t)) {
         c_load(&trip, one, bytes, out, 0, true);
         return;
     }
     const long long many = n / each;
-    Cell to[2] = {{.p = run_take_list(f->r, one, many)}, {.i = many}};
-    if (!to[0].p) run_trap(f->r, f->f, x, false);
-    for (long long i = 0; i < many; i++) c_load_nth(&trip, one, bytes + i * each, to, i, 0, true);
-    memcpy(out, to, sizeof to);
+    const Cell to = {.p = (Cell *)(void *)run_new_list(f->r, t, many)};
+    if (!to.p) run_trap(f->r, f->f, x, false);
+    for (long long i = 0; i < many; i++) c_load_nth(&trip, one, bytes + i * each, &to, i, 0, true);
+    *out = to;
 }
 
 /* The numbers inside a struct, from the first to the last. Small structs travel in registers, and which ones depends on these. */

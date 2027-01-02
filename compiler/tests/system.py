@@ -50,7 +50,7 @@ check("a list of your own comes before a public one", r.stdout == "true 0\n", r.
 r = sh(
     CHECKED,
     "run",
-    write("use posix\ntype Csize:\n    n: Int\nvar raw = fill(u8(0), 9)\nprint(c.read(99, var raw, length(raw)))"),
+    write("use posix\ntype Csize:\n    n: Int\nvar raw = fill(u8(0), 9)\nprint(c.read(99, raw, length(raw)))"),
 )
 check("the types in a list mean what they mean in its own file", r.stdout == "Clong(value: -1)\n", r.stderr)
 r = sh(CHECKED, "run", write("use files\nprint(c.getpid())"))

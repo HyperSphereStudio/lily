@@ -169,7 +169,7 @@ A claim can be about many types at once: `claim Monoid[Set[T], +]: unit = Set()`
 g = [1 2 3; 4 5 6]                          # a space goes to the next column, a ; or a new line to the next row
 print(g, size(g), size(g, 1), length(g))
 print(g[1, 2], g[0, ..], g[.., 1..2], g[.., [2, 0]], g[g .> 3])
-var z = zeros(2, 3)
+z = zeros(2, 3)
 z[0, ..] = [1.0, 2.0, 3.0]                  # as many new values as there are places
 z[.., 1] .= 7                               # with a dot: one value for all of them
 print(z)
@@ -279,9 +279,9 @@ raw = bytes(Header(1, 258))
 print(raw, sizeof(Header), read(Header, raw))
 print(read(Header, [u8(9), 0, 0, 0, 1]), read(Header, [u8(1)]))
 
-var s = Stream([1, 0, 0, 0, 5, 7])          # bytes, read one thing after another
-h = try read(Header, var s)
-k = try read(u8, var s)
+s = Stream([1, 0, 0, 0, 5, 7])          # bytes, read one thing after another
+h = try read(Header, s)
+k = try read(u8, s)
 print(h, k, rest(s))
 ```
 
@@ -380,9 +380,9 @@ What you leave out comes from `chip`. What `chip` calls `open` can be replaced w
 A context can also say how little room there is. An Arduino has 2048 bytes, and lists cannot grow there:
 
 ``` text
-var xs = [1, 2]
+xs = [1, 2]
 in context avr:
-    var ys = [1, 2]
+    ys = [1, 2]
     add(ys, 3)        # a list cannot get longer in the context 'avr' ...
     zs = fill(0, 3000)    # the lists ... take 12000 bytes, and the context 'avr' has room for 2048
 ```

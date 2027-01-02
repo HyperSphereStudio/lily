@@ -51,8 +51,8 @@ public type LU[T]:
 public lu(a: Grid[T]) -> LU[T]:
     square(a)
     n = a.shape[0]
-    var m = copy(a.data)
-    var order = for i in 0..<n: i
+    m = copy(a.data)
+    order = for i in 0..<n: i
     var swaps = 0
     var singular = false
     for k in 0..<n:
@@ -82,7 +82,7 @@ public solve(f: LU[T], b: Array[T]) -> Array[T] or Singular:
     n = length(b)
     check(n == f.packed.shape[0], "the right side has the wrong length")
     m = f.packed.data
-    var x = pick(b, f.order)
+    x = pick(b, f.order)
     for i in 0..<n:
         for j in 0..<i: x[i] = x[i] - m[i + j * n] * x[j]
     for k in 0..<n:
@@ -126,8 +126,8 @@ public qr(a: Grid[T]) -> QR[T]:
     check(length(a.shape) == 2 and length(a.data) > 0, "qr needs 2 dimensions")
     n = a.shape[0]
     m = a.shape[1]
-    var r = copy(a.data)
-    var q = copy(identity(n, a.data[0]).data)
+    r = copy(a.data)
+    q = copy(identity(n, a.data[0]).data)
     for k in 0..<min(n - 1, m):
         x = for i in k..<n: r[i + k * n]
         sizex = norm(x)
@@ -156,7 +156,7 @@ sumover(w: Array[T], m: Array[T], from: Int) -> T:
 # r * x == b for an upper triangular r
 public solveupper(r: Grid[T], b: Array[T]) -> Array[T] or Singular:
     n = r.shape[1]
-    var x = slice(b, 0, n)
+    x = slice(b, 0, n)
     for k in 0..<n:
         i = n - 1 - k
         for j in i + 1..<n: x[i] = x[i] - r[i, j] * x[j]
@@ -165,7 +165,7 @@ public solveupper(r: Grid[T], b: Array[T]) -> Array[T] or Singular:
     x
 public solvelower(l: Grid[T], b: Array[T]) -> Array[T] or Singular:
     n = l.shape[1]
-    var x = slice(b, 0, n)
+    x = slice(b, 0, n)
     for i in 0..<n:
         for j in 0..<i: x[i] = x[i] - l[i, j] * x[j]
         if weight(l[i, i]) == 0.0: return Singular
@@ -180,7 +180,7 @@ public leastsquares(a: Grid[T], b: Array[T]) -> Array[T] or Singular:
 public cholesky(a: Grid[T]) -> Grid[T] or NotPositive:
     square(a)
     n = a.shape[0]
-    var l = for x in a.data: zero(x)
+    l = for x in a.data: zero(x)
     for j in 0..<n:
         var d = a[j, j]
         for k in 0..<j: d = d - l[j + k * n] * conjugate(l[j + k * n])
@@ -205,8 +205,8 @@ public eigensymmetric(a: Grid[Real]) -> Eigen[Real]:
     n = a.shape[0]
     for i in 0..<n:
         for j in 0..<i: check(close(a[i, j], a[j, i]), "this grid is not symmetric")
-    var m = copy(a.data)
-    var v = copy(identity(n).data)
+    m = copy(a.data)
+    v = copy(identity(n).data)
     small = 1e-32 * sum(for x in m: x * x)
     for _ in 1..60:
         var off = 0.0
@@ -221,13 +221,13 @@ public eigensymmetric(a: Grid[Real]) -> Eigen[Real]:
                 t = (if h >= 0.0: 1.0 else: -1.0) / (abs(h) + hypot(h, 1))
                 c = 1.0 / hypot(t, 1)
                 s = t * c
-                for k in 0..<n: turn(var m, k + p * n, k + q * n, c, s)
-                for k in 0..<n: turn(var m, p + k * n, q + k * n, c, s)
-                for k in 0..<n: turn(var v, k + p * n, k + q * n, c, s)
+                for k in 0..<n: turn(m, k + p * n, k + q * n, c, s)
+                for k in 0..<n: turn(m, p + k * n, q + k * n, c, s)
+                for k in 0..<n: turn(v, k + p * n, k + q * n, c, s)
     found = for i in 0..<n: m[i + i * n]
     bysize = order(found)
     Eigen(pick(found, bysize), build(n, n, (i, j) => v[i + bysize[j] * n]))
-turn(m: var Array[Real], a: Int, b: Int, c: Real, s: Real):
+turn(m: Array[Real], a: Int, b: Int, c: Real, s: Real):
     x = m[a]
     y = m[b]
     m[a] = c * x - s * y
@@ -240,7 +240,7 @@ public eigen(a: Grid[T]) -> Eigen[Complex[Real]]:
     t = f.t
     big = norm(t.data)
     # solve (t - value) y = 0 from below, then turn y back
-    var y = copy(identity(n, Complex(1.0, 0.0)).data)
+    y = copy(identity(n, Complex(1.0, 0.0)).data)
     for k in 0..<n:
         for back in 0..<k:
             i = k - 1 - back
@@ -260,13 +260,13 @@ public schur(a: Grid[Complex[Real]]) -> Schur:
     square(a)
     n = a.shape[0]
     blank = Complex(0.0, 0.0)
-    var h = copy(a.data)
-    var q = copy(identity(n, Complex(1.0, 0.0)).data)
+    h = copy(a.data)
+    q = copy(identity(n, Complex(1.0, 0.0)).data)
     # first make everything below the line under the diagonal zero
     for k in 0..<n - 2:
         for back in 0..<n - 2 - k:
             i = n - 1 - back
-            rotateaway(var h, var q, n, i - 1, i, k, h[i - 1 + k * n], h[i + k * n])
+            rotateaway(h, q, n, i - 1, i, k, h[i - 1 + k * n], h[i + k * n])
             h[i + k * n] = blank
     # then shifted QR steps on the block that has not come apart yet
     var high = n - 1
@@ -289,7 +289,7 @@ public schur(a: Grid[Complex[Real]]) -> Schur:
         var x = h[low + low * n] - shift
         var y = h[low + 1 + low * n]
         for k in low..<high:
-            rotateaway(var h, var q, n, k, k + 1, max(k - 1, low), x, y)
+            rotateaway(h, q, n, k, k + 1, max(k - 1, low), x, y)
             if k > low: h[k + 1 + (k - 1) * n] = blank
             if k + 1 < high:
                 x = h[k + 1 + k * n]
@@ -301,7 +301,7 @@ nearestroot(a: Complex[Real], b: Complex[Real], c: Complex[Real], d: Complex[Rea
     root = sqrt(half * half + b * c)
     if abs(half + root) < abs(half - root): d + half + root else: d + half - root
 # turns rows i and j so that (x, y) in them becomes (something, 0), and does the opposite to the columns, here and in q
-rotateaway(h: var Array[Complex[Real]], q: var Array[Complex[Real]], n: Int, i: Int, j: Int, from: Int, x: Complex[Real], y: Complex[Real]):
+rotateaway(h: Array[Complex[Real]], q: Array[Complex[Real]], n: Int, i: Int, j: Int, from: Int, x: Complex[Real], y: Complex[Real]):
     r = hypot(abs(x), abs(y))
     if abs(y) == 0.0: return
     c = x / r
@@ -333,8 +333,8 @@ public svd(a: Grid[Real]) -> SVD:
         return SVD(other.v, other.values, other.u)
     n = a.shape[0]
     m = a.shape[1]
-    var u = copy(a.data)
-    var v = copy(identity(m).data)
+    u = copy(a.data)
+    v = copy(identity(m).data)
     for _ in 1..60:                             # turn columns until all are at right angles
         var turned = false
         for p in 0..<m:
@@ -354,8 +354,8 @@ public svd(a: Grid[Real]) -> SVD:
                 t = (if h >= 0.0: 1.0 else: -1.0) / (abs(h) + hypot(h, 1))
                 c = 1.0 / hypot(t, 1)
                 s = t * c
-                for i in 0..<n: turn(var u, i + p * n, i + q * n, c, s)
-                for i in 0..<m: turn(var v, i + p * m, i + q * m, c, s)
+                for i in 0..<n: turn(u, i + p * n, i + q * n, c, s)
+                for i in 0..<m: turn(v, i + p * m, i + q * m, c, s)
         if not turned: break
     sizes = for j in 0..<m: norm(for i in 0..<n: u[i + j * n])
     bysize = order((x, y) => x > y, sizes)
@@ -367,12 +367,12 @@ public svd(a: Grid[Real]) -> SVD:
 completed(u: Grid[Real]) -> Grid[Real]:
     n = u.shape[0]
     m = u.shape[1]
-    var out = copy(u.data)
+    out = copy(u.data)
     var next = 0
     for j in 0..<m:
         if sum(for i in 0..<n: abs(out[i + j * n])) > 0.0: continue
         while next < n:
-            var c = for i in 0..<n: if i == next: 1.0 else: 0.0
+            c = for i in 0..<n: if i == next: 1.0 else: 0.0
             next += 1
             for _ in 1..2:
                 for k in 0..<m:

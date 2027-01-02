@@ -8,7 +8,8 @@ It goes through Core one instruction at a time. What it does is, by definition, 
 | `lily.h`, `embed.c` | running Lily from a program in C |
 | `inside.h` | what the files below share: cells, frames, and a running program |
 | `frames.c` | where each value of a function lives |
-| `lists.c` | the memory of lists |
+| `lists.c` | the list stack, where texts lie on their way |
+| `things.c` | what is shared: lists, and values of a `mutable type`. Who counts, when one goes, copies, and circles |
 | `elements.c` | how one thing lies in a list: numbers have their true size there |
 | `values.c` | reading a value, or a place in a var |
 | `operations.c` | one case for each operation |

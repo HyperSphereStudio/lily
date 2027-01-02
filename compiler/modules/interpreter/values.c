@@ -15,14 +15,28 @@ const Cell *run_value(Frame *f, const Atom *a, Cell *tmp) {
 char *run_element(Frame *f, const Instr *x, const Type *t, const Cell *xs, const Atom *index) {
     Cell a;
     const Cell *i = run_value(f, index, &a);
-    if (i->i < 0 || i->i >= xs[1].i) run_trap(f->r, f->f, x, false);
-    return run_nth(t->elem, xs, i->i);
+    const Row row = run_row(t, xs);
+    if (i->i < 0 || i->i >= row.n) run_trap(f->r, f->f, x, false);
+    return row.at + i->i * run_each(t->elem);
 }
-Spot run_reach(Frame *f, const Instr *x, const Value *v, const int *path, int n) { /* where a place inside a var is */
+void run_may_change(Frame *f, const Instr *x, const Thing *o) {
+    if (o->owner == f->r->id && !o->frozen) return;
+    const char *what = o->t->kind == T_ARRAY ? "list" : o->t->name;
+    if (o->frozen) run_stop_in(f->r, f->f, "%s:%d: this %s is frozen, so nobody can change it; copy gives one that can change", f->f->file, x->line, what);
+    if (o->owner == CONSTANT)
+        run_stop_in(f->r, f->f, "%s:%d: this %s is a constant of the program, so nobody can change it; copy gives one that can change", f->f->file, x->line, what);
+    run_stop_in(f->r, f->f,
+                "%s:%d: this %s belongs to all passes of a parallel loop, and they run at the same time, so none of them can change it. Let each pass give its "
+                "own value, and join them afterwards", f->f->file, x->line, what);
+}
+Spot run_reach(Frame *f, const Instr *x, const Value *v, const int *path, int n) { /* where a place is that will change */
     const Type *t = v->type;
     Cell *c = f->c + f->p->at[v->id];
+    bool boxed = false;
     for (int i = 0; i < n; i++) {
         if (path[i] < 0) {
+            if (!boxed) run_may_change(f, x, run_thing(c));
+            boxed = false;
             char *at = run_element(f, x, t, c, &x->arg[-path[i] - 1]);
             t = t->elem;
             if (run_tight(t)) { /* there is no list inside, so the rest of the way is fields */
@@ -34,7 +48,13 @@ Spot run_reach(Frame *f, const Instr *x, const Value *v, const int *path, int n)
             }
             c = (Cell *)(void *)at;
         } else {
+            if (t->mutable) {
+                run_may_change(f, x, run_thing(c));
+                c = run_thing(c)->at;
+            }
             for (int k = 0; k < path[i]; k++) c += run_cells(t->ftype[k]);
+            boxed = t->boxed && t->boxed[path[i]];
+            if (boxed) run_single(f->r, c);
             t = t->ftype[path[i]];
         }
     }
@@ -44,40 +64,58 @@ const Type *run_type_at(const Type *t, const int *path, int n) {
     for (int i = 0; i < n; i++) t = path[i] < 0 ? t->elem : t->ftype[path[i]];
     return t;
 }
-void run_fixed(Arena *a, const Data *d, Cell *o) { /* a value worked out earlier, as cells */
+/* A value worked out earlier, as cells. r: as if the program had made it just now, in its pool; otherwise a constant, which stays in the arena a */
+static Thing *constant(Arena *a, const Type *t, long long n, long long bytes) {
+    char *p = arena_get(a, sizeof(Thing) + (size_t)bytes + 16);
+    Thing *o = (Thing *)(void *)(p + (16 - (uintptr_t)p % 16) % 16);
+    *o = (Thing){.t = t, .count = 1, .owner = CONSTANT, .at = o + 1, .n = n, .room = bytes};
+    return o;
+}
+static void put_in(Run *r, const Type *t, const Cell *v, void *at) {
+    if (r && core_holds(t)) run_replace(r, t, v, at);
+    else run_put(t, v, at);
+}
+static void laid_out(Run *r, Arena *a, const Data *d, Cell *o) {
     const Type *t = d->type;
+    if (r && run_low(r)) run_too_deep(r, NULL, 0);
     if (is_text(t)) {
-        memcpy(o, (const Cell *)(const void *)core_words(a, d->text, (size_t)d->n) - 2, 2 * sizeof *o);
-        return;
-    }
-    if (t->kind == T_ARRAY) {
-        o[0].p = arena_get(a, ((size_t)run_filled(t->elem, d->n) + 1) * sizeof *o);
+        Thing *s = r ? run_new(r, t, d->n, d->n) : constant(a, t, d->n, d->n);
+        if (d->n) memcpy(s->at, d->text, (size_t)d->n);
+        o[0].p = s->at;
         o[1].i = d->n;
+    } else if (core_thing(t)) {
+        const bool list = t->kind == T_ARRAY;
+        long long bytes = 0;
+        for (int i = 0; i < t->nfield && !list; i++) bytes += run_cells(t->ftype[i]) * (long long)sizeof *o;
+        Thing *s = !r ? constant(a, t, list ? d->n : 1, list ? d->n * run_each(t->elem) : bytes) : list ? run_new_list(r, t, d->n) : run_new_struct(r, t);
+        if (!s) run_stop(r, "no room left for lists");
+        o->p = (Cell *)(void *)s;
+        char *at = s->at;
         for (long long i = 0; i < d->n; i++) {
-            Cell room[MOST_TIGHT], *one = run_tight(t->elem) ? room : (Cell *)(void *)run_nth(t->elem, o, i);
-            run_fixed(a, d->kid[i], one);
-            if (one == room) run_put(t->elem, one, run_nth(t->elem, o, i));
+            const Type *w = list ? t->elem : t->ftype[i];
+            Cell few[MOST_TIGHT], *one = run_cells(w) <= MOST_TIGHT ? few : arena_get(a, (size_t)run_cells(w) * sizeof *one);
+            laid_out(r, a, d->kid[i], one);
+            if (list) put_in(r, w, one, at);
+            else if (r) run_replace(r, w, one, (Cell *)(void *)at);
+            else memcpy(at, one, (size_t)run_cells(w) * sizeof *one);
+            at += list ? run_each(w) : run_cells(w) * (int)sizeof(Cell);
         }
-        return;
-    }
-    if (t->kind == T_CHOICE) {
+    } else if (t->kind == T_CHOICE) {
         o->i = d->which;
-        if (d->n) run_fixed(a, d->kid[0], o + 1);
-        return;
-    }
-    if (t->kind == T_STRUCT) {
+        if (d->n) laid_out(r, a, d->kid[0], o + 1);
+    } else if (t->kind == T_STRUCT)
         for (int i = 0; i < t->nfield; i++) {
-            run_fixed(a, d->kid[i], o);
+            laid_out(r, a, d->kid[i], o);
             o += run_cells(t->ftype[i]);
         }
-        return;
-    }
-    if (t->kind == T_BOOL) o->b = d->i;
+    else if (t->kind == T_BOOL) o->b = d->i;
     else if (t->kind == T_F64) o->d = d->f;
     else if (t->kind == T_F32) o->f = (float)d->f;
     else if (is_signed(t)) o->i = d->i;
     else o->u = d->u;
 }
+void run_fixed(Arena *a, const Data *d, Cell *o) { laid_out(NULL, a, d, o); }
+void run_made(Run *r, Arena *a, const Data *d, Cell *o) { laid_out(r, a, d, o); }
 char *run_letters(Arena *a, const Cell *c) {
     char *s = arena_get(a, (size_t)c[1].i + 1);
     if (c[1].i) memcpy(s, c[0].p, (size_t)c[1].i);
@@ -109,8 +147,8 @@ Data *run_kept(Arena *a, Type *t, const Cell *c) { /* and back */
         return d;
     }
     if (t->kind == T_ARRAY || t->kind == T_STRUCT) {
-        d->n = t->kind == T_ARRAY ? c[1].i : t->nfield;
-        const Cell *p = c;
+        d->n = t->kind == T_ARRAY ? run_thing(c)->n : t->nfield;
+        const Cell *p = t->mutable ? run_thing(c)->at : c;
         Cell room[MOST_TIGHT];
         d->kid = arena_get(a, ((size_t)d->n + 1) * sizeof *d->kid);
         for (long long i = 0; i < d->n; i++) {

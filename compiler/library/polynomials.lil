@@ -11,7 +11,7 @@ public degree(p: Polynomial[T]) -> Int:
 (a: Polynomial[T]) - (b: Polynomial[T]) = Polynomial(for k in 0..<max(length(a.terms), length(b.terms)): term(a, k) - term(b, k))
 -(a: Polynomial[T]) = Polynomial(-a.terms)
 (a: Polynomial[T]) * (b: Polynomial[T]) -> Polynomial[T]:
-    var out = fill(zero(a.terms[0]), length(a.terms) + length(b.terms) - 1)
+    out = fill(zero(a.terms[0]), length(a.terms) + length(b.terms) - 1)
     for i in eachindex(a.terms):
         for j in eachindex(b.terms): out[i + j] = out[i + j] + a.terms[i] * b.terms[j]
     Polynomial(out)
@@ -28,10 +28,10 @@ public type Division[T]:
 public divide(a: Polynomial[T], b: Polynomial[T]) -> Division[T]:
     d = degree(b)
     check(weight(b.terms[d]) > 0.0, "this divides by zero")
-    var rest = copy(a.terms)
+    rest = copy(a.terms)
     n = degree(a) - d
     if n < 0: return Division(Polynomial([zero(a.terms[0])]), a)
-    var quotient = fill(zero(a.terms[0]), n + 1)
+    quotient = fill(zero(a.terms[0]), n + 1)
     for back in 0..n:
         k = n - back
         q = rest[k + d] / b.terms[d]

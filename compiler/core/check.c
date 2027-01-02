@@ -3,7 +3,6 @@
 #include "ir.h"
 #include <string.h>
 
-/* from: the var whose lists a value shares, or -1. first: the value that began to share them. stale: that var has changed since. */
 typedef struct {
     Ly *ly;
     Function *f;
@@ -12,10 +11,6 @@ typedef struct {
     int loops;
     int gathers, outside; /* texts being built here, and how many there were around the loop */
     struct Open *open;
-    int *from, *first;
-    unsigned char *stale;
-    jmp_buf *ask;
-    int found;
 } C; /* ready: surely has a value here */
 typedef struct Open {
     struct Open *up;
@@ -30,44 +25,6 @@ static void name(C *c, const Instr *x, const Value *v) {
     if (v->id < 0 || v->id >= c->f->nvalue || c->known[v->id] != v)
         BAD(c, x, "Core error in %s: '%s' is used but never made", c->f->name, v->name);
 }
-_Noreturn static void shares(C *c, const Instr *x,
-                             int id) { /* asked by lower.c, this is a question; otherwise it is an error */
-    if (c->ask) {
-        c->found = id;
-        longjmp(*c->ask, 1);
-    }
-    BAD(c, x, "Core error in %s: '%s' shares a list with something that changes", c->f->name, c->known[id]->name);
-}
-static int lender(C *c, const Atom *a) {
-    return a->kind != A_VALUE || !core_holds(a->type) ? -1 : a->v->var ? a->v->id : c->from[a->v->id];
-}
-static void borrow(C *c, const Value *v, const Atom *a) {
-    c->from[v->id] = lender(c, a);
-    c->first[v->id] = a->kind == A_VALUE && !a->v->var ? c->first[a->v->id] : v->id;
-}
-static void changes(C *c, const Value *v) {
-    if (core_holds(v->type))
-        for (int i = 0; i < c->f->nvalue; i++)
-            if (c->from[i] == v->id) c->stale[i] = 1;
-}
-static void changes_in(C *c, const Block *b) {
-    for (int i = 0; b && i < b->n; i++) {
-        const Instr *x = b->at[i];
-        if (x->kind == I_SET) changes(c, x->out);
-        if (core_in_place(x)) changes(c, core_root(x));
-        if ((x->kind == I_LET || x->kind == I_CALL) && x->op == O_CALL)
-            for (int k = 0; k < x->callee->nparam; k++)
-                if (x->callee->param[k].v->var) changes(c, x->arg[k].v);
-        changes_in(c, x->yes);
-        changes_in(c, x->no);
-        for (int k = 0; k < x->narm; k++) changes_in(c, x->arm[k]);
-    }
-}
-/* A list put into something bigger must be nobody's to change. */
-static void given_away(C *c, const Instr *x) {
-    for (int i = 0; i < x->narg; i++)
-        if (lender(c, &x->arg[i]) >= 0) shares(c, x, x->arg[i].v->var ? x->arg[i].v->id : c->first[x->arg[i].v->id]);
-}
 static const Type *use(C *c, const Instr *x, int i) {
     if (i >= x->narg) BAD(c, x, "Core error in %s: an operation is missing a value", c->f->name);
     const Atom *a = &x->arg[i];
@@ -75,7 +32,6 @@ static const Type *use(C *c, const Instr *x, int i) {
     if (a->kind == A_VALUE) {
         name(c, x, a->v);
         if (!c->ready[a->v->id]) BAD(c, x, "Core error in %s: '%s' may not have a value yet", c->f->name, a->v->name);
-        if (c->stale[a->v->id]) shares(c, x, c->first[a->v->id]);
         if (a->type != a->v->type)
             BAD(c, x, "Core error in %s: '%s' is used with the wrong type", c->f->name, a->v->name);
     } else {
@@ -101,7 +57,7 @@ static void index_of(C *c, const Instr *x, int i) {
     if (t->kind != T_I32 && t->kind != T_I64) BAD(c, x, "Core error in %s: an index must be i32 or i64", c->f->name);
 }
 
-/* The type of a place inside a var, such as w.bodies[i].at. Its steps must exist, and every index must be a usable one. */
+/* The type of a place inside a value that can change, such as w.bodies[i].at. Its steps must exist, and every index must be a usable one. */
 static const Type *steps(C *c, const Instr *x, const Type *t, const int *path, int n, bool fields) {
     for (int i = 0; i < n; i++) {
         int k = path[i];
@@ -119,7 +75,8 @@ static const Type *steps(C *c, const Instr *x, const Type *t, const int *path, i
 }
 static const Type *place(C *c, const Instr *x, const Value *v, const int *path, int n) {
     name(c, x, v);
-    if (!v->var) BAD(c, x, "Core error in %s: '%s' cannot change", c->f->name, v->name);
+    if (!v->var && (c->f->proven || !core_shared_way(v->type, path, n)))
+        BAD(c, x, "Core error in %s: '%s' cannot change", c->f->name, v->name);
     if (!c->ready[v->id]) BAD(c, x, "Core error in %s: '%s' may not have a value yet", c->f->name, v->name);
     return steps(c, x, v->type, path, n, false);
 }
@@ -140,11 +97,11 @@ static const Type *operation(C *c, const Instr *x) {
     case O_COPY:
         count(c, x, 1);
         t = use(c, x, 0);
-        if (t->kind == T_ARRAY) BAD(c, x, "Core error in %s: an array cannot be shared", c->f->name);
+        if (t->kind == T_ARRAY && c->f->proven) BAD(c, x, "Core error in %s: an array cannot be shared", c->f->name);
         return t;
     case O_DATA:
         count(c, x, 0);
-        if (t->kind != T_ARRAY || !x->data || x->data->type != t || c->f->proven || !x->out || x->out->var) break;
+        if (t->kind != T_ARRAY || !x->data || x->data->type != t || c->f->proven || !x->out) break;
         return t;
     case O_MADE_UP:
         count(c, x, 0);
@@ -276,19 +233,16 @@ static const Type *operation(C *c, const Instr *x) {
         if (t->kind != T_STRUCT) break;
         count(c, x, t->nfield);
         for (int i = 0; i < x->narg; i++) expect(c, x, i, t->ftype[i]);
-        given_away(c, x);
         return t;
     case O_LIST:
-        if (t->kind != T_ARRAY || !x->narg) break;
+        if (t->kind != T_ARRAY || (!x->narg && c->f->proven)) break;
         for (int i = 0; i < x->narg; i++) expect(c, x, i, t->elem);
-        given_away(c, x);
         return t;
     case O_FILL:
         count(c, x, 2);
         if (t->kind != T_ARRAY || (c->f->proven && !in_frame(x, c->f))) break;
         expect(c, x, 0, ly_int);
         expect(c, x, 1, t->elem);
-        given_away(c, x);
         return t;
     case O_WRITTEN:
         count(c, x, 0);
@@ -349,10 +303,6 @@ static const Type *operation(C *c, const Instr *x) {
     case O_HOST:
         for (int i = 0; i < x->narg; i++) expect(c, x, i, ly_text);
         return x->out->type;
-    case O_ROOM:
-        count(c, x, 0);
-        if (t->kind != T_ARRAY || c->f->proven || !x->out || !x->out->var || !x->out->grows) break;
-        return t;
     case O_EITHER: {
         if (c->f->proven)
             BAD(c, x, "%s is proven; values that can be one thing or another are not supported there yet", c->f->name);
@@ -362,8 +312,7 @@ static const Type *operation(C *c, const Instr *x) {
         else {
             count(c, x, 1);
             expect(c, x, 0, w);
-            given_away(c, x);
-        }
+            }
         return t;
     }
     case O_CALL: {
@@ -374,7 +323,7 @@ static const Type *operation(C *c, const Instr *x) {
             BAD(c, x, "%s is proven, so it cannot call %s, which is not", c->f->name, g->name);
         for (int i = 0; i < g->nparam; i++) {
             const Value *p = g->param[i].v;
-            if (!p->var) {
+            if (!p->lent && !(p->var && c->f->proven)) { /* a list is shared, so whoever gets it can change it */
                 expect(c, x, i, p->type);
                 continue;
             }
@@ -382,18 +331,13 @@ static const Type *operation(C *c, const Instr *x) {
                 BAD(c, x, "Core error in %s: %s changes '%s', which is not a var", c->f->name, g->name, p->name);
             const Value *v = x->arg[i].v;
             int n = x->in ? x->in[i].npath : 0;
-            if (place(c, x, v, n ? x->in[i].path : NULL, n) != p->type || (!n && p->grows && !v->grows))
+            if (place(c, x, v, n ? x->in[i].path : NULL, n) != p->type)
                 BAD(c, x, "Core error in %s: '%s' does not fit '%s' of %s", c->f->name, v->name, p->name, g->name);
             for (int j = 0; j < g->nparam; j++)
-                if (j != i && x->arg[j].kind == A_VALUE) {
-                    if (x->arg[j].v == v && !(x->in && g->param[j].v->var &&
-                                              ways_part(x->in[i].path, x->in[i].npath, x->in[j].path, x->in[j].npath)))
-                        BAD(c, x, "'%s' is handed to %s twice while it can be changed", v->name, g->name);
-                    if (!g->param[j].v->var && lender(c, &x->arg[j]) == v->id) shares(c, x, c->first[x->arg[j].v->id]);
-                }
+                if (j != i && x->arg[j].kind == A_VALUE && x->arg[j].v == v && (g->param[j].v->lent || c->f->proven) &&
+                    !(x->in && g->param[j].v->var && ways_part(x->in[i].path, x->in[i].npath, x->in[j].path, x->in[j].npath)))
+                    BAD(c, x, "'%s' is handed to %s twice while it can be changed", v->name, g->name);
         }
-        for (int i = 0; i < g->nparam; i++)
-            if (g->param[i].v->var) changes(c, x->arg[i].v);
         return g->ret;
     }
     default: break;
@@ -427,16 +371,11 @@ static bool block(C *c, const Block *b) {
             if (t != x->out->type || t->kind == T_NOTHING)
                 BAD(c, x, "Core error in %s: '%s' is %s, but its value is %s", c->f->name, x->out->name,
                     x->out->type->name, t->name);
-            if (x->out->grows != (x->op == O_ROOM))
-                BAD(c, x, "Core error in %s: only a list made with room can grow", c->f->name);
             if (c->f->proven && t->kind != T_ARRAY && core_holds(t))
                 BAD(c, x, "%s is proven; types that hold lists are not supported there yet", c->f->name);
-            if (t->kind == T_ARRAY && x->out->var && !x->out->grows &&
-                (x->op == O_GET || x->op == O_LOAD || core_holds(t->elem)))
+            if (c->f->proven && t->kind == T_ARRAY && x->out->var && (x->op == O_GET || x->op == O_LOAD || core_holds(t->elem)))
                 BAD(c, x, "Core error in %s: '%s' cannot be changed in place", c->f->name, x->out->name);
             c->known[x->out->id] = x->out;
-            if ((x->op == O_COPY || x->op == O_GET || x->op == O_LOAD) && core_holds(t) && !x->out->var)
-                borrow(c, x->out, &x->arg[0]);
             c->ready[x->out->id] = x->op != O_LATER;
             break;
         }
@@ -447,10 +386,9 @@ static bool block(C *c, const Block *b) {
         case I_SET:
             name(c, x, x->out);
             if (!x->out->var) BAD(c, x, "Core error in %s: '%s' cannot change", c->f->name, x->out->name);
-            if (x->out->type->kind == T_ARRAY && !x->out->grows)
-                BAD(c, x, "Core error in %s: only a list made with room can be replaced", c->f->name);
+            if (x->out->type->kind == T_ARRAY && c->f->proven)
+                BAD(c, x, "Core error in %s: a list in proven code stays the same one", c->f->name);
             expect(c, x, 0, x->out->type);
-            changes(c, x->out);
             c->ready[x->out->id] = 1;
             break;
         case I_SETFIELD: {
@@ -458,7 +396,6 @@ static bool block(C *c, const Block *b) {
             if (x->npath < 1 || x->path[x->npath - 1] < 0)
                 BAD(c, x, "Core error in %s: this names no field", c->f->name);
             expect(c, x, 0, t);
-            changes(c, x->out);
             break;
         }
         case I_STORE: {
@@ -468,17 +405,14 @@ static bool block(C *c, const Block *b) {
             if (t->kind != T_ARRAY) BAD(c, x, "Core error in %s: store needs an array", c->f->name);
             index_of(c, x, 1);
             expect(c, x, 2, t->elem);
-            if (x->npath || core_holds(t->elem)) changes(c, x->arg[0].v);
             break;
         }
         case I_ADD: {
             if (x->narg < 2 || x->arg[0].kind != A_VALUE) BAD(c, x, "Core error in %s: add needs a list", c->f->name);
             const Value *v = x->arg[0].v;
             const Type *t = place(c, x, v, x->path, x->npath);
-            if (t->kind != T_ARRAY || (!x->npath && !v->grows))
-                BAD(c, x, "Core error in %s: only a list made with room can grow", c->f->name);
+            if (!is_list(t) || c->f->proven) BAD(c, x, "Core error in %s: only a list can grow", c->f->name);
             expect(c, x, 1, t->elem);
-            changes(c, v);
             break;
         }
         case I_SHORTEN: {
@@ -486,10 +420,8 @@ static bool block(C *c, const Block *b) {
                 BAD(c, x, "Core error in %s: shorten needs a list", c->f->name);
             const Value *v = x->arg[0].v;
             const Type *t = place(c, x, v, x->path, x->npath);
-            if (t->kind != T_ARRAY || (!x->npath && !v->grows))
-                BAD(c, x, "Core error in %s: only a list made with room can get shorter", c->f->name);
+            if (!is_list(t) || c->f->proven) BAD(c, x, "Core error in %s: only a list can get shorter", c->f->name);
             expect(c, x, 1, ly_int);
-            changes(c, v);
             break;
         }
         case I_WRITE: {
@@ -531,7 +463,6 @@ static bool block(C *c, const Block *b) {
         case I_LOOP: {
             unsigned char *start = arena_get(c->ly->arena, n);
             memcpy(start, c->ready, n);
-            changes_in(c, x->yes);
             c->loops++;
             int around = c->outside;
             c->outside = c->gathers;
@@ -587,7 +518,6 @@ static bool block(C *c, const Block *b) {
                 if (v) {
                     c->known[v->id] = v;
                     c->ready[v->id] = 1;
-                    borrow(c, v, x->arg);
                 }
                 if (block(c, a)) meet(end, c->ready, &any, n);
             }
@@ -615,7 +545,7 @@ static bool block(C *c, const Block *b) {
     if (b->n) finished(c, b->at[b->n - 1], before);
     return true;
 }
-static int look(Ly *ly, Function *f, bool asking) {
+void core_check(Ly *ly, Function *f) {
     Arena *mine = arena_new(), *keep = ly->arena;
     jmp_buf outer;
     memcpy(&outer, &ly->escape, sizeof outer);
@@ -626,20 +556,15 @@ static int look(Ly *ly, Function *f, bool asking) {
         longjmp(ly->escape, 1);
     }
     ly->arena = mine;
-    volatile int found = -1;
-    jmp_buf ask;
     static PER_THREAD C c;
     c = (C){.ly = ly,
             .f = f,
-            .from = arena_get(mine, ((size_t)f->nvalue + 1) * sizeof(int)),
-            .first = arena_get(mine, ((size_t)f->nvalue + 1) * sizeof(int)),
-            .stale = arena_get(mine, (size_t)f->nvalue + 1),
             .known = arena_get(mine, ((size_t)f->nvalue + 1) * sizeof(Value *)),
             .ready = arena_get(mine, (size_t)f->nvalue + 1)};
     for (int i = 0; i < f->nparam; i++) {
         Param *p = &f->param[i];
-        if (p->v->lent != (p->v->var && (p->v->type->kind != T_ARRAY || p->v->grows)) ||
-            (p->v->var && p->v->type->kind == T_ARRAY && core_holds(p->v->type->elem) && !p->v->grows))
+        if (p->v->lent != (p->v->var && !(p->v->type->kind == T_ARRAY && (f->proven || f->library))) ||
+            (f->proven && p->v->var && core_holds(p->v->type->elem)))
             ly_fail(ly, f->line, 0, "Core error in %s: '%s' is handed over in the wrong way", f->name, p->v->name);
         c.known[p->v->id] = p->v;
         c.ready[p->v->id] = 1;
@@ -648,21 +573,9 @@ static int look(Ly *ly, Function *f, bool asking) {
             c.ready[p->size->id] = 1;
         }
     }
-    for (int i = 0; i < f->nvalue; i++) c.from[i] = -1;
-    if (asking) {
-        c.ask = &ask;
-        if (setjmp(ask)) {
-            found = c.found;
-            goto done;
-        }
-    }
     if (block(&c, f->body) && f->ret->kind != T_NOTHING)
         ly_fail(ly, f->line, 0, "%s does not give a result on every path", f->name);
-done:
     ly->arena = keep;
     arena_free(mine);
     memcpy(&ly->escape, &outer, sizeof outer);
-    return found;
 }
-void core_check(Ly *ly, Function *f) { look(ly, f, false); }
-int core_stale(Ly *ly, Function *f) { return look(ly, f, true); }

@@ -178,7 +178,6 @@ static Function *script_of(G *g, L *l, const Node *program) {
         for (int i = 0; i < m->nnamed; i++) x->arg[i] = m->named[i].at;
     }
     if (!l->dead) emit(l, program, I_RETURN);
-    unshare(l);
     ly->arena = g->keep;
     finish(g, f);
     return f;

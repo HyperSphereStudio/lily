@@ -186,11 +186,10 @@ static void operation(Buf *b, const Instr *x) {
         break;
     case O_LOAD:
     case O_SIZE:
-    case O_ROOM:
     case O_CLONE:
     case O_TO_BYTES:
     case O_FROM_BYTES:
-        buf_fmt(b, "%s(", op_name[x->op]);
+        buf_fmt(b, "%s(", x->op == O_CLONE && x->slot ? "frozen" : op_name[x->op]);
         atoms(b, x, 0);
         buf_fmt(b, ")");
         break;
@@ -396,12 +395,13 @@ void core_print(Buf *b, const Function *f) {
     buf_fmt(b, ":\n");
     block(b, f->body, 1);
 }
-/* Every value is made of cells. A number is one, a list is two (where it is, how long), a type is its fields in a row, and a choice is
-   which one it is and then room for the largest. A type without fields takes one too, so that a list of them has a size. */
+/* Every value is made of cells. A number is one, a Text is two (where it is, how long), a type is its fields in a row, and a choice is
+   which one it is and then room for the largest. What is shared, a list or a `mutable type`, is one: where it is. A type without fields takes one too, so that a list of them has a size. */
 int core_cells(const Type *t) {
     if (t->cells) return t->cells;
     long long n = 0;
-    if (t->kind == T_ARRAY) n = 2;
+    if (t->kind == T_ARRAY) n = t->words ? 2 : 1;
+    else if (t->mutable) n = 1;
     else if (t->kind == T_CHOICE) {
         for (int i = 0; i < t->nfield; i++) {
             int k = t->ftype[i]->kind == T_NOTHING ? 0 : core_cells(t->ftype[i]);
@@ -416,12 +416,53 @@ int core_cells(const Type *t) {
     return (int)n;
 }
 bool core_holds(const Type *t) {
-    if (t->kind == T_ARRAY) return true;
+    if (t->kind == T_ARRAY || t->mutable) return true;
     if (t->kind != T_STRUCT && t->kind != T_CHOICE) return false;
     if (t->holds) return t->holds == 2;
     bool yes = false;
     for (int i = 0; i < t->nfield; i++) yes |= core_holds(t->ftype[i]);
     if (t->nfield >= 0) ((Type *)t)->holds = yes ? 2 : 1;
+    return yes;
+}
+bool core_shared_way(const Type *t, const int *path, int n) {
+    bool boxed = false; /* a field that is kept as a list of one is still a part of the value */
+    for (int i = 0; i < n; i++) {
+        if (path[i] < 0) {
+            if (!boxed) return true;
+            boxed = false;
+            t = t->elem;
+        } else {
+            if (t->mutable) return true;
+            boxed = t->boxed && t->boxed[path[i]];
+            t = t->ftype[path[i]];
+        }
+    }
+    return t->kind == T_ARRAY && !boxed && !t->words;
+}
+/* Is there a way from this type back to itself? It has to go through something that can change, or nobody could ever close the circle. */
+enum { MOST_TYPES_ON_A_WAY = 400 };
+typedef struct { const Type *to, *seen[MOST_TYPES_ON_A_WAY]; bool by[MOST_TYPES_ON_A_WAY]; int n; } Ring;
+static bool way_back(Ring *g, const Type *t, bool changes, bool start) {
+    if (t->kind != T_ARRAY && t->kind != T_STRUCT && t->kind != T_CHOICE) return false;
+    if (t->arrow) return true; /* more functions may still be put into it */
+    if (!start && t == g->to) return changes;
+    for (int i = 0; i < g->n; i++)
+        if (g->seen[i] == t && g->by[i] == changes) return false;
+    if (g->n == MOST_TYPES_ON_A_WAY) return true;
+    g->seen[g->n] = t;
+    g->by[g->n++] = changes;
+    if (t->kind == T_ARRAY) return !t->words && way_back(g, t->elem, changes, false);
+    for (int i = 0; i < t->nfield; i++) {
+        const Type *w = t->ftype[i];
+        if (way_back(g, w, changes || w->mutable || (is_list(w) && !(t->boxed && t->boxed[i])), false)) return true;
+    }
+    return false;
+}
+bool core_rings(const Type *t) {
+    if (t->rings) return t->rings == 2;
+    Ring g = {.to = t};
+    const bool yes = way_back(&g, t, false, true);
+    ((Type *)t)->rings = yes ? 2 : 1;
     return yes;
 }
 bool core_makes_lists(const Block *b) {
@@ -456,6 +497,7 @@ void core_trap(Buf *b, const char *file, const Instr *x, bool zero) {
         buf_fmt(b, "'%s' is not a whole number that fits in %s; use floor or round first", x->text, type_said(x->type));
     else if (x->kind == I_SHORTEN) buf_fmt(b, "'%s' is not possible, because the list is shorter than that", x->text);
     else if (x->op == O_LOAD && x->slot) buf_fmt(b, "there is nothing at '%s'", x->text);
+    else if (x->kind == I_ADD) buf_fmt(b, "no room left for lists");
     else if (core_in_place(x) || x->op == O_LOAD || x->op == O_CALL)
         buf_fmt(b, "there is nothing at '%s', because it is outside the list", x->text);
     else if (zero) buf_fmt(b, "'%s' divides by zero", x->text);

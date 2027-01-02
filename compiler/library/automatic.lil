@@ -71,7 +71,7 @@ public jacobian(f, at: Array[Real]) -> Grid[Real]:
     n = length(at)
     check(n > 0, "a jacobian needs at least one value")
     m = length(f(lifted(at, 0)))
-    var out = fill(0.0, m * n)
+    out = fill(0.0, m * n)
     for j in 0..<n:
         ys = f(lifted(at, j))
         for i in 0..<m: out[i + j * m] = ys[i].slope

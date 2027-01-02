@@ -1,7 +1,7 @@
 /* ys = parallel for x in xs: work(x). Every pass is a call of one function, which only computes: lower/parallel.c has made sure of it.
 
-   Each thread is a run of its own, with its own list stack. What the passes read lies still while they run, and each writes only to its
-   own place in the result. The first passes are done here, because starting threads takes longer than many small loops do. If some
+   Each thread is a run of its own, with its own list stack and its own things. What the passes read lies still while they run: it belongs to
+   another run, so nobody here counts or changes it. Each pass writes only to its own place in the result, and at the end those things move over. The first passes are done here, because starting threads takes longer than many small loops do. If some
    stop with a mistake, the one with the smallest number is told, so a program says the same on every computer. */
 #include "inside.h"
 #include <stdlib.h>
@@ -27,6 +27,7 @@ static void ready_type(const Type *t, int deep) {
     if (t->kind == T_ARRAY) ready_type(t->elem, deep + 1);
     if (t->kind == T_STRUCT || t->kind == T_CHOICE)
         for (int i = 0; i < t->nfield; i++) ready_type(t->ftype[i], deep + 1);
+    if (core_holds(t)) core_rings(t);
 }
 static void ready(Run *r, Function *f);
 static void ready_in(Run *r, const Block *b) {
@@ -89,7 +90,7 @@ static void work(Worker *me, long long enough) { /* enough: go back after so man
         run_place(&d->p, &v[i]);
         d->call.arg[i] = (Atom){.kind = A_VALUE, .type = v[i].type, .v = &v[i]};
     }
-    d->f = (Frame){.r = q, .p = &d->p, .c = arena_get(a, ((size_t)d->p.size + 1) * sizeof(Cell)), .f = w->from->f, .mark = q->top};
+    d->f = (Frame){.r = q, .p = &d->p, .c = arena_get(a, ((size_t)d->p.size + 1) * sizeof(Cell)), .f = w->from->f, .mark = run_mark(q)};
     for (int i = 1; i < n; i++) {
         Cell few;
         memcpy(d->f.c + d->p.at[i], run_value(w->from, &w->x->arg[i + 1], &few), (size_t)run_cells(v[i].type) * sizeof few);
@@ -105,12 +106,13 @@ static void work(Worker *me, long long enough) { /* enough: go back after so man
             d->end = d->at + w->step < w->n ? d->at + w->step : w->n;
             if (d->at >= w->n || d->at > __atomic_load_n(&w->wrong, __ATOMIC_RELAXED)) break;
             for (; d->at < d->end; d->at++) {
-                Cell *const mark = q->top;
+                const Mark mark = run_mark(q);
                 d->f.c[d->p.at[0]].u = (uint64_t)w->first + (uint64_t)d->at;
                 run_invoke(q, w->g, &d->call, &d->f, d->given);
-                run_own(w->each, d->given);
-                run_put(w->each, d->given, run_nth(w->each, &(Cell){.p = w->out}, d->at));
-                q->top = mark;
+                run_own(q, w->each, d->given);
+                run_put(w->each, d->given, (char *)w->out + d->at * run_each(w->each));
+                q->top = mark.top;
+                run_pool_down(q, mark.pool);
             }
             if (enough && sys_clock() - began > enough) break;
         }
@@ -126,10 +128,6 @@ static void thread(void *me) {
     work(me, 0);
     run_thread_over();
 }
-static void drop_all(const Type *t, Cell *list) {
-    if (core_holds(t))
-        for (long long i = 0; i < list[1].i; i++) run_drop(t, (Cell *)(void *)run_nth(t, list, i));
-}
 void run_together(Frame *f, const Instr *x, Cell *o) {
     Run *const r = f->r;
     Cell ta, tb;
@@ -138,15 +136,12 @@ void run_together(Frame *f, const Instr *x, Cell *o) {
     uint64_t many = any ? b->u - a->u : 0; /* right for every two numbers, also where the difference is no i64 */
     if (any && x->slot && !++many) many = UINT64_MAX;
     const Type *const t = x->type->elem;
-    Cell list[2] = {{.p = many > INT64_MAX / 16 ? NULL : run_take_list(r, t, (long long)many)}, {.i = (long long)many}};
-    if (!list[0].p) run_trap(r, f->f, x, false);
-    const long long n = list[1].i;
-    if (!n) {
-        memcpy(o, list, sizeof list);
-        return;
-    }
-    if (core_holds(t)) memset(list[0].p, 0, (size_t)n * (size_t)run_each(t)); /* so that what is not there yet can be let go */
-    Work w = {.from = f, .x = x, .g = x->callee, .each = t, .out = list[0].p, .first = a->i, .n = n, .step = 1, .wrong = INT64_MAX,
+    Thing *const list = many > INT64_MAX / 16 ? NULL : run_new_list(r, x->type, (long long)many); /* what is not there yet is 0 */
+    if (!list) run_trap(r, f->f, x, false);
+    const long long n = list->n;
+    o->p = (Cell *)(void *)list;
+    if (!n) return;
+    Work w = {.from = f, .x = x, .g = x->callee, .each = t, .out = list->at, .first = a->i, .n = n, .step = 1, .wrong = INT64_MAX,
               .room = run_left(r), .steps = r->steps, .metered = run_meter != NULL};
     const bool here = r->steps || r->worker; /* counted steps, and a loop inside a pass, stay on this thread */
     Worker few[1] = {{.w = &w, .wrong = INT64_MAX, .steps = r->steps}}, *all = few;
@@ -175,29 +170,11 @@ void run_together(Frame *f, const Instr *x, Cell *o) {
         buf_free(&all[i].said);
     }
     if (all != few) free(all);
+    for (long long i = 0, k = run_cells(t); core_holds(t) && i < n; i++) run_arrive(r, t, (Cell *)list->at + i * k);
+    for (long long i = 0, k = run_cells(t); core_holds(t) && i < n; i++) run_settle(r, t, (Cell *)list->at + i * k);
     if (w.wrong != INT64_MAX) {
-        drop_all(t, list);
         const char *say = arena_text(run_borrow(r), why.data ? why.data : "", why.len);
         buf_free(&why);
         run_stop(r, "%s", say);
     }
-    if (core_holds(t)) { /* from memory of their own to the list stack, like everything that a function gives */
-        long long k = 0;
-        for (long long i = 0; i < n; i++) k += run_lists_size(t, (Cell *)(void *)run_nth(t, list, i));
-        Cell *to = run_take(r, k);
-        if (!to) {
-            drop_all(t, list);
-            run_trap(r, f->f, x, false);
-        }
-        Cell room[32], *was = run_cells(t) <= 32 ? room : malloc((size_t)run_each(t));
-        for (long long i = 0; i < n && was; i++) {
-            Cell *c = (Cell *)(void *)run_nth(t, list, i);
-            memcpy(was, c, (size_t)run_each(t));
-            run_lists_move(t, c, &to);
-            run_drop(t, was);
-        }
-        if (was != room) free(was);
-        if (!was) run_trap(r, f->f, x, false);
-    }
-    memcpy(o, list, sizeof list);
 }

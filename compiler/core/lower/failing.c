@@ -51,7 +51,7 @@ static Slot *slot_for(L *l, struct Region *r, const Node *at, int kind, Type *t)
     s->kind = kind;
     s->type = t;
     s->at = at;
-    if (t && t != NOTHING) s->v = holder(l, t);
+    if (t && t != NOTHING) s->v = temp(l, t, true);
     if (!r->last) r->last = &r->slot;
     *r->last = s;
     r->last = &s->next;

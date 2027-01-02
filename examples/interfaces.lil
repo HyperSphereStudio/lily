@@ -39,7 +39,7 @@ type Ring:
     xs: Array[Int]
 extend at(r: Ring, i: Int) = r.xs[i % length(r.xs)]
 extend items(r: Ring) = r.xs
-extend put(r: var Ring, i: Int, x: Int): r.xs[i % length(r.xs)] = x
-var r = Ring([1, 2, 3])
+extend put(r: Ring, i: Int, x: Int): r.xs[i % length(r.xs)] = x
+r = Ring([1, 2, 3])
 r[4] = 9
 print(r[4], r[last], r, sum(r))

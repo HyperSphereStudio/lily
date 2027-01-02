@@ -35,9 +35,9 @@ public type NoDefinition:
 
 # ---- reading. Each thing stands on one line, as in the files of the library
 public definitions(name: Text, source: Text) -> Definitions or NoDefinition:
-    var constants: Array[Constant] = []
-    var structures: Array[Structure] = []
-    var functions: Array[Function] = []
+    constants: Array[Constant] = []
+    structures: Array[Structure] = []
+    functions: Array[Function] = []
     var library = ""                            # the list that the lines belong to
     var struct = ""                             # or the struct
     var fields: Array[Slot] = []
@@ -81,7 +81,7 @@ kind(t: Text, line: Int) -> Kind or NoDefinition:
 function(library: Text, said: Text, line: Int) -> Function or NoDefinition:
     if not contains(said, "("): return NoDefinition(line, "'{said}' is no function")
     gives = if contains(said, ") -> "): try kind(behind(said, ") -> "), line) else: Nothing
-    var takes: Array[Slot] = []
+    takes: Array[Slot] = []
     var fixed = -1
     for p in split(before(behind(said, "("), ")"), ", "):
         if trim(p) == "...": fixed = length(takes)
@@ -121,7 +121,7 @@ opening(to: C, d: Definitions) = "{made(d, "//")}#pragma once\n#include <stddef.
 constant(to: C, c: Constant) = "#ifndef {c.name}\n#define {c.name} {if startswith(c.value, "-"): "({c.value})" else: c.value}{if large(c): "u" else: ""}\n#endif\n"
 structure(to: C, s: Structure) = "typedef struct {s.name} \{\n{join(for f in s.fields: "    {incname(f.name, f.kind)};\n", "")}\} {s.name};\n"
 function(to: C, f: Function) -> Text:
-    var takes = for s in f.takes[0..<f.fixed]: incname(s.name, s.kind)
+    takes = for s in f.takes[0..<f.fixed]: incname(s.name, s.kind)
     if f.fixed < length(f.takes): add(takes, "...")
     "{incname(f.name, f.gives)}({if length(takes) == 0: "void" else: join(takes, ", ")});\n"
 closing(to: C, d: Definitions) = ""

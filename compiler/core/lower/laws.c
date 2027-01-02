@@ -62,6 +62,7 @@ static Atom sample(L *l, const Node *at, Value *seed, Type *t, int deep) {
     if (is_text(t)) {
         static const char *const some[] = {"a", "b", "ab", " ", "\\n", "é"};
         Atom r = later(l, at, t), k = draw(l, at, seed, 7);
+        set(l, at, r.v, text_atom(l, at, ""));
         for (int i = 0; i < 6; i++) {
             Block *o = l->out;
             when(l, at, op2(l, at, O_EQ, INT, FLAG, k, coerce(l, at, whole(l, i), INT)));
@@ -410,7 +411,6 @@ static void write_tests(G *g, const Node *program) {
         act(l, program, I_CHECK, "one of your laws has an exception; the values that show it are above", 1, good);
     }
     emit(l, program, I_RETURN);
-    unshare(l);
     ly->arena = g->keep;
     finish(g, f);
     for (int q = 0; q < g->nq; q++)

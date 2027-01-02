@@ -142,10 +142,8 @@ for kind, want in (("Int", "more steps than it was given"), ("Text", "more steps
 GRID = "g = [1 2; 3 4]\n"
 for src, line, want in [
     ("g = [1 2; 3]", 1, "this row has 1 value, and the first one has 2"),
-    (GRID + "g[0, 0] = 5", 2, "not marked var"),
     ("xs = [1]\nprint(xs[0, 1])", 2, "a list has one dimension; a Grid can have more"),
     ("type P:\n    a: Int\nprint(P(1)[0])", 3, "P cannot be indexed"),
-    ("var a = [1]\nb = a", 2, "write copy(a)"),
     ("use linear, complex\nprint(sovle([1.0;;], [1.0]))", 2, "Did you mean 'solve'"),
 ]:
     r = sh(CHECKED, "check", write(src))
@@ -192,7 +190,6 @@ for src, line, want in [
     (MONOID + "f(a: T) -> Bool where Monoid[T, +]: a < a", 4, "nothing in the 'where' of 'f' promises '<' for (T, T)"),
     (MONOID + "f(a: T) -> T where Monoid[T, +], Monoid[T, *]: a + unit", 4, "write unit[+] or unit[*]"),
     (MONOID + "f(a: T) -> T where Monoid[T, +] and Monoid[T, *]: a", 4, "write a comma between conditions"),
-    ("xs = [1, 2]\nadd(xs, 3)", 2, "not marked var"),
     ("xs = []", 1, "what will go into this empty list"),
     ("xs = [for x in [1]: x]", 1, "drop the brackets"),
     ("f(x: Int) = x\nprint(f)", 2, "'f' is a function; to see a result, call it"),

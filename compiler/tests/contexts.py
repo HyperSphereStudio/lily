@@ -43,7 +43,7 @@ runs(
 type Found = Near or Far(by: Int)
 f(k: Int) -> Found = if k > 2: Far(k) else: Near
 each(x: T) = in context gpu: x
-var spots = [Spot(1, 0.5)]
+spots = [Spot(1, 0.5)]
 add(spots, in context gpu: Spot(spots[0].x + 1, 0.25))
 print(spots, each("héllo"), each([1, 4]), each((1, true)), each(f(3)), each(f(1)), each(dict(["a"], [7])))
 print(for i in 1..3: in context msp430: i * i)
@@ -362,7 +362,7 @@ for i in 0..<9:
     xs = fill(i8(i), 200)
     all += Int(xs[0]) + length(if k > i: fill(1, 300) else: fill(1, 301))
 ys = for i in 0..<20: i * i
-var zs = fill(0, 150)
+zs = fill(0, 150)
 zs[3] = ys[4]
 print(all, sum(zs))"""),
     "2742 16\n",

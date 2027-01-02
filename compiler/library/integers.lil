@@ -56,8 +56,8 @@ public isprime(n: Int) -> Bool:
     true
 # all primes up to and including n
 public primes(n: Int) -> Array[Int]:
-    var crossed = fill(false, max(n + 1, 2))
-    var found: Array[Int] = []
+    crossed = fill(false, max(n + 1, 2))
+    found: Array[Int] = []
     for i in 2..n:
         if crossed[i]: continue
         add(found, i)
@@ -71,7 +71,7 @@ public primes(n: Int) -> Array[Int]:
 public factor(n: Int) -> Array[Int]:
     check(n >= 1, "only positive numbers have prime factors")
     var left = n
-    var found: Array[Int] = []
+    found: Array[Int] = []
     var p = 2
     while p <= div(left, p):
         while left % p == 0:
@@ -82,7 +82,7 @@ public factor(n: Int) -> Array[Int]:
     if left > 1: add(found, left)
     found
 public divisors(n: Int) -> Array[Int]:
-    var found: Array[Int] = [1]
+    found: Array[Int] = [1]
     var lastprime = 0
     var start = 0
     for p in factor(n):
@@ -95,7 +95,7 @@ public divisors(n: Int) -> Array[Int]:
 public digits(n: Int, base: Int) -> Array[Int]:
     check(base >= 2 and n >= 0, "digits needs n of at least 0 and a base of at least 2")
     var left = n
-    var found = [n % base]
+    found = [n % base]
     left = div(left, base)
     while left > 0:
         add(found, left % base)

@@ -1,30 +1,30 @@
 use collections
-var q = queue([1, 2])
+q = queue([1, 2])
 add(q, 3)
-print(take(var q))
-print(take(var q))
+print(take(q))
+print(take(q))
 print(q, length(q), next(q))
-var h: Heap[(Int, Text)] = Heap()
+h: Heap[(Int, Text)] = Heap()
 add(h, (3, "c"))
 add(h, (1, "a"))
 add(h, (2, "b"))
 print(h, next(h))
 while length(h) > 0:
-    (n, name) = take(var h)
+    (n, name) = take(h)
     print(n, name)
-var big = heap((a, b) => a > b, [3, 9, 4])
+big = heap((a, b) => a > b, [3, 9, 4])
 add(big, 7)
 print(big)
-print(take(var big))
+print(take(big))
 for x in big: print(x)
 print(queue([1]) == queue([1]), heap([2, 1]) == heap([1, 2]))
 # shortest way through a graph, with dictionaries and a heap
 roads = dict([("A", [("B", 7), ("C", 3)]), ("B", [("D", 2)]), ("C", [("B", 1), ("D", 8)]), ("D", [])])
 shortest(roads: Dict[T, Array[(T, Int)]], from: T) -> Dict[T, Int]:
-    var far: Dict[T, Int] = Dict()
-    var waiting = heap((a, b) => a.second < b.second, [(from, 0)])
+    far: Dict[T, Int] = Dict()
+    waiting = heap((a, b) => a.second < b.second, [(from, 0)])
     while length(waiting) > 0:
-        (here, d) = take(var waiting)
+        (here, d) = take(waiting)
         if here in far: continue
         far[here] = d
         for (there, step) in roads[here]: add(waiting, (there, d + step))

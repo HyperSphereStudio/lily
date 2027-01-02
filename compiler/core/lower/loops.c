@@ -396,10 +396,8 @@ typedef struct {
     Type *want;
 } Made;
 static void add_to_list(L *l, const Node *at, Value *xs, Atom a) { act(l, at, I_ADD, NULL, 2, of(xs), a); }
-static Instr *new_list(L *l, const Node *at, Type *t) {
-    Instr *x = let(l, at, O_ROOM, t, t, 0);
-    x->out->var = x->out->grows = true;
-    return x;
+static Instr *new_list(L *l, const Node *at, Type *t) { /* an empty one */
+    return let(l, at, O_LIST, t, t, 0);
 }
 static Type *list_of(L *l, const Node *at, Type *elem) {
     (void)at;

@@ -34,7 +34,8 @@ static void give(L *l, const Node *at, const Node *e, bool tail) { /* the result
     } else if (want != NOTHING) a = coerce(l, e ? e : at, a, want);
     give_back(l, at, a);
 }
-/* A place that can be changed: a var, and the way to a part of it, as in world.bodies[i].at */
+/* A place that can change: a name, and the way to a part of it, as in world.bodies[i].at. If the way goes through something that is shared, a
+   list or a `mutable type`, that changes. Otherwise it is the value of the name itself, so it has to be a var. */
 static Atom value_at(L *l, const Node *n, const Where *w) {
     Atom a = of(w->v);
     for (int i = 0; i < w->n; i++)
@@ -51,13 +52,15 @@ static Atom value_at(L *l, const Node *n, const Where *w) {
 static void go_field(L *l, const Node *n, Where *w, int f) {
     if (w->n == PLACES) AT(l, n, "this is nested deeper than I can follow; giving a part of it its own name will help");
     w->path[w->n++] = f;
+    w->shared |= w->type->mutable;
     w->type = w->type->ftype[f];
 }
-static void go_element(L *l, const Node *n, Where *w, Atom i) {
+static void go_element(L *l, const Node *n, Where *w, Atom i, bool boxed) { /* boxed: a part of the value that is kept as a list of one */
     if (w->n == PLACES || w->nstep == PLACES)
         AT(l, n, "this is nested deeper than I can follow; giving a part of it its own name will help");
     w->step[w->nstep++] = i;
     w->path[w->n++] = -w->nstep;
+    w->shared |= !boxed;
     w->type = w->type->elem;
 }
 static void not_in_a_pass(L *l, const Node *name) {
@@ -66,31 +69,46 @@ static void not_in_a_pass(L *l, const Node *name) {
                     "own value, and join them afterwards, as in sum(parallel for ...)",
            str(name));
 }
-static void find_place(L *l, const Node *n, Where *w) {
+static bool handed_over(const L *l, const Value *v) { /* is it a parameter? */
+    for (int i = 0; i < l->fn->nparam; i++)
+        if (l->fn->param[i].v == v) return true;
+    return false;
+}
+static void may_change(L *l, const Node *n, const Where *w) { /* n: the name that the way begins with */
+    const Bind *b = find(l->env, str(n));
+    if (w->shared && !l->fn->proven) {
+        if (l->self && l->self->pass && handed_over(l, w->v)) not_in_a_pass(l, n);
+        if (l->self && l->self->over && handed_over(l, w->v))
+            AT(l, n, "'%s' is a copy in this context, so changing it would change nothing outside; give the new value back instead, as in %s = in context ...",
+               str(n), str(n));
+        return;
+    }
+    if (w->v && w->v->element && !w->v->var)
+        AT(l, n,
+           "'%s' is a copy of what is in the list, so the list would stay as it is; go through the places instead, "
+           "as in for i in eachindex(xs), and change xs[i]",
+           str(n));
+    if (l->self && l->self->over && !w->v->var)
+        AT(l, n, "'%s' is a copy in this context, so changing it would change nothing outside; give the new value back instead, as in %s = in context ...",
+           str(n), str(n));
+    if (!w->v->var) not_in_a_pass(l, n);
+    if (!w->v->var || b->fixed)
+        AT(l, n, "'%s' stays as it is, because it is not marked var%s", str(n),
+           !b->fixed ? arena_fmt(l->ly->arena, "; to let it change, write var %s = ... where it first gets its value", str(n)) : "");
+}
+static void way_to(L *l, const Node *n, Where *w) {
     if (n->kind == N_NAME) {
         Bind *b = find(l->env, str(n));
         if (!b) AT(l, n, "'%s' is not defined here", str(n));
-        if (b->v && b->v->element)
-            AT(l, n,
-               "'%s' is a copy of what is in the list, so the list would stay as it is; go through the places instead, "
-               "as in for i in indices(xs), and change xs[i]",
-               str(n));
-        if (l->self && l->self->over && (!b->v || !b->v->var))
-            AT(l, n, "'%s' is a copy in this context, so changing it would change nothing outside; give the new value back instead, as in %s = in context ...",
-               str(n), str(n));
-        if (!b->v || !b->v->var) not_in_a_pass(l, n);
-        if (!b->v || b->fixed || !b->v->var)
+        if (!b->v)
             AT(l, n, "'%s' stays as it is, because it is not marked var%s", str(n),
-               (b->v && !b->fixed) || (!b->v && b->lit.kind == A_TEXT)
-                   ? arena_fmt(l->ly->arena, "; to let it change, write var %s = ... where it first gets its value",
-                               str(n))
-                   : "");
+               b->lit.kind == A_TEXT ? arena_fmt(l->ly->arena, "; to let it change, write var %s = ... where it first gets its value", str(n)) : "");
         *w = (Where){.v = b->v, .type = b->v->type};
         return;
     }
     if (n->kind != N_FIELD && n->kind != N_INDEX)
-        AT(l, n, "'%s' cannot be changed here; only a var can, or a part of one", show(l, n));
-    find_place(l, n->kid[0], w);
+        AT(l, n, "'%s' cannot be changed here; only a name can, or a part of what it means", show(l, n));
+    way_to(l, n->kid[0], w);
     Type *t = w->type;
     if (n->kind == N_FIELD) {
         if (t->rules)
@@ -102,7 +120,7 @@ static void find_place(L *l, const Node *n, Where *w) {
             AT(l, n, "%s has no field named '%s'%s", type_text(l, t), n->kid[1]->text,
                field_hint(l, t, n->kid[1]->text));
         go_field(l, n, w, f);
-        if (t->boxed && t->boxed[f]) go_element(l, n, w, coerce(l, n, whole(l, 0), INT));
+        if (t->boxed && t->boxed[f]) go_element(l, n, w, coerce(l, n, whole(l, 0), INT), true);
         return;
     }
     const Node *args = n->kid[1];
@@ -114,7 +132,7 @@ static void find_place(L *l, const Node *n, Where *w) {
                type_text(l, t));
         Atom i = placed(l, n, value_at(l, n, w), args);
         go_field(l, n, w, field_of(t, "data"));
-        go_element(l, n, w, i);
+        go_element(l, n, w, i, false);
         return;
     }
     if (!is_list(t))
@@ -125,7 +143,16 @@ static void find_place(L *l, const Node *n, Where *w) {
     if (args->n != 1) AT(l, n, "a list has one dimension; a Grid can have more");
     Atom i = index_atom(l, args->kid[0], says_last(args->kid[0]) ? value_at(l, n, w) : of(w->v));
     if (i.type != INT && i.type->kind != T_I32) AT(l, args->kid[0], "one place gets a new value at a time; for several, write for i in %s: ...", show(l, args->kid[0]));
-    go_element(l, n, w, i);
+    go_element(l, n, w, i, false);
+}
+static void find_place(L *l, const Node *n, Where *w) {
+    way_to(l, n, w);
+    may_change(l, root_of(n), w);
+}
+static void find_list(L *l, const Node *n, Where *w) { /* one that gets longer or shorter: it is shared itself */
+    way_to(l, n, w);
+    w->shared |= is_list(w->type);
+    may_change(l, root_of(n), w);
 }
 /* The instruction gets the way to the place, and the indexes on it after its own `have` values. */
 static int *way(L *l, Instr *x, const Where *w, int have) {
@@ -164,14 +191,14 @@ static void change(L *l, const Node *at, const Node *t, const Where *w, Atom a) 
 static bool put_in(L *l, const Node *n, const Node *t, const Node *e) {
     const Node *r = root_of(t);
     Bind *b = r->kind == N_NAME ? find(l->env, str(r)) : NULL;
-    if (!b || !b->v || !b->v->var || b->v->type->kind != T_STRUCT || l->fn->proven) return false;
+    if (!b || !b->v || l->fn->proven || (is_list(b->v->type) && t->kid[0]->kind == N_NAME)) return false;
     Block *now = l->out;
     int before = now->n;
     Type *w = expr(l, t->kid[0], NULL).type; /* only its type is wanted */
     l->out = now;
     now->n = before;
     if (!w || w->kind != T_STRUCT || !w->home) return false;
-    bool takes = false;
+    bool takes = false, asks = false; /* asks: for a var */
     const Space *home = NULL;
     for (Def *d = defs_of(l->g, "put"); d && !takes; d = d->next) {
         bool var;
@@ -183,12 +210,12 @@ static bool put_in(L *l, const Node *n, const Node *t, const Node *e) {
         Space *here = enter(l->g, d->from);
         takes = p && fits(l, p, w, &env) >= 0;
         enter(l->g, here);
-        if (takes) home = d->home;
+        if (takes) home = d->home, asks = var;
     }
     if (!takes) return false;
     Ly *ly = l->ly;
     Node *args = node_new(ly, N_LIST, n->line, n->col, 1,
-                          node_new(ly, N_UNARY, t->line, t->col, 2, node_str(ly, "var", t->line, t->col), t->kid[0]));
+                          asks ? node_new(ly, N_UNARY, t->line, t->col, 2, node_str(ly, "var", t->line, t->col), t->kid[0]) : t->kid[0]);
     Bind *env = l->env;
     for (int i = 0; i < t->kid[1]->n; i++) {
         node_add(ly, args, t->kid[1]->kid[i]);
@@ -239,8 +266,7 @@ static void assign(L *l, const Node *n) {
     Where w;
     find_place(l, t, &w);
     Atom a;
-    if (!w.n && w.type->kind == T_ARRAY && !w.v->grows)
-        AT(l, t, "'%s' was handed over, so only its elements can be changed", str(t));
+    if (!w.n && w.type->kind == T_ARRAY && l->fn->proven) AT(l, t, "in proven code '%s' stays the same list, so only its elements can be changed", str(t));
     if (*o == '=') a = expr(l, e, w.type);
     else {
         Atom was = value_at(l, t, &w);

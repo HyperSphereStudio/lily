@@ -322,6 +322,7 @@ void core_show_types(Core *m, Buf *t) {
     for (int i = 0; i < m->nstruct; i++) {
         const Type *k = m->structs[i];
         if (can_fail(k)) continue;
+        if (k->mutable) buf_fmt(t, "mutable ");
         buf_fmt(t, k->kind == T_CHOICE ? "type %s = " : k->nfield ? "type %s" : "type %s\n", k->name);
         if (k->kind != T_CHOICE && k->nfield) {
             core_layout_words(t, k, -1);

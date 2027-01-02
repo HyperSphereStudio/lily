@@ -64,6 +64,16 @@ void run_names(Frame *f, const Instr *x) {
     for (int i = 0; i < x->narg; i++) {
         const struct Named *k = &m->named[i];
         Type *w = x->arg[i].type;
+        int same = -1; /* two names for the same list: the next lines have to know that */
+        const Cell *c = run_value(f, &x->arg[i], &t);
+        for (int j = 0; j < i && core_thing(w) && same < 0; j++) {
+            Cell q;
+            if (x->arg[j].type == w && run_value(f, &x->arg[j], &q)->p == c->p) same = j;
+        }
+        if (same >= 0 && plain(w, 0)) {
+            buf_fmt(m->names, "%s%s = %s\n", k->var ? "var " : "", k->name, m->named[same].name);
+            continue;
+        }
         if (!plain(w, 0)) {
             buf_fmt(m->names, "?%s\n", k->name);
             continue;

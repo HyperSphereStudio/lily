@@ -106,7 +106,7 @@ stops("the dot needs no definition", "(a: Int) .+ (b: Int) = 3\n", "without the 
 loop = "f(xs: Array[Real], ys: Array[Real]) = sqrt.(abs.(xs .* 2 .+ ys) ./ 3)\nprint(f([1.0], [1.0]))\n"
 r = sh(LILY, "core", write(loop))
 f = r.stdout[r.stdout.index("\nf(") :].split("\n\n")[0]
-check("one loop and one list, however long the expression is", f.count("while") == 1 and f.count("room()") == 1, f)
+check("one loop and one list, however long the expression is", f.count("while") == 1 and f.count("= []\n") == 1, f)
 p = write(r.stdout)
 r = sh(LILY, "run", p)
 check("and its Core can be read back", r.returncode == 0 and r.stdout == "[1.0]\n", r.stdout + r.stderr)

@@ -24,7 +24,7 @@ nextpower(n: Int) -> Int:                  # the first that is at least n
     m
 byhalves(xs: Array[Complex[Real]], way: Real) -> Array[Complex[Real]]:
     n = length(xs)
-    var out = copy(xs)
+    out = copy(xs)
     var j = 0
     for i in 1..<n:                           # put them in the order that halving again and again gives
         var bit = div(n, 2)
@@ -67,7 +67,7 @@ public frequencies(n: Int, rate: Real) -> Array[Real] = for k in 0..<n: Real(if 
 public convolve(xs: Array[Real], ys: Array[Real]) -> Array[Real]:
     n = length(xs) + length(ys) - 1
     if min(length(xs), length(ys)) <= 32:
-        var out = fill(0.0, n)
+        out = fill(0.0, n)
         for i in eachindex(xs):
             for j in eachindex(ys): out[i + j] += xs[i] * ys[j]
         return out
