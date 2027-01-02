@@ -27,7 +27,7 @@ All of it is written in Lily, in `compiler/library`, so you can read how anythin
 | `files` | `read(Text, File(name))`, `write(x, File(name))`, `add(File(name), text)`, `exists`, `islink`, `remove`, `rename`, `replace` (writes beside it first, so a file is never half there), `make(Folder(name))`, `contents(Folder(name))`, `warn` |
 | `contexts` | compiles and runs text in contexts that your program opens: `source`, `newcontext(code, "gpu")`, `add`, `run`, `ask`, `close` |
 | `foreign` | for calling C: `Address`, `memory`, `free`, `read(T, address)`, `write(x, address)`, `withzero`, `untilzero`, `wide`, `lasterror`, `whynot` |
-| `linear` | `solve` or `a \ b`, `inv`, `det`, `tr`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigvals`, `eigensymmetric`, `schur`, `svd`, `svdvals`, `rank`, `cond`, `pinv`, `expm`, `norm`, `kron`, `cross`, `identity`, `diag`, `diagm`, `triu`, `tril`, `issymmetric` |
+| `linear` | `solve` or `a \ b`, `inv`, `det`, `tr`, `lu`, `qr`, `cholesky`, `leastsquares`, `eigen`, `eigvals`, `eigensymmetric`, `schur`, `svd`, `svdvals`, `rank`, `cond`, `pinv`, `exp` of a matrix, `norm`, `kron`, `cross`, `identity`, `diag`, `diagm`, `triu`, `tril`, `issymmetric` |
 | `complex`, `fractions` | complex numbers over any real type; exact fractions |
 | `packed` | many small numbers in little room: `pack` for a list of `i2`, `i4`, `i8`, `Fixed4` and so on; `quantize(i4, xs)` for real numbers as small whole ones with a scale, and `dot` on them |
 | `integers` | `gcd`, `isprime`, `primes`, `factor`, `divisors`, `powermod`, and `Mod` for numbers modulo m |
@@ -62,10 +62,22 @@ What is not as in Julia: counting starts at 0. `size` gives a list. A list is a 
 
 There is one name for one idea, and the types decide what happens. `read` reads a number from text, a struct from bytes and a text from a file. `remove` removes a key from a dictionary and a file from the disk. So there are no names like `read_int_from_file`, and your own types can join in with `extend`. [Guide 3](guide/3-going-deep.md) has the list of functions to extend, so that a type of yours behaves like a built-in one.
 
+## Tuples
+
+`(1, "a", 2.5)` puts values together without a type of its own, in any length. `t[0]` and `t[last]` are its parts, and `(a, b, c) = t` gives each a name. How long it is, is part of its type, so it needs no memory from a list.
+
+If all parts have one type, it is an `NTuple[N, T]` and can do what a list can: loops, `t[i]`, `sum`, `in`, `sort`. `N` is then an ordinary number in the function, and known before the program runs:
+
+```lily
+scalar(a: NTuple[N, T], b: NTuple[N, T]) = sum(for i in 0..<N: a[i] * b[i])
+print(scalar((1.0, 2.0, 2.0), (3.0, 0.0, 1.0)))    # 5.0
+print(ntuple(i => i * i, 4))                       # (0, 1, 4, 9)
+```
+
 ## How general it is
 - Dictionaries, sets, queues, heaps, pairs and everything about lists work for every type, yours included, and for lists, grids and dictionaries inside each other.
 - `solve`, `inv`, `det`, `lu`, products and `contract` work for every number type that can be added, multiplied and divided.
-- `qr`, `leastsquares`, `cholesky`, `eigen` and `expm` work for reals and complex numbers. `svd` and `eigensymmetric` are for reals only.
+- `qr`, `leastsquares`, `cholesky`, `eigen` and `exp` work for reals and complex numbers. `svd` and `eigensymmetric` are for reals only.
 - The number of dimensions is checked while running, not while compiling: sizes are not part of types yet.
 - Statistics, distributions, optimisation and curves are for `Real` only.
 

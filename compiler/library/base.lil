@@ -534,19 +534,13 @@ extend show(x: Fixed2) = write(Real(x))
 public type BadBytes:
     why: Text
 
-# ---- two or three things together: (1, "a")
-public type Pair[A, B]:
-    first: A
-    second: B
-public type Triple[A, B, C]:
-    first: A
-    second: B
-    third: C
-extend show(p: Pair[A, B]) = printparts("({p.first}, {p.second})")
-extend show(p: Triple[A, B, C]) = printparts("({p.first}, {p.second}, {p.third})")
-printparts(t: Text): write(t)
-(a: Pair[A, B]) < (b: Pair[A, B]) -> Bool = if a.first == b.first: before(a.second, b.second) else: before(a.first, b.first)
-(a: Triple[A, B, C]) < (b: Triple[A, B, C]) -> Bool = if a.first == b.first: before((a.second, a.third), (b.second, b.third)) else: before(a.first, b.first)
+# ---- tuples: (1, "a"). The compiler makes them, in any length. If all parts have one type, it is an NTuple[N, T], and works like a list
+# whose length is a part of its type: no memory is needed for it, and the loops over it are unrolled. ntuple(f, 3) is (f(0), f(1), f(2))
+extend items(t: NTuple[N, T]) -> Array[T] = for x in t: x
+extend at(t: NTuple[N, T], i: Int) -> T = t[i]
+(a: NTuple[N, T]) + (b: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => a[i] + b[i], N)
+(a: NTuple[N, T]) - (b: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => a[i] - b[i], N)
+-(a: NTuple[N, T]) -> NTuple[N, T] = ntuple(i => -a[i], N)
 
 # ---- lists
 public open map(f, xs: Array[T]) = for x in xs: f(x)
@@ -777,9 +771,10 @@ extend hash(d: Dict[K, V]) -> u64:
     h
 extend show(d: Dict[K, V]):
     write("\{")
-    for i in eachindex(there(d)):
+    at = there(d)
+    for i in eachindex(at):
         if i > 0: write(", ")
-        k = there(d)[i]
+        k = at[i]
         write("{d.names[k]}: {d.data[k]}")
     write("\}")
 extend map(f: (K, V) -> B, d: Dict[K, V]) -> Array[B] = for (k, v) in d: f(k, v)
@@ -818,9 +813,10 @@ extend length(s: Set[T]) = s.members.count
 extend items(s: Set[T]) -> Array[T] = keys(s.members)
 extend show(s: Set[T]):
     write("\{")
-    for i in eachindex(items(s)):
+    all = items(s)
+    for i in eachindex(all):
         if i > 0: write(", ")
-        write(items(s)[i])
+        write(all[i])
     write("\}")
 extend example(xs: Array[T]) -> Set[T] = set(xs)
 extend filter(good: T -> Bool, s: Set[T]) -> Set[T] = set(filter(good, items(s)))

@@ -7,6 +7,11 @@ static Type *make_choice(L *, const Node *, Type **, int, const char *, Type *in
 static int parts(const Node *, const Node **, int, int);
 static Type *resolve_arrow(L *, const Node *, bool must);
 static int function_in(L *, const Node *, Arrow *, Type *);
+static TypeDef *tuple_def(G *, const Node *, int);
+static Type *count_type(G *, long long);
+static bool is_count(const Node *), is_ntuple(const Node *), is_tuple(const Type *), count_of(L *, const Node *, const TypeBind *, long long *);
+static Type *resolve_ntuple(L *, const Node *, bool must);
+static int fits_count(L *, const Node *, Type *, TypeBind **), fits_ntuple(L *, const Node *, Type *, TypeBind **);
 static TypeDef *type_in(const Space *s, const char *n) {
     TypeDef *d = s->types;
     while (d && !is_same(d->name, n)) d = d->next;
@@ -143,6 +148,7 @@ static Type *make_struct(L *l, TypeDef *d, Type **arg, const Node *at) {
     Type *t = arena_get(g->keep, sizeof *t);
     t->kind = T_STRUCT;
     t->def = d->node;
+    t->tuple = d->tuple;
     t->narg = d->nparam;
     t->arg = arena_get(g->keep, ((size_t)d->nparam + 1) * sizeof(Type *));
     const char *name = d->name;
@@ -265,17 +271,6 @@ static Type *resolve_arrow(L *l, const Node *n, bool must) {
     l->ly->arena = was;
     return t;
 }
-/* (Int, Text) as a type is Pair[Int, Text], and (1, "a") is a Pair */
-static const Node *pair_name(L *l, const Node *n) {
-    if (n->kid[0]->n < 2 || n->kid[0]->n > 3)
-        AT(l, n, "I can put two or three things together like this; for more, make a type, so they have names");
-    return node_new(l->ly, N_NAME, n->line, n->col, 2,
-                    node_str(l->ly, n->kid[0]->n == 2 ? "Pair" : "Triple", n->line, n->col),
-                    node_str(l->ly, "base", n->line, n->col));
-}
-static Node *pair_type(L *l, const Node *n) {
-    return node_new(l->ly, N_INDEX, n->line, n->col, 2, (Node *)pair_name(l, n), n->kid[0]);
-}
 static bool array_name(const char *s) { return is_same(s, "Array") || is_same(s, "Span"); }
 /* which of the functions in an arrow is this? A new one is added */
 static int function_in(L *l, const Node *at, Arrow *a, Type *f) {
@@ -296,9 +291,20 @@ static int function_in(L *l, const Node *at, Arrow *a, Type *f) {
     PUSH(g->keep, a->type->ftype, a->type->nfield, a->cap, one);
     return n;
 }
+/* what is between the brackets of Grid[Real, 2]: a type or a number */
+static Type *type_part(L *l, const Node *n, bool must) {
+    const Type *t = n->kind == N_NAME ? lookup_type(l->types, str(n)) : NULL;
+    long long k;
+    if (t && t->counts) return (Type *)t;
+    return !is_count(n) ? resolve(l, n, must) : count_of(l, n, l->types, &k) ? count_type(l->g, k) : NULL;
+}
 static Type *resolve(L *l, const Node *n, bool must) {
     if (n->kind == N_NAME) {
         Type *t = lookup_type(l->types, str(n));
+        if (t && t->counts) {
+            if (must) AT(l, n, "'%s' is a number here, not a type", str(n));
+            return NULL;
+        }
         if (t) return t;
         if ((t = type_base(str(n)))) return t;
         TypeDef *d = typedef_of(l->g, str(n));
@@ -320,6 +326,7 @@ static Type *resolve(L *l, const Node *n, bool must) {
         if (must) AT(l, n, "I don't know a type '%s'", show(l, n));
         return NULL;
     }
+    if (is_ntuple(n)) return resolve_ntuple(l, n, must);
     if (n->kind == N_INDEX && (n->kid[0]->kind == N_NAME || n->kid[0]->kind == N_FIELD)) {
         const char *base = n->kid[0]->kind == N_NAME ? str(n->kid[0]) : "";
         const Node *a = n->kid[1];
@@ -336,7 +343,7 @@ static Type *resolve(L *l, const Node *n, bool must) {
         if (d && a->n == d->nparam && d->nparam) {
             Type **arg = arena_get(l->ly->arena, (size_t)a->n * sizeof *arg);
             for (int i = 0; i < a->n; i++) {
-                if (!(arg[i] = resolve(l, a->kid[i], must))) return NULL;
+                if (!(arg[i] = type_part(l, a->kid[i], must))) return NULL;
             }
             return make_struct(l, d, arg, n);
         }
@@ -345,7 +352,14 @@ static Type *resolve(L *l, const Node *n, bool must) {
     if (n->kind == N_MAYBE || (n->kind == N_BINARY && is_same(n->kid[0]->text, "or")))
         return resolve_choice(l, n, must);
     if (n->kind == N_ARROW) return resolve_arrow(l, n, must);
-    if (n->kind == N_TUPLE) return resolve(l, pair_type(l, n), must);
+    if (n->kind == N_TUPLE) { /* (Int, Text) */
+        const Node *a = n->kid[0];
+        TypeDef *d = tuple_def(l->g, n, a->n);
+        Type **arg = arena_get(l->ly->arena, (size_t)a->n * sizeof *arg);
+        for (int i = 0; i < a->n; i++)
+            if (!(arg[i] = resolve(l, a->kid[i], must))) return NULL;
+        return make_struct(l, d, arg, n);
+    }
     if (must) AT(l, n, "I can't work with this type yet: '%s'", show(l, n));
     return NULL;
 }
@@ -358,6 +372,7 @@ static bool unknown_letter(L *l, const char *s) {
 }
 static TypeDef *def_of(const Type *t) { /* where a type of somebody's own was written down */
     if (!t || (t->kind != T_STRUCT && t->kind != T_CHOICE) || !t->def || !t->home || t->calls) return NULL;
+    if (t->tuple) return NULL;
     TypeDef *d = ((Space *)t->home)->types;
     while (d && d->node != t->def) d = d->next;
     return d;
@@ -466,7 +481,11 @@ static bool has_letter(L *l, const Node *n) {
         return false;
     }
     if (n->kind == N_ARROW) return true;
-    if (n->kind == N_TUPLE) return has_letter(l, pair_type(l, n));
+    if (n->kind == N_TUPLE) {
+        for (int i = 0; i < n->kid[0]->n; i++)
+            if (has_letter(l, n->kid[0]->kid[i])) return true;
+        return false;
+    }
     if (n->kind == N_MAYBE || n->kind == N_BINARY)
         for (int i = 0; i < n->n; i++)
             if (has_letter(l, n->kid[i])) return true;
@@ -499,7 +518,18 @@ static bool never_made(L *l, const Node *p) {
     return d && !d->nparam && !d->nmade && !other_name(d) && d->node->kid[3]->kind != N_BINARY;
 }
 static int fits(L *l, const Node *p, Type *t, TypeBind **env) {
-    if (p->kind == N_TUPLE) p = pair_type(l, p);
+    if (p->kind == N_TUPLE) {
+        if (!is_tuple(t) || t->nfield != p->kid[0]->n) return -1;
+        int r = 3;
+        for (int i = 0; i < t->nfield; i++) {
+            const int k = fits(l, p->kid[0]->kid[i], t->arg[i], env);
+            if (k < 0) return -1;
+            if (k < 3) r = 2;
+        }
+        return r;
+    }
+    if (is_count(p)) return fits_count(l, p, t, env);
+    if (is_ntuple(p)) return fits_ntuple(l, p, t, env);
     if (p->kind == N_ARROW) {
         if (t->kind == T_STRUCT && t->calls) { /* f: Real -> Real; what it takes is checked where it is called */
             int many, k = 0;

@@ -13,6 +13,7 @@
 /* clang-format off */
 #include "lower/helpers.c"        /* Names, guesses for "did you mean ...?", and making instructions. */
 #include "lower/types.c"          /* What a type in the source means, and choices as types: T or E, T?, and named ones. */
+#include "lower/tuples.c"         /* (1, "a") and NTuple[3, Int], and numbers as a part of a type. */
 #include "lower/values.c"         /* What a number, a name or a choice stands for. */
 #include "lower/failing.c"        /* A failure is an ordinary value on its way out. */
 #include "lower/loops.c"          /* Every loop becomes one kind: count from a to b. */
@@ -28,6 +29,7 @@
 #include "lower/quotes.c"         /* Code as a value: quote(a + 1). */
 #include "lower/broadcast.c"      /* a .+ b and f.(xs): one loop for everything that has a dot. */
 #include "lower/grids.c"          /* [1 2; 3 4], g[0, ..] and g[0, ..] = xs. */
+#include "lower/places.c"         /* t[i], t[1..] and ntuple(f, 3): the parts of a tuple. */
 #include "lower/expressions.c"    /* One case for each kind of expression. */
 #include "lower/statements.c"     /* One case for each kind of statement. */
 #include "lower/functions.c"      /* One copy of a function for each set of types, and what it gives back. */

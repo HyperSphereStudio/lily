@@ -586,6 +586,10 @@ static bool builtin(L *l, const Node *n, const char *s, const Node *args, Type *
         x->npath = w.n;
         return true;
     }
+    if (free && is_same(s, "ntuple") && k == 2) {
+        *out = ntuple(l, n, args);
+        return true;
+    }
     if (is_same(s, "fill") && k == 2) { /* fill(0, 100) is a list, and fill(0, [3, 4]) a grid */
         const Node *many = args->kid[1];
         Type *wanted = is_list(want) ? want->elem : want && in_base(l, want, "Grid") ? want->ftype[0]->elem : NULL;
@@ -738,6 +742,10 @@ static bool known_or_open(L *l, const Node *n, const char *s, const Node *args, 
     if (l->dead) return true;
     if (a.type == NOTHING) AT(l, a0, "'%s' gives no value to hand over", show(l, a0));
     Type *t = a.type;
+    if (is_tuple(t) && args->n == 1 && (is_same(s, "length") || is_same(s, "first") || is_same(s, "last"))) {
+        *out = is_same(s, "length") ? coerce(l, n, whole(l, t->nfield), INT) : get(l, n, a, s[0] == 'f' ? 0 : t->nfield - 1);
+        return true;
+    }
     bool list = is_list(t), best = is_same(s, "sum") || is_same(s, "product") || is_same(s, "min") || is_same(s, "max");
     if (t && !can_fail(t) &&
         (t->kind == T_STRUCT || is_text(t) || t->kind == T_CHOICE || (list && best && !is_num(t->elem)) ||

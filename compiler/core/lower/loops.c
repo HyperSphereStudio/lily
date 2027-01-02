@@ -193,16 +193,25 @@ static Atom gone_through(L *l, const Node *n, Atom a) {
     AT(l, n, "'%s' is %s, and I don't know what is in it. Its file can say so: extend items(x: %s) = ...", show(l, n),
        type_text(l, natural(a)), type_text(l, natural(a)));
 }
+/* number i of what a loop goes through */
+static Atom element(L *l, const Node *at, Atom xs, Atom i) {
+    if (is_list(xs.type)) return op2(l, at, O_LOAD, NULL, xs.type->elem, xs, i);
+    const bool was = l->within_bounds;
+    l->within_bounds = true;
+    Atom a = part_at(l, at, xs, i);
+    l->within_bounds = was;
+    return a;
+}
 static void elements(L *l, void *p) {
     Elements *e = p;
     Atom i = of(l->loop->i);
     if (e->apart) {
         const Node *nm = e->names->kid[0];
-        take_apart(l, e->names, nm, op2(l, e->at, O_LOAD, NULL, e->xs[0].type->elem, e->xs[0], i), false);
+        take_apart(l, e->names, nm, element(l, e->at, e->xs[0], i), false);
     }
     for (int k = 0; k < e->n && !e->apart; k++) {
         const Node *nm = e->names->kind == N_TUPLE ? e->names->kid[0]->kid[k] : e->names;
-        Atom v = op2(l, e->at, O_LOAD, NULL, e->xs[k].type->elem, e->xs[k], i);
+        Atom v = element(l, e->at, e->xs[k], i);
         define(l, nm, str(nm), v, false);
         Bind *b = find(l->env, str(nm));
         if (b && b->v) b->v->element = true;
@@ -289,9 +298,9 @@ static void nest(L *l, const Node *loop, int gi, int ni, Each each, void *data, 
             ly->depth--;
             return;
         }
-        Atom xs = gone_through(l, over, a);
+        Atom xs = is_tuple(a.type) ? a : gone_through(l, over, a);
         Elements e = {&next, nm, over, &xs, 1, l->fn->proven ? NULL : where, nm->kind == N_TUPLE};
-        Atom size = size_of(l, over, xs);
+        Atom size = is_tuple(xs.type) ? coerce(l, over, whole(l, xs.type->nfield), INT) : size_of(l, over, xs);
         counted(l, loop, NULL, coerce(l, over, whole(l, 0), size.type), size, l->fn->proven ? where : NULL, many,
                 elements, &e);
     }
@@ -312,7 +321,7 @@ static bool is_operator(const char *s) { return (strchr("+-*/%", *s) && !s[1]) |
 /* What the compiler itself knows, without a definition in the library */
 static bool is_builtin(const char *s) {
     static const char *const f[] = {"print", "pass",   "write",   "check",    "hash",      "before", "same",
-                                    "add",   "fill", "sizeof", "alignof", "offsetof", "layout"};
+                                    "add",   "fill", "sizeof", "alignof", "offsetof", "layout", "ntuple"};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++)
         if (is_same(f[i], s)) return true;
     return yields(s);

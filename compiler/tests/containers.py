@@ -178,7 +178,7 @@ FIXED = [  # source, what must be in the answer, whether it runs
     ("(a, b, c) = (1, 2)", "has 2 parts, but there are 3 names", 0),
     ("n = 7\n(q, r) = (n / 2, n % 2)\nprint(q, r)", "3 1", 1),
     ('f(x: Int) -> (Int, Text) = (x, "t")\nprint(f(2).second, f(2))', "t (2, t)", 1),
-    ("print((1, 2, 3, 4))", "two or three things", 0),
+    ("print((1, 2, 3, 4))", "(1, 2, 3, 4)", 1),
     ('x = 3\ncheck(x > 5, "{x} is too small")', "3 is too small", 0),
     (
         'map2(f: A -> B, xs: Array[A]) -> Array[B] = for x in xs: f(x)\nprint(map2(x => map2(y => (x, "{y}"), [1.5]), [1]))',

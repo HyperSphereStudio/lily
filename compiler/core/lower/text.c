@@ -86,6 +86,15 @@ static void write_value(L *l, const Node *at, Atom a) {
         write_text(l, at, "none");
         return;
     }
+    if (is_tuple(a.type)) { /* as it is written */
+        write_text(l, at, "(");
+        for (int i = 0; i < a.type->nfield; i++) {
+            if (i) write_text(l, at, ", ");
+            write_value(l, at, get(l, at, a, i));
+        }
+        write_text(l, at, a.type->nfield == 1 ? ",)" : ")");
+        return;
+    }
     if (a.type->kind == T_STRUCT && !a.type->calls && l->g->base &&
         defines(l->g, l->g->base, "show", false)) { /* a type may say how it is printed: extend show(p: Point): ... */
         int n = l->out->n;

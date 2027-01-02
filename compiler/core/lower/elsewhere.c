@@ -26,6 +26,7 @@ static Type *type_over(L *l, const Type *t, const G *from, const Node *at) {
     const Context *c = from->m->context;
     if (t == &c->none) return &ly_none;
     if (is_text(t)) return ly_text;
+    if (t->counts) return count_type(l->g, t->count);
     if (t->kind < T_BOOL && t == &c->base[c->target->whole]) return INT;
     if (t->kind < T_BOOL && t == &c->base[c->target->real]) return REAL;
     if (t->calls || t->arrow)
@@ -37,7 +38,10 @@ static Type *type_over(L *l, const Type *t, const G *from, const Node *at) {
     else if (t->kind == T_STRUCT || t->kind == T_CHOICE) {
         const TypeDef *d = def_of(t);
         Type **part = arena_get(l->g->keep, ((size_t)t->nfield + (size_t)t->narg + 1) * sizeof *part);
-        if (d) {
+        if (is_tuple(t)) {
+            for (int i = 0; i < t->narg; i++) part[i] = type_over(l, t->arg[i], from, at);
+            r = make_struct(l, tuple_def(l->g, at, t->narg), part, at);
+        } else if (d) {
             Space *s = same_file(l->g, t->home, from);
             TypeDef *e = s ? type_in(s, d->name) : NULL;
             if (!e) AT(l, at, "the type %s does not exist in that context", d->name);

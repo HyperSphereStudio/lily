@@ -389,8 +389,8 @@ public pinv(a: Grid[Real]) -> Grid[Real]:
     limit = Real(max(a.shape)) * 2.3e-16 * max(f.values)
     turned = map((x, s) => if s > limit: x / s else: 0.0, f.v, f.values')
     turned * f.u'
-# 1 + a + a^2/2 + ..., the solution of x' = a x
-public expm(a: Grid[T]) -> Grid[T]:
+# exp of a matrix: 1 + a + a^2/2 + ..., the solution of x' = a x. For exp of each value by itself, write exp.(a)
+extend exp(a: Grid[T]) -> Grid[T]:
     square(a)
     n = a.shape[0]
     var halvings = 0

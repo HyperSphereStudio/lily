@@ -149,6 +149,7 @@ runs("zeros, ones and fill", "print(zeros(2), ones(Int, 1, 2), fill(7, 1, 2), si
 runs("numbers, calls and minus signs in a grid", "x = 2\nprint([1 -2], [1 - 2 3], [x -x], [abs(-3) (1 + 1)], [1 2\n    3 4])\n", "[1 -2] [-1 3] [2 -2] [3 2] [1 2\n 3 4]\n")
 runs("places as one value", "g = [1 2; 3 4]\np = argmax(g)\nprint(g[p], p[0], g[findall(g .> 2)], g[p - CartesianIndex([1, 0])])\nfor q in cartesianindices(g): write(\"{g[q]} \")\nprint()\n", "4 1 [3, 4] 2\n1 3 2 4 \n")
 runs("lists take several places too", "var xs = [5, 6, 7, 8]\nxs[1..2] = [0, 1]\nxs[[0, 3]] .= 9\nprint(xs, xs[xs .> 1], xs[[3, 1]])\nxs[2..] .+= 1\nxs .*= 2\nprint(xs)\n", "[9, 0, 1, 9] [9, 9] [9, 0]\n[18, 0, 4, 20]\n")
+runs("places with a side effect are worked out once", "next1(n: var Int) -> Int:\n    n += 1\n    n\nvar n = -1\nvar g = [10 10; 20 20; 30 30]\ng[next1(var n), ..] .+= 1\nvar xs = [1, 2, 3]\nxs[next1(var n)..2] .*= 5\nprint(g, n, xs)\n", "[11 11\n 20 20\n 30 30] 1 [1, 10, 15]\n")
 runs("grids inside of other values", "type P:\n    g: Grid[Real]\nvar p = P(zeros(2, 2))\np.g[0, ..] = [1, 2]\np.g .-= 1\nvar l = [p.g, p.g]\nl[1][1, ..] .= 4\nprint(p.g, l[1])\n", "[ 0.0  1.0\n -1.0 -1.0] [0.0 1.0\n 4.0 4.0]\n")
 runs("equations", "use linear\na = [2.0 1.0; 1.0 3.0]\nprint(a \\ [3.0, 5.0], tr(a), diag(a), diagm([1, 2]), triu(a), issymmetric(a), kron([1 2], [1; 3;;]))\n", "[0.8, 1.4] 5.0 [2.0, 3.0] [1 0\n 0 2] [2.0 1.0\n 0.0 3.0] true [1 2\n 3 6]\n")
 

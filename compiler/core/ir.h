@@ -60,6 +60,8 @@ struct Type {
     int each, align; bool tight;                          /* and in a list, how many bytes; tight: its numbers have their true size there */
     signed char holds;                                    /* does a value of it hold lists? 0 until somebody asks, then 1 no, 2 yes */
     bool words;                                           /* it is Text */
+    bool tuple;                                           /* (1, "a"), see lower/tuples.c */
+    bool counts; long long count;                         /* no type of any value, but a whole number in a type: the 3 of NTuple[3, Int] */
     Type *choices, *next_choice;                          /* every unnamed choice that starts with this type */
 };
 /* ---- a context: what one compiler knows about types, and the machine it makes code for. Each compiler has its own, with its own list

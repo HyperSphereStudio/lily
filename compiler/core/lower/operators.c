@@ -231,6 +231,14 @@ static Atom ordered(L *l, const Node *n, Atom a, Atom b, bool sorting) {
                 first_difference, &k);
         return r;
     }
+    if (is_tuple(t)) { /* the first part decides, and if those are the same, the next one */
+        Atom r = {0};
+        for (int i = t->nfield; i--;) {
+            const Atom x = get(l, n, a, i), y = get(l, n, b, i), less = ordered(l, n, x, y, true);
+            r = i == t->nfield - 1 ? less : either_way(l, n, less, op2(l, n, O_AND, FLAG, FLAG, same(l, n, x, y), r));
+        }
+        return r;
+    }
     if (t->stands) {
         if (from_promise(l, n, "before", v, 2, &out) || from_promise(l, n, "<", v, 2, &out)) return out;
         not_promised(l, n, "<", v, 2);

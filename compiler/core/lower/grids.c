@@ -255,6 +255,7 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
     Node *args = node_new(l->ly, N_LIST, n->line, n->col, 1, node_new(l->ly, N_UNARY, t->line, t->col, 2, node_str(l->ly, "var", t->line, t->col), (Node *)of_what));
     Bind *env = l->env;
     const char *say = o;
+    const Node *now_there = t; /* what is there now, for .+= */
     if (t->kind == N_INDEX) {
         const Node *at = t->kid[1];
         if (!grid && at->n != 1) return false;
@@ -276,12 +277,16 @@ static bool put_several(L *l, const Node *n, const Node *t, const char *o, const
         xs = expr(l, of_what, NULL);
         Atom *v = arena_get(l->ly->arena, (size_t)at->n * sizeof *v);
         for (int i = 0; i < at->n; i++) v[i] = place_atom(l, at->kid[i], xs, i, at->n);
-        name_places(l, n, xs, v, at, args);
+        const int stay = name_places(l, n, xs, v, at, args);
         if (grid && at->n == 1)
             args->kid[0]->kid[1] = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)of_what, node_str(l->ly, "data", t->line, t->col));
+        Node *same_places = node_new(l->ly, N_LIST, n->line, n->col, 1, args->kid[0]->kid[1]); /* g[next(var n), ..] .+= 1 asks for the place once */
+        for (int i = 1; i < args->n; i++) node_add(l->ly, same_places, args->kid[i]);
+        now_there = from_base(l, t, at->n == 1 ? "pick" : "part", same_places);
+        if (at->n > 1 && stay == 1) now_there = node_new(l->ly, N_FIELD, t->line, t->col, 2, (Node *)now_there, node_str(l->ly, "data", t->line, t->col));
     }
     if (!is_same(say, "=") && !is_same(say, ".=")) /* xs[1..3] += ys, g .*= 2 */
-        e = node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, arena_text(l->ly->arena, say, strlen(say) - 1), n->line, n->col), (Node *)t, (Node *)e);
+        e = node_new(l->ly, N_BINARY, n->line, n->col, 3, node_str(l->ly, arena_text(l->ly->arena, say, strlen(say) - 1), n->line, n->col), (Node *)now_there, (Node *)e);
     Type *in = inside_of(l, type);
     Atom a = expr(l, e, e->kind == N_ARRAY ? list_of(l, e, in) : e->kind == N_GRID ? type : is_num(in) && !dotted(e) ? in : NULL);
     if (l->dead) return true;

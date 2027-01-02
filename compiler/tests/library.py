@@ -53,7 +53,7 @@ def cases():
             C(f"solve many {k} {n}", f"q = {lit(B)}\nprint(solve({lit(a)}, q) catch q)", np.linalg.solve(a, B))
             C(f"inverse {k} {n}", f"q = {lit(a)}\nprint(inv(q) catch q)", np.linalg.inv(a))
             C(f"determinant {k} {n}", f"print(det({lit(a)}))", np.linalg.det(a))
-            C(f"matrix_exp {k} {n}", f"print(expm({lit(a)}))", linalg.expm(a), 1e-8)
+            C(f"matrix_exp {k} {n}", f"print(exp({lit(a)}))", linalg.expm(a), 1e-8)
             C(f"norm {k} {n}", f"print(norm({lit(b)}), norm({lit(b)}, 3.0))", [np.linalg.norm(b), np.linalg.norm(b, 3)])
             t = make(n + 3, n)
             C(

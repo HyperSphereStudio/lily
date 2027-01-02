@@ -212,7 +212,7 @@ type Spot:
     n: Count
 type Place = Spot
 type Maybe = Place?
-type Two[T] = Pair[T, T]
+type Two[T] = (T, T)
 far(p: Place) -> Meters = p.x + Meters(1)
 twice(t: Two[Int]) = t.first + t.second
 sum2(r: Row) = sum(r)
@@ -228,7 +228,7 @@ print(had)
 )
 stops("but not for itself", "type A = B\ntype B = A\nf(x: A) = 1\n", "only another name for itself")
 stops("Int is for a context to say", "type Int = i32\n", "already a type named 'Int'")
-stops("a type left open is written out", "type Two[T] = Pair[T, T]\nf(x: Two[T]) = 1\nprint(f((1, 2)))\n", "write out")
+stops("a type left open is written out", "type Two[T] = (T, T)\nf(x: Two[T]) = 1\nprint(f((1, 2)))\n", "write out")
 stops("nor for a function yet", "type Test = Int -> Bool\nf(x: Test) = 1\n", "cannot have another name yet")
 stops("a name for nothing", "type A = Nosuch\n", "'Nosuch'")
 

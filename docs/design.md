@@ -181,6 +181,16 @@ Only lists are counted. Which numbers a chip keeps in registers and how deep its
 
 **Why `Int` is not the same everywhere:** on computers `Int` and `Real` always have 64 bits. On a GPU and on small chips they have 32, because 64 are slow there or missing. Who needs a size everywhere writes it: `i64`, `f32`. `lily check FILE --for=gpu,msp430,windows-x64` finds a number that does not fit while you are still at the desk.
 
+## Code is lowered when it is needed
+
+**Decided:** code stays a syntax tree until somebody needs it, either to run it or to compile it into something. Then it is lowered, once, for the types and the context it is needed for. It is not worked on again after that.
+
+**Why:** the later this happens, the more is known. By then the types of all values, the context with its sizes and constants, and the lengths that are part of a type are settled, so they cost nothing while the program runs. What nobody needs costs nothing at all.
+
+**Watching a program while it runs,** to tune it for what it really does, is something you can ask for. It is never what happens by itself, because then the same program could behave differently from one run to the next.
+
+**Not yet:** before a program starts, Lily lowers everything it might call, and not only what it really gets to. And nothing can be watched so far.
+
 ## Code that writes code
 
 **Decided:** `quote(a + 1)` gives code as an ordinary value of the type `Code`. `@` in front of an expression works it out while compiling, and `@f(...)` puts the code it gives into the program.

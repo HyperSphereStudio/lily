@@ -138,7 +138,7 @@ static const char *known(const char *s) { /* the same thing under its name elsew
         {"number", "Real"},     {"bool", "Bool"},    {"boolean", "Bool"}, {"string", "Text"},
         {"String", "Text"},     {"str", "Text"},     {"range", "0..<n"},  {"end", "last"},   {"begin", "first"}, {"part", "slice"}, {"Long", "Clong"}, {"Size", "Csize"}, {"size_t", "Csize"}, {"substring", "slice"},   {"linspace", "spaced"}, {"linrange", "spaced"},  {"parse", "read(Int, ...)"},
         {"toString", "\"{x}\""},
-        {"dimensions", "ndims"}, {"flatten", "vec"}, {"permute", "permutedims"}, {"tile", "repeat"}, {"roll", "circshift"}, {"row", "g[i, ..]"}, {"column", "g[.., j]"}, {"collapse", "mapslices"}, {"eachline", "mapslices"}, {"runningsum", "cumsum"}, {"runningproduct", "cumprod"}, {"difference", "diff"}, {"repeated", "repeat"}, {"determinant", "det"}, {"trace", "tr"}, {"diagonal", "diag"}, {"kronecker", "kron"}, {"pseudoinverse", "pinv"}, {"condition", "cond"}, {"eigenvalues", "eigvals"}, {"singularvalues", "svdvals"}, {"exponential", "expm"}, {"upper", "triu"}, {"lower", "tril"}, {"shape", "size"}, {"concatenate", "[a; b]"}, {"vstack", "vcat"}, {"hstack", "hcat"}, {"dstack", "cat"}, {"argwhere", "findall"}, {"eye", "identity"}};
+        {"dimensions", "ndims"}, {"flatten", "vec"}, {"permute", "permutedims"}, {"tile", "repeat"}, {"roll", "circshift"}, {"row", "g[i, ..]"}, {"column", "g[.., j]"}, {"collapse", "mapslices"}, {"eachline", "mapslices"}, {"runningsum", "cumsum"}, {"runningproduct", "cumprod"}, {"difference", "diff"}, {"repeated", "repeat"}, {"determinant", "det"}, {"trace", "tr"}, {"diagonal", "diag"}, {"kronecker", "kron"}, {"pseudoinverse", "pinv"}, {"condition", "cond"}, {"eigenvalues", "eigvals"}, {"singularvalues", "svdvals"}, {"exponential", "exp"}, {"expm", "exp"}, {"upper", "triu"}, {"lower", "tril"}, {"shape", "size"}, {"concatenate", "[a; b]"}, {"vstack", "vcat"}, {"hstack", "hcat"}, {"dstack", "cat"}, {"argwhere", "findall"}, {"eye", "identity"}};
     for (size_t i = 0; i < sizeof same / sizeof *same; i++)
         if (is_same(same[i][0], s)) return same[i][1];
     return NULL;
@@ -195,6 +195,17 @@ void type_say(Buf *b, const Type *t) {
         buf_fmt(b, "Array[");
         type_say(b, t->elem);
         buf_fmt(b, "]");
+        return;
+    }
+    if (t->tuple) { /* (Int, Text), and NTuple[5, Int] */
+        bool one = t->nfield > 3;
+        for (int i = 1; i < t->nfield; i++) one = one && t->arg[i] == t->arg[0];
+        buf_fmt(b, one ? "NTuple[%d, " : "(", t->nfield);
+        for (int i = 0; i < (one ? 1 : t->nfield); i++) {
+            if (i) buf_fmt(b, ", ");
+            type_say(b, t->arg[i]);
+        }
+        buf_fmt(b, one ? "]" : t->nfield == 1 ? ",)" : ")");
         return;
     }
     if ((t->kind == T_STRUCT || t->kind == T_CHOICE) && t->narg && t->def) {

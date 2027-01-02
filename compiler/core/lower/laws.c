@@ -596,9 +596,13 @@ static void letters(L *l, const Node *n, TypeBind **env,
         *env = bind_type(g->keep, *env, str(n), t);
     }
     if (n->kind == N_INDEX)
-        for (int i = 0; i < n->kid[1]->n; i++)
-            if (!(i == 1 && n->kid[0]->kind == N_NAME && array_name(str(n->kid[0]))))
+        for (int i = 0; i < n->kid[1]->n; i++) {
+            if (n->kid[1]->kid[i]->kind == N_NAME && unknown_letter(l, str(n->kid[1]->kid[i])) &&
+                ((is_ntuple(n) && !i) || is_counting_place(l, n, i))) { /* how many: 3 of them stand for any number */
+                if (!lookup_type(*env, str(n->kid[1]->kid[i]))) *env = bind_type(l->g->keep, *env, str(n->kid[1]->kid[i]), count_type(l->g, 3));
+            } else if (!(i == 1 && n->kid[0]->kind == N_NAME && array_name(str(n->kid[0]))))
                 letters(l, n->kid[1]->kid[i], env, at);
+        }
     if (n->kind == N_MAYBE || n->kind == N_BINARY || n->kind == N_ARROW || n->kind == N_TUPLE || n->kind == N_LIST)
         for (int i = 0; i < n->n; i++) letters(l, n->kid[i], env, at);
 }

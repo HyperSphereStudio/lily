@@ -530,7 +530,7 @@ static void settle_open(G *g, Def *d) { /* once all names are known: which funct
                 home = o->home;
             }
         if (!home) ly_fail(ly, n->line, n->col, "no package used here has an open function '%s' to extend", d->name);
-        if (!mine && !g->now->unit->base && !g->now->unit->context) /* a context may have a better way, and it counts only there */
+        if (!mine && !g->now->unit->base && !g->now->unit->std && !g->now->unit->context) /* a context may have a better way, and it counts only there */
             ly_fail(ly, n->line, n->col,
                     "this must name a type made in this file; otherwise it could change what already works for others");
         d->replaces = !mine && g->now->unit->context;

@@ -249,6 +249,11 @@ static void say_last(L *l, const Node *n, Atom xs, int which, int many) {
     if (b && !b->ours) return;
     const int shape = xs.type && xs.type->kind == T_STRUCT ? field_of(xs.type, "shape") : -1;
     Atom z;
+    if (is_tuple(xs.type)) {
+        bind_atom(l, "last", coerce(l, n, whole(l, xs.type->nfield - 1), INT));
+        l->env->ours = true;
+        return;
+    }
     if (is_list(xs.type)) z = size_of(l, n, xs);
     else if (many == 1 && in_base(l, xs.type, "Grid")) z = size_of(l, n, get(l, n, xs, field_of(xs.type, "data")));
     else if (shape >= 0 && is_list(xs.type->ftype[shape]) && (many > 1 || field_of(xs.type, "data") >= 0))

@@ -130,6 +130,7 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
         Atom xs = expr(l, n->kid[0], NULL);
         sure(l, n->kid[0], xs);
         if (in_base(l, xs.type, "Grid") && !l->fn->proven) return grid_index(l, n, xs, want);
+        if (is_tuple(xs.type)) return tuple_index(l, n, xs);
         if (n->kid[1]->n == 1 && is_range(n->kid[1]->kid[0], NULL)) return part_of(l, n, xs, want);
         Atom got;
         if (xs.type && (xs.type->kind == T_STRUCT || can_be_several(xs.type)) && at_place(l, n, xs, want, &got))
@@ -245,8 +246,10 @@ static Atom expr_inner(L *l, const Node *n, Type *want) {
     }
     case N_TUPLE: {
         if (n->kid[0]->n == 1 && n->kid[0]->kid[0]->kind == N_OPERATOR) return expr(l, n->kid[0]->kid[0], want); /* f = (+) */
-        TypeDef *d = named_type(l, pair_name(l, n));
-        return construct(l, n, d, NULL, n->kid[0], want);
+        const Node *xs = n->kid[0];
+        for (int i = 0; i < xs->n; i++)
+            if (xs->kid[i]->kind == N_NAMED) AT(l, xs->kid[i], "the parts of a tuple have no names; to give them some, make a type");
+        return construct(l, n, tuple_def(l->g, n, xs->n), is_tuple(want) && want->nfield == xs->n ? want : NULL, xs, want);
     }
     case N_FOR: {
         if (l->fn->proven) AT(l, n, "in proven code I need to know a list's length before the program runs");

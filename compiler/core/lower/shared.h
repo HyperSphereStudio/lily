@@ -62,6 +62,7 @@ typedef struct TypeDef {
     struct TypeDef *whole; /* the choice it is a part of, as Some of Option */
     Type **made;
     int nmade, cap;
+    bool tuple;
 } TypeDef;
 typedef struct {
     const char **at;
@@ -125,6 +126,8 @@ typedef struct {
     bool started;
     Claim *claims, **last_claim;
     Arrow *arrows;
+    TypeDef *tuples; /* one for each length that somebody uses */
+    Type *counts;    /* the whole numbers that are in types */
     int looked; /* how many functions there were when that was done for what other contexts asked for */
     int marks; /* see Function.mark */
     bool passes; /* there are parallel loops that nobody has looked at yet */
@@ -155,6 +158,7 @@ typedef struct {
     Block *out;
     Bind *env;
     TypeBind *types;
+    bool within_bounds; /* the place in a tuple is surely in there */
     const TypeDef *unknown; /* whose unknown types are being worked out */
     Names names;
     Counter *loop;
@@ -216,6 +220,8 @@ static Atom block(L *, const Node *, Mode, Type *want);
 static Atom call(L *, const Node *at, const char *name, Atom *arg, const char **label, int n, Type *want, bool must);
 static Atom coerce(L *, const Node *, Atom, Type *);
 static Atom get(L *, const Node *, Atom, int);
+static Atom part_at(L *, const Node *, Atom tuple, Atom i);
+static Atom ntuple(L *, const Node *, const Node *args);
 static Atom condition(L *, const Node *);
 static Atom attempt(L *, const Node *, Mode, Type *want);
 static Function *instance(G *, Def *, Type **arg, TypeBind *, const Node *at, L *from);
