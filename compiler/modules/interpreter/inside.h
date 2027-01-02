@@ -213,7 +213,8 @@ enum { MOST_HANDED = 32 };                                /* how many values one
 typedef struct Trip { Run *r; const Function *f; int line; } Trip;      /* who is calling, for messages */
 /* c_memory.c */
 void c_store(const Trip *, const Type *, const Cell *, unsigned char *to, int order);
-void c_load(const Trip *, const Type *, const unsigned char *from, Cell *, int order, bool fresh);
+void c_load(const Trip *, const Type *, const unsigned char *from, Cell *, int order);
+void c_replace(const Trip *, const Type *, const unsigned char *from, Cell *);
 void c_load_nth(const Trip *, const Type *elem, const unsigned char *from, const Cell *list, long long i, int order, bool fresh);
 void c_store_number(const Type *, const Cell *, void *to);
 void c_load_number(const Type *, const void *from, Cell *);

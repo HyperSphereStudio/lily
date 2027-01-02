@@ -169,7 +169,7 @@ static Handed hand_over(const Trip *trip, Arena *a, const Crossing *k, const Cel
 static void bring_back(const Trip *trip, const Crossing *k, const Handed *h, Cell *c) {
     const unsigned char *at = (const unsigned char *)h->at;
     if (k->as != AS_LIST) {
-        c_load(trip, k->type, at, c, 0, false);
+        c_replace(trip, k->type, at, c);
         return;
     }
     for (long long i = 0; i < run_thing(c)->n; i++) c_load_nth(trip, k->type, at + i * k->size, c, i, 0, false);
@@ -177,7 +177,7 @@ static void bring_back(const Trip *trip, const Crossing *k, const Handed *h, Cel
 static void take_result(const Trip *trip, const Way *way, const Handed *got, Cell *result) {
     const Crossing *k = &way->gives;
     if (k->as == AS_STRUCT) {
-        c_load(trip, k->type, (const unsigned char *)got->at, result, 0, true);
+        c_load(trip, k->type, (const unsigned char *)got->at, result, 0);
         return;
     }
     if (k->as == AS_TEXT) {
